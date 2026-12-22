@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/dung-cau-hinh-cloudflare.mjs",
     "typecheck": "tsc -b --noEmit",
     "preview": "vite preview",
     "test:scheduler": "esbuild src/lib/__tests__/scheduler.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/sched.mjs && node node_modules/.tmp/sched.mjs",

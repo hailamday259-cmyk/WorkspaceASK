@@ -154,6 +154,12 @@ việc của cả phòng.
 
 Duyệt là **cập nhật** việc đã có, không tạo việc mới. Duyệt lần hai bị chặn.
 
+## Đưa lên Cloudflare
+
+Cấu hình đã dựng sẵn: `npm run build` tự sinh `dist/_headers` (CSP sinh từ
+`VITE_SUPABASE_URL`, HSTS, cache đúng) và `dist/_redirects`. Các bước bấm nút,
+dữ liệu cần khai, và cách tạo tài khoản cho người thật: **`TRIEN-KHAI.md`**.
+
 ## Gantt theo giờ
 
 Mỗi người một hàng, mỗi ngày một cột, **trong ô là số giờ làm thực của ngày đó**.
