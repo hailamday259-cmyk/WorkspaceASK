@@ -69,9 +69,16 @@ writeFileSync(
 `,
 )
 
-// App dùng hash routing (#/viec-cua-toi) nên máy chủ chỉ phải trả index.html.
-// Vẫn để dòng này phòng khi ai đó gõ tay một đường dẫn không có thật.
-writeFileSync(`${DIST}/_redirects`, `/*  /index.html  200\n`)
+// KHÔNG sinh _redirects.
+//
+// Luật "/*  /index.html  200" chạy được trên Cloudflare Pages đời cũ, nhưng
+// Workers Assets từ chối thẳng: chính /index.html cũng khớp /*, nên nó coi là
+// vòng lặp vô hạn và chặn cả lần deploy (code 100324).
+//
+// App này dùng hash routing (#/gantt), tức là trình duyệt KHÔNG bao giờ gửi
+// phần sau dấu # lên máy chủ — mọi đường dẫn thật đều là "/". Nên không cần
+// luật nào cả. Trường hợp duy nhất nó từng lo là ai đó gõ tay một đường dẫn
+// không có thật, và việc đó do not_found_handling trong wrangler.jsonc lo.
 
-console.log(`dist/_headers và dist/_redirects: xong.`)
+console.log(`dist/_headers: xong.`)
 console.log(`  CSP cho phép gọi: ${noiToi || '(không có Supabase)'}`)

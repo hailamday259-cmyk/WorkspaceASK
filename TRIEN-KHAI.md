@@ -162,8 +162,20 @@ Supabase là CSP đổi theo. Viết tay thì đổi dự án sẽ bị CSP ch�
 Cache: file trong `assets/` có băm nội dung nên cache vĩnh viễn; `/` và
 `/index.html` thì `no-cache`, nếu không người dùng vẫn mở bản cũ sau khi deploy.
 
-**`_redirects`** trả `index.html` cho mọi đường dẫn. App dùng hash routing
-(`#/gantt`) nên thực ra ít cần, nhưng để phòng ai gõ tay một đường dẫn lạ.
+**Không có `_redirects`.** Luật SPA quen thuộc `/* → /index.html 200` chạy
+được trên Cloudflare Pages đời cũ nhưng **Workers Assets từ chối thẳng**:
+chính `/index.html` cũng khớp `/*` nên nó coi là vòng lặp vô hạn và **chặn cả
+lần deploy** (code 100324).
+
+App này dùng hash routing (`#/gantt`), nên thực ra không cần luật đó. Em đã
+kiểm: trình duyệt không gửi phần sau dấu `#` lên máy chủ, máy chủ chỉ nhận
+đúng `/` và `/assets/*`. Mở thẳng `#/gantt` không tạo yêu cầu HTTP nào, F5 ở
+màn sâu vẫn đúng màn.
+
+Gõ nhầm một đường dẫn không có thật thì trả 404. Chấp nhận được, vì hash
+routing không bao giờ sinh ra đường dẫn như vậy. Nếu sau này đổi sang path
+routing, cách đúng là đặt `not_found_handling: "single-page-application"`
+trong `wrangler.jsonc`, **không phải** quay lại `_redirects`.
 
 ## Đã kiểm trên chính bản production
 
