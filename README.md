@@ -102,6 +102,7 @@ Không dependency UI ngoài `react`. Icon vẽ bằng SVG inline.
 | Badge sidebar | đếm việc thật đang chờ |
 | Xếp lịch | chạy bộ xếp lịch, xem kết quả, gửi duyệt, duyệt |
 | Chat | hiểu câu, dựng việc, chạy thử lịch, gửi duyệt |
+| Gantt theo giờ | tải từng người từng ngày, cảnh báo quá tải |
 | Thanh trên cùng | tên và vai trò lấy từ bảng `nguoi` |
 
 Các màn còn lại (La bàn, Hướng dẫn, Kaizen, Kho skill, Máy agent, Phòng làm
@@ -152,6 +153,21 @@ chặn ở đúng chỗ đó. Lý do: một thuật toán xếp sai vào giữa 
 việc của cả phòng.
 
 Duyệt là **cập nhật** việc đã có, không tạo việc mới. Duyệt lần hai bị chặn.
+
+## Gantt theo giờ
+
+Mỗi người một hàng, mỗi ngày một cột, **trong ô là số giờ làm thực của ngày đó**.
+Ô đỏ là vượt quỹ giờ. Xem 1, 2 hoặc 4 tuần, lùi tới tuỳ ý.
+
+Giờ này đọc từ bảng `lat_viec`, không phải chia đều từ `bat_dau` đến `han`. Lý
+do: một việc 8 giờ trải hai ngày có thể là 6+2 hay 4+4, và nếu giữa đó có ngày
+lễ thì còn khác nữa. Chia đều sẽ ra một bức tranh trông hợp lý nhưng sai — tệ
+hơn là không vẽ, vì không ai biết nó sai.
+
+`lat_viec` chỉ được ghi khi **một đề xuất lịch được duyệt**. Việc tạo tay hoặc
+sửa ngày tay không sinh ra giờ từng ngày, và màn này nói thẳng điều đó thay vì
+hiện bảng trống. Nếu ai đó sửa ngày tay sau khi duyệt, Gantt hiện cảnh báo
+"giờ đã cũ so với ngày của việc" chứ không vẽ số sai.
 
 ## Chat AI Agent
 

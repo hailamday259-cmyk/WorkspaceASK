@@ -1,8 +1,7 @@
 import { db } from './supabase'
 import type {
   DeXuatLich, DinhMucViec, DuAn, Kpi, KpiThucTe,
-  Nguoi, ThanhVienDuAn, TrangThaiViec, Viec, ViecDeXuat, YeuCauHoTro,
-} from './database.types'
+  Nguoi, ThanhVienDuAn, TrangThaiViec, Viec, ViecDeXuat, YeuCauHoTro, LatViec, NgayNghi } from './database.types'
 
 /* ----------------------------------------------------------- đọc */
 
@@ -169,9 +168,30 @@ export async function duyetDeXuat(id: string, nguoiDuyetId: string): Promise<Vie
       })
       .eq('id', v.viec_id)
       .select().maybeSingle()
-    if (error) hong.push(`${v.ten}: ${error.message}`)
-    else if (!data) hong.push(`${v.ten}: không cập nhật được (việc đã xoá, hoặc bạn không có quyền sửa việc này)`)
-    else xong.push(data as Viec)
+    if (error) { hong.push(`${v.ten}: ${error.message}`); continue }
+    if (!data) {
+      hong.push(`${v.ten}: không cập nhật được (việc đã xoá, hoặc bạn không có quyền sửa việc này)`)
+      continue
+    }
+    xong.push(data as Viec)
+
+    // Ghi lát cắt theo ngày. Bảng viec chỉ giữ ngày đầu và ngày cuối, nên nếu
+    // không lưu các lát này thì không ai dựng lại được giờ mỗi ngày — Gantt sẽ
+    // vẽ được thanh nhưng không vẽ được tải.
+    if (v.lat?.length && v.nguoi_lam_id) {
+      // Xoá lát cũ trước: việc được xếp lại thì các lát cũ không còn đúng nữa.
+      const { error: eX } = await db().from('lat_viec').delete().eq('viec_id', v.viec_id)
+      if (eX) { hong.push(`${v.ten}: không xoá được lát cũ — ${eX.message}`); continue }
+      const { error: eL } = await db().from('lat_viec').insert(
+        v.lat.map((l) => ({
+          viec_id: v.viec_id,
+          ngay: l.ngay,
+          nguoi_id: v.nguoi_lam_id!,
+          gio: l.gio,
+        })),
+      )
+      if (eL) hong.push(`${v.ten}: không ghi được giờ theo ngày — ${eL.message}`)
+    }
   }
 
   if (hong.length) {
@@ -193,4 +213,21 @@ export async function tuChoiDeXuat(id: string, nguoiDuyetId: string, lyDo: strin
     })
     .eq('id', id).eq('trang_thai', 'cho_duyet')
   if (error) throw error
+}
+
+/* ----------------------------------------------------------- Gantt */
+
+/** Lát cắt trong một khoảng ngày. RLS lọc theo quyền xem việc. */
+export async function layLat(tu: string, den: string): Promise<LatViec[]> {
+  const { data, error } = await db().from('lat_viec')
+    .select('*').gte('ngay', tu).lte('ngay', den).order('ngay')
+  if (error) throw error
+  return (data ?? []) as LatViec[]
+}
+
+export async function layNgayNghi(tu: string, den: string): Promise<NgayNghi[]> {
+  const { data, error } = await db().from('ngay_nghi')
+    .select('*').gte('ngay', tu).lte('ngay', den)
+  if (error) throw error
+  return (data ?? []) as NgayNghi[]
 }

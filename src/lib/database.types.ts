@@ -122,6 +122,8 @@ export interface ViecDeXuat {
   han: string | null
   gio_uoc: number
   du_an_id: string | null
+  /** Giờ làm từng ngày. Không có cái này thì không vẽ được tải theo ngày. */
+  lat: { ngay: string; gio: number }[]
   /** Giá trị trước khi đổi, để người duyệt thấy cái gì đang thay đổi. */
   cu?: { bat_dau: string | null; han: string | null; nguoi_lam_id: string | null }
 }
@@ -169,4 +171,11 @@ export interface NgayNghi {
   ngay: string
   nguoi_id: string | null
   ly_do: string | null
+}
+
+export interface LatViec {
+  viec_id: string
+  ngay: string
+  nguoi_id: string
+  gio: number
 }

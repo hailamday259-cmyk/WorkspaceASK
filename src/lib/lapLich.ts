@@ -185,6 +185,7 @@ export async function taoDeXuatTuLich(
       han: x.han,
       gio_uoc: x.gio_uoc,
       du_an_id: x.du_an_id,
+      lat: x.lat,
       cu: g
         ? { bat_dau: g.bat_dau, han: g.han, nguoi_lam_id: g.nguoi_lam_id }
         : undefined,
