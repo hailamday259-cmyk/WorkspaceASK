@@ -15,22 +15,13 @@ import { useAuth } from '../lib/auth'
 import * as Q from '../lib/queries'
 import { aiLamDuoc, dungLoiNhacDayDu } from '../lib/loiNhac'
 import type { ChuanSkill, BaiHoc, LoiKaizen } from '../lib/database.types'
+import { NHAN_BEN } from './TienTrinhChay'
 
 const MUC: Record<LoiKaizen['muc'], string> = { nang: 'Nặng', vua: 'Vừa', nho: 'Nhỏ' }
 const MAU_MUC: Record<LoiKaizen['muc'], string> = {
   nang: 'bg-ember-100 text-ember-800 dark:bg-ember-950 dark:text-ember-200',
   vua: 'bg-gold-100 text-gold-800 dark:bg-gold-950 dark:text-gold-200',
   nho: 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300',
-}
-
-/**
- * Tên bên chạy, để màn hình gọi đúng cái vừa chạy. Trước đây chỗ này viết
- * `ben === 'claude' ? 'Claude' : 'OpenAI'`, nên khi công ty nối bộ chạy riêng
- * thì màn hình gọi nó là OpenAI — sai mà không ai biết.
- */
-const NHAN_BEN: Record<string, string> = {
-  claude: 'Claude', openai: 'OpenAI', bo_chay: 'Bộ chạy riêng',
-  ask_chat: 'Dịch vụ chat công ty',
 }
 
 export function NopBai({

@@ -22,6 +22,12 @@ export const NHAN_TRANG_THAI: Record<string, string> = {
 export interface TaskHinh {
   code: string; name: string; group: string; owner: string
   start: number; end: number; status: string; sub?: boolean; flow?: string
+  /** id thật của việc trong CSDL. Thiếu ở dữ liệu mẫu chế độ demo. */
+  id?: string
+  /** Mã bước chuẩn. Có mã thì mới biết AI làm được bước này hay không. */
+  chuan_ma?: string | null
+  /** Ai được giao, theo id — để biết người đang xem có phải người làm không. */
+  nguoi_lam_id?: string | null
 }
 
 /** Số ngày của tháng chứa `moc` (chuỗi YYYY-MM-DD hoặc Date). */
@@ -66,6 +72,9 @@ export function viecThanhTask(
       // Việc con = việc có cha. Bản trước em dựng một Set id các việc CÓ cha
       // rồi hỏi ngược, nên không việc nào được đánh dấu con.
       sub: v.viec_cha_id ? true : undefined,
+      id: v.id,
+      chuan_ma: v.chuan_ma,
+      nguoi_lam_id: v.nguoi_lam_id,
     }
   })
 }

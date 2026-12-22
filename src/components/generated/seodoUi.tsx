@@ -2,9 +2,7 @@ import React from "react";
 
 /* ---------------------------------------------------------------- icons */
 
-type IconProps = { name: string; className?: string };
-
-const PATHS: Record<string, React.ReactNode> = {
+const PATHS = {
   home: <path d="M3 10.5 12 3l9 7.5M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5" />,
   chat: <path d="M21 12a8 8 0 0 1-8 8H7l-4 3 1.2-4.4A8 8 0 1 1 21 12Z" />,
   inbox: <path d="M3 13h5l1.5 3h5L16 13h5M3 13l2.6-7.3A2 2 0 0 1 7.5 4.4h9a2 2 0 0 1 1.9 1.3L21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5Z" />,
@@ -40,6 +38,16 @@ const PATHS: Record<string, React.ReactNode> = {
   logo: <path d="M3 7h14M3 12h18M3 17h10" />,
 };
 
+/**
+ * Tên icon phải là một khoá có thật trong PATHS.
+ *
+ * Trước đây `name` là `string`, nên gõ sai tên thì tsc im và màn hình vẽ icon
+ * tài liệu — lỗi loại nhìn mãi không ra. Giờ gõ sai là tsc báo ngay.
+ */
+export type TenIcon = keyof typeof PATHS;
+
+type IconProps = { name: TenIcon; className?: string };
+
 export function Icon({ name, className = "h-4 w-4" }: IconProps) {
   return (
     <svg
@@ -52,7 +60,7 @@ export function Icon({ name, className = "h-4 w-4" }: IconProps) {
       className={className}
       aria-hidden="true"
     >
-      {PATHS[name] ?? PATHS.doc}
+      {PATHS[name]}
     </svg>
   );
 }

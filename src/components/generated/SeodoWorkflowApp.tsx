@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { BREADCRUMB, NAV_MAIN, RECENT_CHATS, SETTINGS_NAV } from "./seodoNav";
 import { usePhienChat } from "../../hooks/useDuLieu";
-import { Icon, NAV_ICON } from "./seodoUi";
+import { Icon, NAV_ICON, type TenIcon } from "./seodoUi";
 import { ChatView, HomeView, MyTasksView } from "./SeodoViewsCore";
 import { KpiView, PlanView, ProjectListView, ReportView, RoomView } from "./SeodoViewsProject";
 import {
@@ -26,7 +26,7 @@ import { ChatAgentView } from "../ChatAgent";
 import { GanttView } from "../Gantt";
 import { KaizenAIView } from "../KaizenAI";
 
-const ICON: Record<string, string> = {
+const ICON: Record<string, TenIcon> = {
   ...NAV_ICON,
   "bang-viec": "grid",
   "quan-tri-muc-tieu": "chart",

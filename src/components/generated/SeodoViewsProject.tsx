@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
-import { Badge, Card, Empty, Icon, PageHead, Progress, SectionTitle, Select, Stat, Tabs, Td, Th } from "./seodoUi";
+import { Badge, Card, Empty, Icon, PageHead, Progress, SectionTitle, Select, Stat, Tabs, Td, Th, type TenIcon } from "./seodoUi";
 import { KPIS, KPI_ROWS, TASKS, TASK_STATUSES } from "./seodoData";
 import { useAuth } from "../../lib/auth";
-import { useDinhMuc, useDuAn, useKpiKemSo, useNguoi, useViec } from "../../hooks/useDuLieu";
+import { useChuan, useDinhMuc, useDuAn, useKpiKemSo, useNguoi, useViec } from "../../hooks/useDuLieu";
 import { demViec, kpiThanhDong, kpiThanhThe, nguoiTrongViec, soNgayTrongThang, viecThanhTask } from "../../lib/ganDuLieu";
 import type { TaskHinh } from "../../lib/ganDuLieu";
 import { DangTai, Loi } from "../TrangThai";
+import { NutChayAI } from "../NutChayAI";
 
 type Go = (id: string) => void;
 
@@ -232,6 +233,9 @@ export function PlanView() {
   const rNguoi = useNguoi();
   const rDinhMuc = useDinhMuc();
   const rKpi = useKpiKemSo();
+  // Chuẩn nghề: cần để biết bước nào AI làm được. Thiếu thì nút không hiện,
+  // chứ không hiện nút rồi mới báo lỗi.
+  const rChuan = useChuan();
 
   const tasks = useMemo(
     () =>
@@ -390,6 +394,7 @@ export function PlanView() {
                           <div className="text-[11px] text-zinc-400">
                             {t.owner} {t.flow && <span className="font-mono">· {t.flow}</span>}
                           </div>
+                          <NutChayAI t={t} chuan={rChuan.duLieu ?? []} />
                         </div>
                         <div className="relative flex-1 py-3">
                           <div className="absolute inset-0 flex">
@@ -446,7 +451,10 @@ export function PlanView() {
               {filtered.map((t) => (
                 <tr key={t.code} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40">
                   <Td className="font-mono text-[11px] text-zinc-400">{t.code}</Td>
-                  <Td className="text-zinc-800 dark:text-zinc-100">{t.name}</Td>
+                  <Td className="text-zinc-800 dark:text-zinc-100">
+                    {t.name}
+                    <NutChayAI t={t} chuan={rChuan.duLieu ?? []} />
+                  </Td>
                   <Td className="text-zinc-500">{t.group}</Td>
                   <Td className="text-zinc-500">{t.owner}</Td>
                   <Td className="tabular-nums text-zinc-500">
@@ -463,8 +471,13 @@ export function PlanView() {
       )}
 
       {view === "kanban" && (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {["chua-lam", "dang-lam", "cho", "xong"].map((st) => (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+          {/* Lấy cột từ chính TASK_STATUSES. Bản mẫu đóng cứng
+              ["chua-lam", "dang-lam", "cho", "xong"] — gạch NGANG, và "cho" là
+              trạng thái không có thật; trạng thái thật dùng gạch DƯỚI
+              (chua_lam, dang_lam, cho_nguoi…). Nên mọi cột đều lọc ra 0 việc và
+              Kanban luôn trống, dù Bảng và Dòng thời gian đầy việc. */}
+          {TASK_STATUSES.filter((s) => s.id !== "huy").map(({ id: st }) => (
             <Card key={st} pad={false} className="!bg-zinc-50/70 dark:!bg-zinc-800/40">
               <div className="flex items-center gap-2 px-4 py-3">
                 <Badge tone={STATUS_TONE[st]}>{STATUS_LABEL[st]}</Badge>
@@ -482,6 +495,7 @@ export function PlanView() {
                       <div className="mt-1.5 text-[11px] text-zinc-400">
                         {t.owner} · hạn {t.end}/12
                       </div>
+                      <NutChayAI t={t} chuan={rChuan.duLieu ?? []} />
                     </div>
                   ))}
               </div>
@@ -872,7 +886,7 @@ export function ReportView() {
 /* ---------------------------------------------------------- shared head */
 
 export function ProjectHeader({ active }: { active: string }) {
-  const tabs = [
+  const tabs: { id: string; label: string; icon: TenIcon }[] = [
     { id: "phong-lam-viec", label: "Phòng SEO", icon: "flow" },
     { id: "ke-hoach", label: "Mục tiêu & KPI", icon: "chart" },
     { id: "dieu-phoi", label: "Điều phối", icon: "users" },

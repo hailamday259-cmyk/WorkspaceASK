@@ -222,6 +222,29 @@ Bật `pg_cron` và `pg_net` trong Dashboard → Database → Extensions, rồi 
 Vào màn **Kaizen AI**, tick "Cho phép AI training Model". Mặc định TẮT, và chỉ
 quản trị tick được.
 
+## Giao việc cho AI ngay ở Bảng việc
+
+Ngoài màn Chat, mỗi dòng việc ở Bảng việc có nút **Cho AI làm** — ở cả ba cách
+xem: Dòng thời gian, Bảng và Kanban.
+
+Nút chỉ hiện khi đủ mọi điều kiện, và im lặng khi thiếu, vì một nút bấm vào là
+hỏng thì tệ hơn không có nút:
+
+- không ở chế độ demo (demo không có máy chủ để gọi)
+- việc có mã bước chuẩn, và bước đó là bước «AI làm» theo chuẩn nghề
+- người đang xem là quản trị, quản lý, hoặc chính người được giao việc
+
+Điều kiện cuối **chỉ để ẩn nút**. Chặn thật nằm ở hàm `lam-viec` và ở RLS của
+Postgres. Nhân viên khác bấm được cũng bị từ chối ở máy chủ.
+
+Nút hỏi tên miền trước khi chạy: bảng `viec` không có cột tên miền, mà bước audit
+bắt buộc phải biết làm trên trang nào, nên phải hỏi chứ không đoán. Dán cả
+`https://` và đường dẫn vào cũng được, app tự cắt.
+
+Khối hiện tiến trình dùng chung một file với màn Chat (`TienTrinhChay.tsx`).
+Chép lại thì mỗi lần sửa phải nhớ sửa hai nơi — mà đúng loại lỗi ấy vừa xảy ra
+một lần với cảnh báo bằng chứng.
+
 ## Dịch vụ chat của công ty không thay được bước audit
 
 Dịch vụ chat trên Railway (`ASK_CHAT_URL`) chạy được phần hiểu câu và những
