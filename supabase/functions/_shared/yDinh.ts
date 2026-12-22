@@ -21,7 +21,7 @@ export const LUOC_DO_YDINH = {
         properties: {
           loai: {
             type: 'string',
-            enum: ['tao_viec', 'xep_lai_lich', 'bao_nghi', 'khong_hieu'],
+            enum: ['tao_viec', 'giao_ai', 'xep_lai_lich', 'bao_nghi', 'khong_hieu'],
           },
           ten: { type: ['string', 'null'], description: 'Tên việc, với tao_viec' },
           so_luong: { type: ['integer', 'null'], description: 'Số việc giống nhau, mặc định 1' },
@@ -34,10 +34,16 @@ export const LUOC_DO_YDINH = {
           tu_ngay: { type: ['string', 'null'], description: 'Với bao_nghi, YYYY-MM-DD' },
           den_ngay: { type: ['string', 'null'], description: 'Với bao_nghi, YYYY-MM-DD' },
           ly_do: { type: ['string', 'null'] },
+          ten_mien: {
+            type: ['string', 'null'],
+            description:
+              'Với giao_ai: tên miền model được phép mở, ví dụ vi-du.com. ' +
+              'Người dùng không nói thì để null, TUYỆT ĐỐI không đoán.',
+          },
         },
         required: [
           'loai', 'ten', 'so_luong', 'du_an', 'nguoi', 'han', 'som_nhat',
-          'gio_uoc', 'uu_tien', 'tu_ngay', 'den_ngay', 'ly_do',
+          'gio_uoc', 'uu_tien', 'tu_ngay', 'den_ngay', 'ly_do', 'ten_mien',
         ],
         additionalProperties: false,
       },
@@ -56,7 +62,12 @@ Quy tắc:
 - Không biết giờ thì để gio_uoc null; hệ thống sẽ tra định mức.
 - Ngày luôn viết dạng YYYY-MM-DD, tính theo ngày hôm nay được cho trong câu hỏi.
 - "tuần sau" nghĩa là thứ Hai đến Chủ nhật của tuần kế tiếp.
-- Câu mơ hồ hoặc nằm ngoài bốn loại trên thì trả về khong_hieu kèm lý do ngắn,
+- Câu bảo AI LÀM một việc đã có ("cho AI chạy việc audit", "giao việc X cho
+  model làm", "AI làm giúp việc Y trên vi-du.com") là giao_ai, không phải
+  tao_viec. Lấy tên việc vào ten, tên miền vào ten_mien.
+- Không nói tên miền thì để ten_mien null. Model sẽ không chạy và hệ thống hỏi
+  lại — như vậy đúng hơn là đoán một tên miền rồi mở nhầm website của người khác.
+- Câu mơ hồ hoặc nằm ngoài các loại trên thì trả về khong_hieu kèm lý do ngắn,
   đừng đoán bừa.
 - tom_tat viết như đang nói lại để người dùng gật đầu, ví dụ
   "Tạo 5 việc viết bài cho dự án A, hạn 25/12" — không viết "đã tạo xong".`

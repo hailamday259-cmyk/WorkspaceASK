@@ -11,7 +11,8 @@
 
 import type { Ngay } from '../ngay'
 
-export type LoaiYDinh = 'tao_viec' | 'xep_lai_lich' | 'bao_nghi' | 'khong_hieu'
+export type LoaiYDinh =
+  | 'tao_viec' | 'giao_ai' | 'xep_lai_lich' | 'bao_nghi' | 'khong_hieu'
 
 export interface YDinhTaoViec {
   loai: 'tao_viec'
@@ -27,6 +28,21 @@ export interface YDinhTaoViec {
   /** Giờ cho MỘT việc. null = tra định mức, không có thì báo thiếu. */
   gio_uoc?: number | null
   uu_tien?: number | null
+}
+
+/**
+ * Giao một việc ĐÃ CÓ cho model tự chạy, với công cụ thật.
+ *
+ * Tách khỏi tao_viec có chủ đích: tạo việc là ghi vào lịch, còn giao cho AI là
+ * tiêu tiền token và mở mạng ra ngoài. Hai thứ đó không nên đi chung một cái
+ * gật đầu.
+ */
+export interface YDinhGiaoAi {
+  loai: 'giao_ai'
+  /** Tên việc như người dùng nói; khớp với bảng viec sau. */
+  ten: string
+  /** Tên miền model được phép mở. Không có thì phải hỏi lại, không đoán. */
+  ten_mien?: string | null
 }
 
 export interface YDinhXepLai {
@@ -48,7 +64,8 @@ export interface YDinhKhongHieu {
   ly_do: string
 }
 
-export type YDinh = YDinhTaoViec | YDinhXepLai | YDinhBaoNghi | YDinhKhongHieu
+export type YDinh =
+  | YDinhTaoViec | YDinhGiaoAi | YDinhXepLai | YDinhBaoNghi | YDinhKhongHieu
 
 export interface KetQuaHieu {
   yDinh: YDinh[]
@@ -86,7 +103,7 @@ export const LUOC_DO_YDINH = {
         properties: {
           loai: {
             type: 'string',
-            enum: ['tao_viec', 'xep_lai_lich', 'bao_nghi', 'khong_hieu'],
+            enum: ['tao_viec', 'giao_ai', 'xep_lai_lich', 'bao_nghi', 'khong_hieu'],
           },
           ten: { type: ['string', 'null'], description: 'Tên việc, với tao_viec' },
           so_luong: { type: ['integer', 'null'], description: 'Số việc giống nhau, mặc định 1' },
@@ -99,10 +116,16 @@ export const LUOC_DO_YDINH = {
           tu_ngay: { type: ['string', 'null'], description: 'Với bao_nghi, YYYY-MM-DD' },
           den_ngay: { type: ['string', 'null'], description: 'Với bao_nghi, YYYY-MM-DD' },
           ly_do: { type: ['string', 'null'] },
+          ten_mien: {
+            type: ['string', 'null'],
+            description:
+              'Với giao_ai: tên miền model được phép mở, ví dụ vi-du.com. ' +
+              'Người dùng không nói thì để null, TUYỆT ĐỐI không đoán.',
+          },
         },
         required: [
           'loai', 'ten', 'so_luong', 'du_an', 'nguoi', 'han', 'som_nhat',
-          'gio_uoc', 'uu_tien', 'tu_ngay', 'den_ngay', 'ly_do',
+          'gio_uoc', 'uu_tien', 'tu_ngay', 'den_ngay', 'ly_do', 'ten_mien',
         ],
         additionalProperties: false,
       },
@@ -121,7 +144,12 @@ Quy tắc:
 - Không biết giờ thì để gio_uoc null; hệ thống sẽ tra định mức.
 - Ngày luôn viết dạng YYYY-MM-DD, tính theo ngày hôm nay được cho trong câu hỏi.
 - "tuần sau" nghĩa là thứ Hai đến Chủ nhật của tuần kế tiếp.
-- Câu mơ hồ hoặc nằm ngoài bốn loại trên thì trả về khong_hieu kèm lý do ngắn,
+- Câu bảo AI LÀM một việc đã có ("cho AI chạy việc audit", "giao việc X cho
+  model làm", "AI làm giúp việc Y trên vi-du.com") là giao_ai, không phải
+  tao_viec. Lấy tên việc vào ten, tên miền vào ten_mien.
+- Không nói tên miền thì để ten_mien null. Model sẽ không chạy và hệ thống hỏi
+  lại — như vậy đúng hơn là đoán một tên miền rồi mở nhầm website của người khác.
+- Câu mơ hồ hoặc nằm ngoài các loại trên thì trả về khong_hieu kèm lý do ngắn,
   đừng đoán bừa.
 - tom_tat viết như đang nói lại để người dùng gật đầu, ví dụ
   "Tạo 5 việc viết bài cho dự án A, hạn 25/12" — không viết "đã tạo xong".`
@@ -142,6 +170,22 @@ interface YDinhTho {
   tu_ngay?: unknown
   den_ngay?: unknown
   ly_do?: unknown
+  ten_mien?: unknown
+}
+
+/**
+ * Làm sạch tên miền model được phép mở: bỏ scheme, bỏ đường dẫn, về chữ thường.
+ * Không nhận gì không ra hình một tên miền — thà hỏi lại còn hơn mở nhầm
+ * website của người khác.
+ */
+export function tenMien(tho: unknown): string | null {
+  if (typeof tho !== 'string') return null
+  const m = tho.trim().toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/^www\./, '')
+    .replace(/[/?#].*$/, '')
+    .replace(/:\d+$/, '')
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(m) && m.length <= 253 ? m : null
 }
 
 const NGAY_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -188,6 +232,15 @@ export function kiemYDinh(tho: unknown): YDinh[] {
           gio_uoc: g && g > 0 ? Math.min(g, 200) : null,
           uu_tien: ut && ut >= 1 && ut <= 5 ? Math.round(ut) : null,
         })
+        break
+      }
+      case 'giao_ai': {
+        const ten = chuoi(o.ten)
+        if (!ten) {
+          ra.push({ loai: 'khong_hieu', ly_do: 'Bảo AI làm nhưng không rõ việc nào.' })
+          break
+        }
+        ra.push({ loai: 'giao_ai', ten, ten_mien: tenMien(o.ten_mien) })
         break
       }
       case 'xep_lai_lich':

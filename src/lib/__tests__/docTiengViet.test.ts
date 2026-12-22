@@ -1,7 +1,8 @@
 /** Kiểm parser tiếng Việt. Chạy: npm run test:agent */
 
 import { docCau, docNgay } from '../agent/docTiengViet'
-import { kiemYDinh } from '../agent/yDinh'
+import { kiemYDinh, tenMien } from '../agent/yDinh'
+import { khongDau, locTheoTen } from '../agent/khopTen'
 import type { YDinhTaoViec } from '../agent/yDinh'
 
 let pass = 0, fail = 0
@@ -206,6 +207,111 @@ test('báo nghỉ thiếu ngày thành khong_hieu', () =>
 test('chỉ có tu_ngay thì den_ngay bằng tu_ngay', () => {
   const y = kiemYDinh([{ loai: 'bao_nghi', tu_ngay: '2026-12-25' }])[0] as { den_ngay: string }
   bang(y.den_ngay, '2026-12-25')
+})
+
+/* ---------------- giao việc cho AI, và làm sạch tên miền ---------------- */
+
+test('tên miền: bỏ https và www', () => bang(tenMien('https://www.Vi-Du.com/en/blog/'), 'vi-du.com'))
+test('tên miền: bỏ đường dẫn', () => bang(tenMien('vi-du.com/a/b?c=1#d'), 'vi-du.com'))
+test('tên miền: bỏ cổng', () => bang(tenMien('vi-du.com:8443'), 'vi-du.com'))
+test('tên miền: giữ tên miền con', () => bang(tenMien('new.vi-du.com'), 'new.vi-du.com'))
+test('tên miền: chuỗi rỗng về null', () => bang(tenMien(''), null))
+test('tên miền: không có chấm thì về null', () => bang(tenMien('localhost'), null))
+test('tên miền: số không phải tên miền', () => bang(tenMien(123), null))
+test('tên miền: null vẫn là null', () => bang(tenMien(null), null))
+test('tên miền: có khoảng trắng thì về null', () => bang(tenMien('vi du.com'), null))
+
+test('giao_ai được nhận và làm sạch tên miền', () => {
+  const y = kiemYDinh([{ loai: 'giao_ai', ten: 'Audit technical', ten_mien: 'https://vi-du.com/x' }])
+  bang(y.length, 1)
+  dung(y[0].loai === 'giao_ai', 'phải là giao_ai')
+  if (y[0].loai === 'giao_ai') {
+    bang(y[0].ten, 'Audit technical')
+    bang(y[0].ten_mien, 'vi-du.com')
+  }
+})
+test('giao_ai thiếu tên miền vẫn nhận, để hệ thống hỏi lại', () => {
+  const y = kiemYDinh([{ loai: 'giao_ai', ten: 'Audit', ten_mien: null }])
+  dung(y[0].loai === 'giao_ai', 'phải là giao_ai')
+  if (y[0].loai === 'giao_ai') bang(y[0].ten_mien, null)
+})
+test('bảo AI làm mà không rõ việc nào thì thành khong_hieu', () => {
+  const y = kiemYDinh([{ loai: 'giao_ai', ten_mien: 'vi-du.com' }])
+  bang(y[0].loai, 'khong_hieu')
+})
+test('giao_ai: tên miền hỏng thì về null chứ không đoán', () => {
+  const y = kiemYDinh([{ loai: 'giao_ai', ten: 'X', ten_mien: 'vi du .com' }])
+  dung(y[0].loai === 'giao_ai', 'phải là giao_ai')
+  if (y[0].loai === 'giao_ai') bang(y[0].ten_mien, null)
+})
+
+/* ------------------------ khớp tên việc để giao cho AI ------------------ */
+
+const dsV = [
+  { ten: 'Audit technical' },
+  { ten: 'Audit technical nâng cao' },
+  { ten: 'Viết bài chuẩn SEO' },
+  { ten: 'Lên kế hoạch tổng thể' },
+]
+test('bỏ dấu để khớp', () => bang(khongDau('Lên Kế Hoạch Tổng Thể'), 'len ke hoach tong the'))
+test('đ thành d', () => bang(khongDau('Đẩy'), 'day'))
+test('gộp khoảng trắng thừa', () => bang(khongDau('  a   b  '), 'a b'))
+test('khớp đúng hẳn thì KHÔNG lấy thêm việc khớp một phần', () => {
+  const r = locTheoTen(dsV, 'audit technical')
+  bang(r.length, 1)
+  bang(r[0].ten, 'Audit technical')
+})
+test('khớp một phần khi không có việc nào trùng hẳn', () => {
+  const r = locTheoTen(dsV, 'viết bài')
+  bang(r.length, 1)
+  bang(r[0].ten, 'Viết bài chuẩn SEO')
+})
+test('nhiều việc cùng khớp thì trả về cả hai, để bên gọi hỏi lại', () => {
+  bang(locTheoTen(dsV, 'audit').length, 2)
+})
+test('không khớp gì thì rỗng', () => bang(locTheoTen(dsV, 'xyz').length, 0))
+test('chuỗi rỗng không khớp bừa cả danh sách', () => bang(locTheoTen(dsV, '   ').length, 0))
+
+/* -------------- bộ luật dự phòng hiểu câu giao việc cho AI -------------- */
+
+test('cho AI chạy việc X trên tên miền', () => {
+  const r = docCau('cho AI chạy việc audit technical trên vi-du.com', T2)
+  bang(r.yDinh.length, 1)
+  bang(r.yDinh[0].loai, 'giao_ai')
+  if (r.yDinh[0].loai === 'giao_ai') {
+    bang(r.yDinh[0].ten, 'audit technical')
+    bang(r.yDinh[0].ten_mien, 'vi-du.com')
+  }
+})
+test('nhận cả địa chỉ đầy đủ có https và đường dẫn', () => {
+  const r = docCau('giao việc viết brief cho model làm trên https://new.vi-du.com/en/blog/', T2)
+  if (r.yDinh[0].loai === 'giao_ai') bang(r.yDinh[0].ten_mien, 'new.vi-du.com')
+  else dung(false, 'phải là giao_ai')
+})
+test('không nói tên miền thì để null chứ không đoán', () => {
+  const r = docCau('cho model chạy việc audit technical', T2)
+  if (r.yDinh[0].loai === 'giao_ai') bang(r.yDinh[0].ten_mien, null)
+  else dung(false, 'phải là giao_ai')
+})
+test('bảo AI làm mà không nói việc nào thì hỏi lại', () => {
+  const r = docCau('cho AI chạy đi', T2)
+  bang(r.yDinh[0].loai, 'khong_hieu')
+})
+test('"tạo 3 việc cho AI làm" là tạo việc, KHÔNG phải chạy ngay', () => {
+  const r = docCau('tạo 3 việc viết bài cho AI làm', T2)
+  bang(r.yDinh[0].loai, 'tao_viec')
+})
+test('"viết bài bằng AI" là tạo việc, không phải lệnh chạy', () => {
+  const r = docCau('tạo việc viết bài bằng AI cho dự án A', T2)
+  bang(r.yDinh[0].loai, 'tao_viec')
+})
+test('"giao cho model xếp lại lịch" vẫn là xếp lại lịch', () => {
+  const r = docCau('giao cho model xếp lại lịch tuần này', T2)
+  bang(r.yDinh[0].loai, 'xep_lai_lich')
+})
+test('câu xin nghỉ không bị nhầm thành giao AI', () => {
+  const r = docCau('tôi xin nghỉ thứ 5', T2)
+  bang(r.yDinh[0].loai, 'bao_nghi')
 })
 
 console.log(`\n===== ${pass} pass / ${fail} fail =====`)

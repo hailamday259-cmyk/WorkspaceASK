@@ -127,6 +127,34 @@ miền dự án rồi bấm **Giao cho AI chạy**. App gọi model, model **t�
 thật**, rồi nộp sản phẩm vào hàng chờ soi. Bấm xong thấy ngay: bên nào chạy, mô
 hình gì, tải bao nhiêu trang, tốn bao nhiêu token.
 
+### Giao việc cho AI ngay trong chat
+
+Nhắn thẳng trong Chat, ví dụ *«cho AI chạy việc audit technical onsite trên
+vi-du.com»*. Agent khớp tên việc trong CSDL, hiện ra một khối có tên việc, bước
+chuẩn và tên miền, rồi **chờ bạn bấm**. Câu chat không bao giờ tự kích hoạt
+model: nó tốn token và mở mạng ra ngoài.
+
+Khớp tên cố ý chặt. Trùng hẳn thì thắng tuyệt đối; nhiều việc cùng khớp thì agent
+hỏi lại chứ không tự chọn — khớp nhầm nghĩa là model chạy trên dự án của khách
+khác. Thiếu tên miền cũng hỏi lại, không đoán.
+
+### Tiến trình: xem model đã tra những gì
+
+Chạy xong, màn hình liệt kê **từng lần model gọi công cụ**: công cụ nào, địa chỉ
+nào, kết quả tóm tắt (mã HTTP, số ký tự, số lần chuyển hướng), mất mấy giây, và
+bước nào hỏng thì tô đỏ. Tiến trình được ghi luôn vào `ket_qua_model.tien_trinh`
+nên soi lại được sau.
+
+**Vì sao cần.** Một bản audit do model viết trông rất chắc chắn kể cả khi nó
+không mở nổi trang nào. Không có tiến trình thì người đọc không phân biệt được
+"đã kiểm" với "đoán hay". Nên khi model không gọi công cụ lần nào, màn hình nói
+thẳng: *"Model không mở trang nào. Sản phẩm dưới đây là suy đoán, chưa có bằng
+chứng từ website."*
+
+Ai bấm được: quản trị, quản lý, và nhân viên được giao đúng việc đó. Tài khoản
+chỉ xem không bấm được — chặn thật nằm trong hàm `lam-viec`, giao diện chỉ ẩn
+nút cho đỡ bấm nhầm.
+
 **Vì sao phải cho model công cụ, không chỉ cho nó cái prompt.** Chuẩn của công ty
 bắt *"cột Bằng chứng chỉ được trích nguyên văn dữ liệu công cụ đã trả TRONG LƯỢT
 NÀY"*, và Luật cứng cấm bịa số liệu. Một model không có công cụ mà vẫn phải điền

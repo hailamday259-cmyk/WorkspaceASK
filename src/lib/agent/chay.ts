@@ -9,12 +9,49 @@
 import { db, coSupabase } from '../supabase'
 import type { Nguoi, DuAn, Viec } from '../database.types'
 import { docCau } from './docTiengViet'
-import { kiemYDinh, type KetQuaHieu, type YDinhTaoViec } from './yDinh'
+import { locTheoTen } from './khopTen'
+import { kiemYDinh, type KetQuaHieu, type YDinhGiaoAi, type YDinhTaoViec } from './yDinh'
 import { lapLich, taoDeXuatTuLich, type KetQuaLap } from '../lapLich'
 import { xepLich, type ViecCanXep } from '../scheduler'
 import type { Ngay } from '../ngay'
 
 const homNay = (): Ngay => new Date().toISOString().slice(0, 10)
+
+/* --------------------------------------------- khớp việc để giao cho AI */
+
+/**
+ * Tìm việc người dùng vừa nhắc tên, rồi xem có giao cho model được không.
+ *
+ * Khớp tên là nơi dễ gây hại nếu làm ẩu: giao nhầm việc nghĩa là model chạy
+ * trên một dự án khác. Nên ở đây chỉ nhận khi khớp đủ rõ, và khi có nhiều việc
+ * cùng khớp thì từ chối chứ không tự chọn.
+ */
+export async function khopViecDeGiao(y: YDinhGiaoAi): Promise<GiaoAiCanChay | null> {
+  if (!coSupabase) return null
+  const s = db()
+  const { data } = await s
+    .from('viec')
+    .select('id, ten, chuan_ma, trang_thai')
+    .neq('trang_thai', 'huy')
+    .limit(400)
+  const ds = (data ?? []) as Pick<Viec, 'id' | 'ten' | 'chuan_ma' | 'trang_thai'>[]
+  const khop = locTheoTen(ds, y.ten)
+  if (khop.length !== 1) return null
+
+  const v = khop[0]
+  let vuong: string | null = null
+  if (!v.chuan_ma) vuong = 'Việc chưa gắn bước chuẩn nào, nên chưa có tiêu chí để model làm theo.'
+  else if (!y.ten_mien) vuong = 'Chưa biết làm trên tên miền nào. Nhắn lại kèm tên miền.'
+
+  return {
+    viecId: v.id,
+    tenViec: v.ten,
+    tenMien: y.ten_mien ?? null,
+    chuanMa: v.chuan_ma,
+    canChay: vuong === null,
+    vuong,
+  }
+}
 
 /* ------------------------------------------------------------- hiểu câu */
 
@@ -115,6 +152,24 @@ export interface KetQuaChay {
   baoNghi: { tu_ngay: Ngay; den_ngay: Ngay; ly_do: string | null }[]
   /** Lịch thử, để người dùng xem trước khi gửi duyệt. */
   lichThu?: KetQuaLap
+  /** Việc người dùng muốn giao cho AI chạy, đã khớp với bảng viec. */
+  giaoAi: GiaoAiCanChay[]
+}
+
+/**
+ * Một việc đã khớp được trong CSDL và sẵn sàng giao cho model.
+ *
+ * `canChay` false nghĩa là còn thiếu gì đó (chưa gắn bước chuẩn, bước này
+ * người làm chứ không phải AI, thiếu tên miền). Giao diện đọc `vuong` để nói
+ * rõ vướng chỗ nào, thay vì hiện một cái nút bấm vào là lỗi.
+ */
+export interface GiaoAiCanChay {
+  viecId: string
+  tenViec: string
+  tenMien: string | null
+  chuanMa: string | null
+  canChay: boolean
+  vuong: string | null
 }
 
 /**
@@ -134,6 +189,7 @@ export async function chayYDinh(
     viecMoi: [],
     xepLai: false,
     baoNghi: [],
+    giaoAi: [],
   }
 
   const khongHieu = hieu.yDinh.filter((y) => y.loai === 'khong_hieu')
@@ -142,6 +198,13 @@ export async function chayYDinh(
   const taoViec = hieu.yDinh.filter((y): y is YDinhTaoViec => y.loai === 'tao_viec')
   const coXepLai = hieu.yDinh.some((y) => y.loai === 'xep_lai_lich')
   const nghi = hieu.yDinh.filter((y) => y.loai === 'bao_nghi')
+  const giao = hieu.yDinh.filter((y): y is YDinhGiaoAi => y.loai === 'giao_ai')
+
+  for (const y of giao) {
+    const g = await khopViecDeGiao(y)
+    if (g) kq.giaoAi.push(g)
+    else kq.hoiLai.push(`Không tìm thấy việc nào tên gần giống "${y.ten}".`)
+  }
 
   for (const y of nghi) {
     kq.baoNghi.push({ tu_ngay: y.tu_ngay, den_ngay: y.den_ngay, ly_do: y.ly_do ?? null })

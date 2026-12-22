@@ -389,6 +389,15 @@ export async function layKetQuaTheoViec(viecId: string): Promise<KetQuaCoDiem[]>
   return (data ?? []) as KetQuaCoDiem[]
 }
 
+/** Một bước model đã chạy. Giống hình dạng ghi trong ket_qua_model.tien_trinh. */
+export interface BuocChay {
+  cong_cu: string
+  tham_so: Record<string, unknown>
+  tom_tat: string
+  hong: boolean
+  giay: number
+}
+
 export interface KetQuaChayViec {
   ket_qua_id: string | null
   ben: string
@@ -396,6 +405,10 @@ export interface KetQuaChayViec {
   so_lan_tai: number
   ton: { vao: number; ra: number }
   dai: number
+  /** Từng lần model gọi công cụ. Rỗng nghĩa là model trả lời mà không tra gì. */
+  tien_trinh?: BuocChay[]
+  /** Sản phẩm model nộp, trả thẳng về để chat hiện ngay. */
+  san_pham?: string
 }
 
 /** Giao việc cho model tự chạy. Tốn token thật, nên chỉ gọi khi người dùng bấm. */

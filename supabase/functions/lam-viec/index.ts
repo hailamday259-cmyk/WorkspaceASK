@@ -13,6 +13,7 @@
  */
 
 import { doc, them, sua, coKhoaMayChu } from '../_shared/db.ts'
+import { tomTatKetQua, type Buoc } from '../_shared/buoc.ts'
 import { taiTrang, bonBienThe } from '../_shared/web.ts'
 
 const CORS = {
@@ -139,28 +140,41 @@ cần quyền admin hoặc xác nhận của khách".
 }
 
 async function chayCongCu(
-  ten: string, thamSo: Record<string, unknown>, mien: string, dem: { tai: number },
+  ten: string, thamSo: Record<string, unknown>, mien: string,
+  dem: { tai: number }, buoc: Buoc[],
 ): Promise<unknown> {
+  const batDau = Date.now()
+  const ghi = (kq: unknown) => {
+    const { tom_tat, hong } = tomTatKetQua(ten, kq)
+    buoc.push({
+      cong_cu: ten,
+      tham_so: thamSo,
+      tom_tat, hong,
+      giay: Math.round((Date.now() - batDau) / 100) / 10,
+    })
+    return kq
+  }
+
   if (dem.tai >= TOI_DA_TAI) {
-    return { loi: `Đã tải ${TOI_DA_TAI} lần, hết trần. Chấm bằng dữ liệu đang có.` }
+    return ghi({ loi: `Đã tải ${TOI_DA_TAI} lần, hết trần. Chấm bằng dữ liệu đang có.` })
   }
   if (ten === 'tai_trang') {
     dem.tai++
-    return await taiTrang(String(thamSo.url ?? ''), mien)
+    return ghi(await taiTrang(String(thamSo.url ?? ''), mien))
   }
   if (ten === 'bon_bien_the') {
     dem.tai += 4
-    return await bonBienThe(mien)
+    return ghi(await bonBienThe(mien))
   }
   if (ten === 'robots_sitemap') {
     dem.tai += 2
     const m = mien.replace(/^www\./, '')
-    return {
+    return ghi({
       robots: await taiTrang(`https://${m}/robots.txt`, mien),
       sitemap: await taiTrang(`https://${m}/sitemap.xml`, mien),
-    }
+    })
   }
-  return { loi: `Không có công cụ tên ${ten}.` }
+  return ghi({ loi: `Không có công cụ tên ${ten}.` })
 }
 
 /* ------------------------------------------------------------- Claude */
@@ -170,6 +184,7 @@ async function chayClaude(khoa: string, heThong: string, dauVao: string, mien: s
   const moHinh = Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-opus-5-6'
   const tin: Record<string, unknown>[] = [{ role: 'user', content: dauVao }]
   const dem = { tai: 0 }
+  const buoc: Buoc[] = []
   let ton = { vao: 0, ra: 0 }
 
   for (let luot = 0; luot < TOI_DA_LUOT; luot++) {
@@ -205,7 +220,7 @@ async function chayClaude(khoa: string, heThong: string, dauVao: string, mien: s
         .join('\n')
         .trim()
       if (!chu) throw new Error('Model dừng mà không trả sản phẩm nào.')
-      return { dauRa: chu, ton, soTai: dem.tai, moHinh }
+      return { dauRa: chu, ton, soTai: dem.tai, moHinh, buoc }
     }
 
     const ketQua = []
@@ -213,7 +228,7 @@ async function chayClaude(khoa: string, heThong: string, dauVao: string, mien: s
       ketQua.push({
         type: 'tool_result',
         tool_use_id: g.id,
-        content: JSON.stringify(await chayCongCu(g.name, g.input ?? {}, mien, dem)),
+        content: JSON.stringify(await chayCongCu(g.name, g.input ?? {}, mien, dem, buoc)),
       })
     }
     tin.push({ role: 'user', content: ketQua })
@@ -231,6 +246,7 @@ async function chayOpenAI(khoa: string, heThong: string, dauVao: string, mien: s
     { role: 'user', content: dauVao },
   ]
   const dem = { tai: 0 }
+  const buoc: Buoc[] = []
   let ton = { vao: 0, ra: 0 }
 
   for (let luot = 0; luot < TOI_DA_LUOT; luot++) {
@@ -261,7 +277,7 @@ async function chayOpenAI(khoa: string, heThong: string, dauVao: string, mien: s
     if (!goi.length) {
       const chu = String(tn.content ?? '').trim()
       if (!chu) throw new Error('Model dừng mà không trả sản phẩm nào.')
-      return { dauRa: chu, ton, soTai: dem.tai, moHinh }
+      return { dauRa: chu, ton, soTai: dem.tai, moHinh, buoc }
     }
 
     for (const g of goi) {
@@ -270,7 +286,7 @@ async function chayOpenAI(khoa: string, heThong: string, dauVao: string, mien: s
       tin.push({
         role: 'tool',
         tool_call_id: g.id,
-        content: JSON.stringify(await chayCongCu(g.function.name, ts, mien, dem)),
+        content: JSON.stringify(await chayCongCu(g.function.name, ts, mien, dem, buoc)),
       })
     }
   }
@@ -386,6 +402,7 @@ Deno.serve(async (req) => {
       mo_hinh: kq.moHinh,
       dau_vao: dauVao,
       dau_ra: kq.dauRa,
+      tien_trinh: kq.buoc,
       nguoi_tao_id: toi.id,
     })
 
@@ -404,6 +421,10 @@ Deno.serve(async (req) => {
       ben, mo_hinh: kq.moHinh,
       so_lan_tai: kq.soTai, ton: kq.ton,
       dai: kq.dauRa.length,
+      // Trả luôn tiến trình và sản phẩm, để chat hiện ngay được mà không phải
+      // đọc lại bảng. Tiến trình bị cắt còn 24 bước cho khỏi phình.
+      tien_trinh: kq.buoc.slice(0, 24),
+      san_pham: kq.dauRa,
     })
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e)

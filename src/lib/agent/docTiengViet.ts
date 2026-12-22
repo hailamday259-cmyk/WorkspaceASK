@@ -11,6 +11,7 @@
  */
 
 import { themNgay, thuTrongTuan, type Ngay } from '../ngay'
+import { tenMien } from './yDinh'
 import type { KetQuaHieu, YDinh } from './yDinh'
 
 /* ----------------------------------------------------------- tiện ích */
@@ -108,6 +109,86 @@ function laXepLai(c: string): boolean {
   return /\bxep (lai )?lich\b|\blap lich\b|\blen lich\b|\bsap xep (lai )?(lich|cong viec)\b/.test(c)
 }
 
+/**
+ * Câu bảo AI/model LÀM một việc đã có. Phải phân biệt với "tạo việc cho AI
+ * làm" — câu sau là lên lịch, câu này là chạy ngay và tốn token.
+ *
+ * Cố ý đòi có cả từ chỉ AI lẫn động từ chạy: "viết bài bằng AI" không phải là
+ * lệnh chạy, mà là mô tả cách làm một việc sắp tạo.
+ */
+function laGiaoAi(c: string): boolean {
+  const coAi = /\b(ai|model|mo hinh|agent|bot|openai|claude|gpt)\b/.test(c)
+  const coChay = /\b(chay|lam|thuc hien|xu ly|tu lam|lam luon|chay luon|giao)\b/.test(c)
+  const coTao = /\b(tao|them moi|len \d+ viec|dat lich)\b/.test(c)
+  return coAi && coChay && !coTao
+}
+
+/**
+ * Nhặt tên miền trong câu: "trên vi-du.com", "https://vi-du.com/en/blog/".
+ * Không có thì null — hệ thống hỏi lại, không đoán.
+ */
+function docTenMien(cau: string): string | null {
+  const m = cau.match(/\b((?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s]*)?)/i)
+  return m ? tenMien(m[1]) : null
+}
+
+/**
+ * Nhặt tên việc sau các từ dẫn: "chạy việc audit technical trên vi-du.com"
+ * → "audit technical".
+ *
+ * Làm theo TỪ chứ không theo biểu thức có \b: trong JavaScript, \b dựa trên
+ * bảng chữ ASCII, nên "đi" hay "việc" không hề có ranh giới từ ở đầu và mọi
+ * quy tắc viết bằng \b đều lặng lẽ trượt. Đã dính đúng lỗi đó một lần: câu
+ * "cho AI chạy việc X trên vi-du.com" bị cắt ngay ở chữ "cho" đầu câu và ra
+ * tên việc rỗng.
+ */
+const TU_CHAY = ['chay', 'lam', 'thuc', 'xu', 'giao', 'thuc hien', 'xu ly']
+const TU_DUNG = [
+  'tren', 'cho', 'voi', 'tai', 'bang', 'giup', 'gium', 'luon',
+  'nhe', 'nha', 'di', 'o', 'cua',
+]
+const TU_BO_DAU = ['viec', 'task', 'buoc', 'cai']
+
+function docTenViecGiao(cau: string): string | null {
+  const goc = cau
+    .replace(/(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s]*)?/gi, ' ')
+    .replace(/[,.;:!?]+/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+  const chuanHoa = goc.map((t) => khongDauTu(t))
+
+  // Thử từ MỌI động từ chạy, lấy kết quả không rỗng đầu tiên. Vì tên việc có
+  // thể đứng trước động từ cuối ("giao việc viết brief cho model làm") hoặc
+  // sau động từ đầu ("giao cho model chạy việc X") — chọn cứng một trong hai
+  // là hỏng câu còn lại.
+  for (let i = 0; i < chuanHoa.length; i++) {
+    if (!TU_CHAY.includes(chuanHoa[i])) continue
+    const ten = nhatTu(goc, chuanHoa, i + 1)
+    if (ten) return ten
+  }
+  return null
+}
+
+/** Gom các từ từ vị trí i cho tới từ dừng đầu tiên. */
+function nhatTu(goc: string[], chuanHoa: string[], i: number): string | null {
+  const ra: string[] = []
+  for (; i < goc.length; i++) {
+    const t = chuanHoa[i]
+    if (TU_DUNG.includes(t)) break
+    // Bỏ "việc", "bước" khi nó đứng ngay đầu tên.
+    if (!ra.length && TU_BO_DAU.includes(t)) continue
+    ra.push(goc[i])
+  }
+  const ten = ra.join(' ').trim()
+  return ten.length >= 2 ? ten : null
+}
+
+/** Bỏ dấu một từ, để so khớp với các danh sách trên. */
+function khongDauTu(t: string): string {
+  return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
+}
+
 function laBaoNghi(c: string): boolean {
   return /\b(toi |em |minh )?(xin )?nghi\b|\bnghi phep\b|\bban\b.*\bkhong lam\b/.test(c)
 }
@@ -189,6 +270,28 @@ export function docCau(cauGoc: string, homNay: Ngay): KetQuaHieu {
     return {
       yDinh: [{ loai: 'khong_hieu', ly_do: 'Câu rỗng.' }],
       tomTat: 'Không có gì để làm.',
+      nguon: 'luat',
+    }
+  }
+
+  // Xét trước xếp lại lịch: "cho AI chạy việc X" có chữ "lịch" đâu, nhưng
+  // "giao cho model lên lịch lại" thì vừa khớp cả hai, và ý người dùng là xếp
+  // lịch chứ không phải chạy một việc.
+  if (laGiaoAi(c) && !laXepLai(c)) {
+    const ten = docTenViecGiao(cau)
+    const mien = docTenMien(cau)
+    if (!ten) {
+      return {
+        yDinh: [{ loai: 'khong_hieu', ly_do: 'Bạn muốn AI làm việc nào? Nhắn rõ tên việc.' }],
+        tomTat: 'Chưa rõ giao việc nào cho AI.',
+        nguon: 'luat',
+      }
+    }
+    return {
+      yDinh: [{ loai: 'giao_ai', ten, ten_mien: mien }],
+      tomTat: mien
+        ? `Giao việc "${ten}" cho AI chạy trên ${mien}.`
+        : `Giao việc "${ten}" cho AI, nhưng chưa biết tên miền.`,
       nguon: 'luat',
     }
   }

@@ -9,27 +9,46 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
-import { useAuth } from '../lib/auth'
-import { chayYDinh, ganVaoLich, hieuCau, type KetQuaChay } from '../lib/agent/chay'
+import { quyen, useAuth } from '../lib/auth'
+import {
+  chayYDinh, ganVaoLich, hieuCau,
+  type GiaoAiCanChay, type KetQuaChay,
+} from '../lib/agent/chay'
+import * as Q from '../lib/queries'
+import type { KetQuaChayViec } from '../lib/queries'
 import { NHAN_CANH_BAO } from '../lib/lapLich'
 import { nhanNgay } from '../lib/ngay'
 import { Icon } from './generated/seodoUi'
 
 type Luot =
   | { ai: 'nguoi'; chu: string }
-  | { ai: 'agent'; chu: string; kq?: KetQuaChay; xong?: string; loi?: boolean }
+  | {
+      ai: 'agent'
+      chu: string
+      kq?: KetQuaChay
+      xong?: string
+      loi?: boolean
+      /** Kết quả model chạy, kèm tiến trình từng bước. */
+      chay?: Record<string, KetQuaChayViec>
+      /** Việc nào đang chạy, để khoá nút và hiện dòng đang chạy. */
+      dangChayViec?: string | null
+      /** Lỗi khi chạy từng việc, hiện tại chỗ việc đó chứ không nhảy xuống cuối. */
+      loiChay?: Record<string, string>
+    }
 
 const NHAN_BEN: Record<string, string> = { claude: 'Claude', openai: 'OpenAI' }
 
 const GOI_Y = [
   'viết 3 bài cho dự án A trước thứ 6',
   'audit technical cho dự án B, 8 giờ',
+  'cho AI chạy việc audit technical trên vi-du.com',
   'xếp lại lịch tuần này',
   'tôi xin nghỉ thứ 5',
 ]
 
 export function ChatAgentView() {
   const { toi } = useAuth()
+  const { chiXem } = quyen(toi?.vai_tro)
   const [luot, setLuot] = useState<Luot[]>([])
   const [nhap, setNhap] = useState('')
   const [dangChay, setDangChay] = useState(false)
@@ -57,6 +76,38 @@ export function ChatAgentView() {
       ])
     } finally {
       setDangChay(false)
+    }
+  }
+
+  /**
+   * Giao một việc cho model chạy thật. Tốn token và mở mạng ra ngoài, nên chỉ
+   * chạy khi người dùng bấm — câu chat không bao giờ tự kích hoạt.
+   */
+  async function giaoAI(i: number, g: GiaoAiCanChay) {
+    if (!g.canChay || !g.tenMien) return
+    setLuot((x) =>
+      x.map((y, j) =>
+        j === i && y.ai === 'agent' ? { ...y, dangChayViec: g.viecId } : y,
+      ),
+    )
+    try {
+      const kq = await Q.giaoChoAI(g.viecId, g.tenMien)
+      setLuot((x) =>
+        x.map((y, j) =>
+          j === i && y.ai === 'agent'
+            ? { ...y, dangChayViec: null, chay: { ...(y.chay ?? {}), [g.viecId]: kq } }
+            : y,
+        ),
+      )
+    } catch (e) {
+      const m = e instanceof Error ? e.message : 'Model chạy không thành công.'
+      setLuot((x) =>
+        x.map((y, j) =>
+          j === i && y.ai === 'agent'
+            ? { ...y, dangChayViec: null, loiChay: { ...(y.loiChay ?? {}), [g.viecId]: m } }
+            : y,
+        ),
+      )
     }
   }
 
@@ -114,6 +165,8 @@ export function ChatAgentView() {
               luot={l}
               dangGhi={dangGhi === i}
               xacNhan={() => void xacNhan(i)}
+              giaoAI={(g) => void giaoAI(i, g)}
+              chiXem={chiXem}
             />
           ),
         )}
@@ -162,10 +215,14 @@ function TraLoi({
   luot,
   dangGhi,
   xacNhan,
+  giaoAI,
+  chiXem,
 }: {
   luot: Extract<Luot, { ai: 'agent' }>
   dangGhi: boolean
   xacNhan: () => void
+  giaoAI: (g: GiaoAiCanChay) => void
+  chiXem: boolean
 }) {
   const kq = luot.kq
   return (
@@ -202,6 +259,18 @@ function TraLoi({
           </p>
         ))}
       </div>
+
+      {kq?.giaoAi.map((g) => (
+        <GiaoViecChoAI
+          key={g.viecId}
+          g={g}
+          kq={luot.chay?.[g.viecId]}
+          loi={luot.loiChay?.[g.viecId]}
+          dangChay={luot.dangChayViec === g.viecId}
+          chiXem={chiXem}
+          chay={() => giaoAI(g)}
+        />
+      ))}
 
       {kq && (kq.viecMoi.length > 0 || kq.baoNghi.length > 0 || kq.lichThu) && (
         <div className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
@@ -252,6 +321,157 @@ function TraLoi({
             >
               {dangGhi ? 'Đang ghi…' : 'Xác nhận và gửi duyệt'}
             </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+const NHAN_CONG_CU: Record<string, string> = {
+  tai_trang: 'Mở trang',
+  bon_bien_the: 'Thử 4 biến thể địa chỉ',
+  robots_sitemap: 'Đọc robots.txt và sitemap.xml',
+}
+
+/**
+ * Khối giao một việc cho model, và hiện lại tiến trình nó đã chạy.
+ *
+ * Vì sao phải hiện tiến trình: model viết ra một bản audit nhìn rất chắc chắn,
+ * nhưng nếu nó không mở được trang nào thì bản đó là suy đoán. Người đọc phải
+ * thấy được nó đã tra những gì mới biết có tin được hay không.
+ */
+function GiaoViecChoAI({
+  g,
+  kq,
+  loi,
+  dangChay,
+  chiXem,
+  chay,
+}: {
+  g: GiaoAiCanChay
+  kq?: KetQuaChayViec
+  loi?: string
+  dangChay: boolean
+  chiXem: boolean
+  chay: () => void
+}) {
+  const buoc = kq?.tien_trinh ?? []
+  const soHong = buoc.filter((b) => b.hong).length
+
+  return (
+    <div className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+      <h3 className="text-[12.5px] font-semibold text-zinc-700 dark:text-zinc-200">
+        Giao cho AI làm
+      </h3>
+      <p className="mt-1 text-[13px] text-zinc-800 dark:text-zinc-100">{g.tenViec}</p>
+      <p className="text-[12px] text-zinc-400">
+        {g.chuanMa ? `bước ${g.chuanMa}` : 'chưa gắn bước'}
+        {g.tenMien && ` · ${g.tenMien}`}
+      </p>
+
+      {g.vuong && (
+        <p className="mt-2 rounded-lg bg-gold-50 px-3 py-2 text-[12.5px] text-gold-900 dark:bg-gold-950/30 dark:text-gold-200">
+          {g.vuong}
+        </p>
+      )}
+
+      {!kq && g.canChay && chiXem && (
+        // Chặn thật nằm ở hàm lam-viec, chỗ này chỉ để khỏi hiện một cái nút
+        // bấm vào là báo lỗi.
+        <p className="mt-2 rounded-lg bg-zinc-50 px-3 py-2 text-[12.5px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+          Tài khoản chỉ xem không giao việc cho AI được. Nhờ quản lý hoặc người
+          được giao việc này bấm chạy.
+        </p>
+      )}
+
+      {!kq && g.canChay && !chiXem && (
+        <>
+          <p className="mt-2 text-[11.5px] text-zinc-400">
+            Model sẽ mở trang thật trên {g.tenMien} và tốn token. Sản phẩm nộp vào
+            việc, chờ Kaizen chấm — không tự đổi trạng thái việc.
+          </p>
+          <button
+            onClick={chay}
+            disabled={dangChay}
+            className="mt-2.5 rounded-lg bg-ask-600 px-3.5 py-2 text-[13px] font-medium text-white transition hover:bg-ask-700 disabled:opacity-50"
+          >
+            {dangChay ? 'Model đang chạy…' : 'Cho AI làm'}
+          </button>
+        </>
+      )}
+
+      {dangChay && (
+        <p className="mt-2 flex items-center gap-2 text-[12.5px] text-zinc-500">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-ask-500" />
+          Đang mở trang và đối chiếu chuẩn. Việc này có thể mất một phút.
+        </p>
+      )}
+
+      {loi && (
+        <p className="mt-2 rounded-lg bg-ember-50 px-3 py-2 text-[12.5px] text-ember-900 dark:bg-ember-950/40 dark:text-ember-200">
+          {loi}
+        </p>
+      )}
+
+      {kq && (
+        <div className="mt-3 border-t border-zinc-100 pt-3 dark:border-zinc-800">
+          <p className="text-[12.5px] text-zinc-700 dark:text-zinc-200">
+            {NHAN_BEN[kq.ben] ?? kq.ben} ({kq.mo_hinh}) đã làm xong: tải{' '}
+            {kq.so_lan_tai} trang, sản phẩm {kq.dai.toLocaleString('vi-VN')} ký tự,
+            tốn {(kq.ton.vao + kq.ton.ra).toLocaleString('vi-VN')} token.
+          </p>
+
+          {buoc.length === 0 ? (
+            // Đây là đúng trường hợp trong ảnh chụp người dùng gửi: model trả lời
+            // mà không tra gì. Nói thẳng ra, đừng để nó trông như đã kiểm.
+            <p className="mt-2 rounded-lg bg-gold-50 px-3 py-2 text-[12.5px] text-gold-900 dark:bg-gold-950/30 dark:text-gold-200">
+              Model không mở trang nào. Sản phẩm dưới đây là suy đoán, chưa có bằng
+              chứng từ website.
+            </p>
+          ) : (
+            <>
+              <p className="mt-2.5 text-[12px] font-semibold text-zinc-600 dark:text-zinc-300">
+                Tiến trình · {buoc.length} bước
+                {soHong > 0 && <span className="text-ember-600"> · {soHong} bước hỏng</span>}
+              </p>
+              <ol className="mt-1.5 space-y-1">
+                {buoc.map((b, i) => (
+                  <li key={i} className="flex gap-2 text-[12px]">
+                    <span className="w-4 shrink-0 tabular-nums text-zinc-400">{i + 1}</span>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={
+                          b.hong
+                            ? 'font-medium text-ember-700 dark:text-ember-300'
+                            : 'font-medium text-zinc-700 dark:text-zinc-200'
+                        }
+                      >
+                        {NHAN_CONG_CU[b.cong_cu] ?? b.cong_cu}
+                      </span>
+                      {typeof b.tham_so.url === 'string' && (
+                        <span className="ml-1.5 break-all text-zinc-400">{b.tham_so.url}</span>
+                      )}
+                      <span className="ml-1.5 text-zinc-500 dark:text-zinc-400">
+                        — {b.tom_tat}
+                      </span>
+                    </span>
+                    <span className="shrink-0 tabular-nums text-zinc-400">{b.giay}s</span>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+
+          {kq.san_pham && (
+            <details className="mt-3">
+              <summary className="cursor-pointer text-[12.5px] font-medium text-ask-700 dark:text-ask-300">
+                Xem sản phẩm model nộp
+              </summary>
+              <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded-xl bg-zinc-50 p-3 text-[12px] leading-relaxed text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                {kq.san_pham}
+              </pre>
+            </details>
           )}
         </div>
       )}
