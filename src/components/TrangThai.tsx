@@ -35,7 +35,7 @@ export function BangDemo() {
       <span className="font-medium">Chế độ demo</span>
       <span className="opacity-80">
         — đang hiện dữ liệu mẫu. Khai báo VITE_SUPABASE_URL và
-        VITE_SUPABASE_ANON_KEY để nối dữ liệu thật.
+        VITE_SUPABASE_PUBLISHABLE_KEY để nối dữ liệu thật.
       </span>
     </div>
   )

@@ -8,7 +8,7 @@ const anonKey = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ??
   import.meta.env.VITE_SUPABASE_ANON_KEY) as string | undefined
 
 /**
- * Khi chưa khai báo VITE_SUPABASE_URL và VITE_SUPABASE_ANON_KEY, app chạy
+ * Khi chưa khai báo VITE_SUPABASE_URL và khoá publishable, app chạy
  * ở CHẾ ĐỘ DEMO: dùng dữ liệu mẫu trong seodoData.ts, không gọi mạng,
  * không cần đăng nhập. Cắm biến môi trường vào là tự chuyển sang dữ liệu thật.
  */
