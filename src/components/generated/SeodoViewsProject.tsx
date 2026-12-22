@@ -1,11 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { Badge, Card, Empty, Icon, PageHead, Progress, SectionTitle, Select, Stat, Tabs, Td, Th, type TenIcon } from "./seodoUi";
 import { KPIS, KPI_ROWS, TASKS, TASK_STATUSES } from "./seodoData";
-import { useAuth } from "../../lib/auth";
+import { quyen, useAuth } from "../../lib/auth";
 import {
-  useAgent, useAgentDuAn, useChuan, useDinhMuc, useDuAn, useKpiKemSo, useNguoi,
-  useViec,
+  useAgent, useAgentDuAn, useChuan, useDinhMuc, useDuAn, useKhachHang,
+  useKpiKemSo, useNguoi, useViec,
 } from "../../hooks/useDuLieu";
+import { useThamSoHash } from "../../hooks/useHash";
+import { duongDan } from "../../lib/diaChi";
+import { daNoiKhach, duAnChuaCoKhach, tenKhachCuaDuAn } from "../../lib/duAnMoi";
+import { HopThemDuAn } from "../ThemDuAn";
+import * as Q from "../../lib/queries";
+import { loiDocDuoc } from "../../lib/loiHam";
 import { demViec, kpiThanhDong, kpiThanhThe, nguoiTrongViec, soNgayTrongThang, viecThanhTask } from "../../lib/ganDuLieu";
 import type { TaskHinh } from "../../lib/ganDuLieu";
 import type { Agent } from "../../lib/database.types";
@@ -63,18 +69,40 @@ export function ProjectListView({ go }: { go: Go }) {
   const { duLieu: dsDuAn, dangTai: taiDuAn, loi: loiDuAn, taiLai } = useDuAn();
   const { duLieu: dsViec, dangTai: taiViec } = useViec();
   const { duLieu: dsNguoi } = useNguoi();
+  const rKhach = useKhachHang();
+  const { toi } = useAuth();
+  const { laQuanTri } = quyen(toi?.vai_tro);
+  const [moThem, setMoThem] = useState(false);
+  const [loiGan, setLoiGan] = useState<string | null>(null);
+  // Màn Khách hàng bấm "Mở" thì sang đây kèm ?khach=<id>.
+  const locKhachId = useThamSoHash("khach");
+  const dsKhach = rKhach.duLieu ?? [];
+  const khachDangLoc = dsKhach.find((k) => k.id === locKhachId) ?? null;
+
+  const ganKhach = async (duAnId: string, khachId: string) => {
+    setLoiGan(null);
+    try { await Q.ganKhachChoDuAn(duAnId, khachId || null); taiLai(); }
+    catch (e) { setLoiGan(loiDocDuoc(e, "nối dự án với khách")); }
+  };
 
   // Dựng từng dòng từ dự án thật, đếm việc thật.
-  const nguon: DongDuAn[] = useMemo(() => {
-    if (demo) return ROWS;
+  const nguon: (DongDuAn & { id: string; khach: string | null; daNoi: boolean })[]
+    = useMemo(() => {
+    if (demo) return ROWS.map((r) => ({ ...r, id: r.code, khach: null, daNoi: false }));
     const hn = new Date().toISOString().slice(0, 10);
     const tenNguoi = new Map((dsNguoi ?? []).map((n) => [n.id, n.ho_ten]));
-    return (dsDuAn ?? []).map((d) => {
+    const loc = locKhachId
+      ? (dsDuAn ?? []).filter((d) => d.khach_hang_id === locKhachId)
+      : (dsDuAn ?? []);
+    return loc.map((d) => {
       const cua = (dsViec ?? []).filter((v) => v.du_an_id === d.id);
       const xong = cua.filter((v) => v.trang_thai === "xong").length;
       const tre = cua.filter((v) => v.trang_thai !== "xong" && v.trang_thai !== "huy" && v.han && v.han < hn).length;
       const duyet = cua.filter((v) => v.trang_thai === "cho_nguoi").length;
       return {
+        id: d.id,
+        khach: tenKhachCuaDuAn(d, dsKhach),
+        daNoi: daNoiKhach(d),
         health: tre > 0 ? `Rủi ro · ${Math.max(0, 100 - tre * 4)}` : "Ổn · —",
         name: d.ten,
         code: d.ma,
@@ -90,14 +118,15 @@ export function ProjectListView({ go }: { go: Go }) {
         report: d.ngay_ket_thuc ? ngayVN(d.ngay_ket_thuc) : "—",
       };
     });
-  }, [demo, dsDuAn, dsViec, dsNguoi]);
+  }, [demo, dsDuAn, dsViec, dsNguoi, dsKhach, locKhachId]);
 
   const rows = useMemo(() => {
     let r = nguon;
     if (tab === "tre") r = r.filter((x) => x.late > 0);
     if (tab === "duyet") r = r.filter((x) => x.approve > 0);
     if (tab === "rui_ro") r = r.filter((x) => x.health.startsWith("Rủi ro"));
-    return r.filter((x) => (x.name + x.pic + x.kind).toLowerCase().includes(q.toLowerCase()));
+    return r.filter((x) =>
+      (x.name + x.pic + x.kind + (x.khach ?? "")).toLowerCase().includes(q.toLowerCase()));
   }, [tab, q, nguon]);
 
   const dangTai = taiDuAn || taiViec;
@@ -111,14 +140,22 @@ export function ProjectListView({ go }: { go: Go }) {
         title="Danh sách dự án"
         sub="Mỗi dòng là một dự án. Khách có nhiều hợp đồng (Đẩy, Duy trì) thì có nhiều dòng."
         right={
-          <button
-            type="button"
-            /* Bản mẫu để nút này không có onClick: nhìn bấm được mà không dẫn
-               đi đâu. Nay dẫn sang màn Khách hàng, đúng trang anh gửi ảnh. */
-            onClick={() => { window.location.hash = "#/khach-hang"; }}
-            className="rounded-lg border border-zinc-200 px-3 py-2 text-[13px] font-medium text-zinc-600 transition hover:border-zinc-300 dark:border-zinc-700 dark:text-zinc-300">
-            Hợp đồng &amp; dịch vụ
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              /* Bản mẫu để nút này không có onClick: nhìn bấm được mà không dẫn
+                 đi đâu. Nay dẫn sang màn Khách hàng, đúng trang anh gửi ảnh. */
+              onClick={() => { window.location.hash = "#/khach-hang"; }}
+              className="rounded-lg border border-zinc-200 px-3 py-2 text-[13px] font-medium text-zinc-600 transition hover:border-zinc-300 dark:border-zinc-700 dark:text-zinc-300">
+              Hợp đồng &amp; dịch vụ
+            </button>
+            {!demo && laQuanTri && (
+              <button type="button" onClick={() => setMoThem(true)}
+                className="rounded-lg bg-ask-600 px-3.5 py-2 text-[13px] font-medium text-white transition hover:bg-ask-700">
+                Thêm dự án
+              </button>
+            )}
+          </div>
         }
       />
 
@@ -151,9 +188,59 @@ export function ProjectListView({ go }: { go: Go }) {
         </div>
       </div>
 
-      {loiDuAn && (
+      {!demo && khachDangLoc && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-ask-200 bg-ask-50 px-4 py-2.5 text-[13px] text-ask-800 dark:border-ask-700 dark:bg-ask-500/10 dark:text-ask-200">
+          <Icon name="help" className="h-4 w-4" />
+          Đang chỉ xem dự án của khách <b>{khachDangLoc.ten}</b>.
+          <button type="button"
+            onClick={() => { window.location.hash = duongDan("du-an"); }}
+            className="ml-auto rounded-lg border border-ask-300 px-2.5 py-1 text-[12px] font-medium hover:bg-ask-100 dark:border-ask-600 dark:hover:bg-ask-500/20">
+            Xem mọi dự án
+          </button>
+        </div>
+      )}
+
+      {/* Dự án tạo trước khi có bảng khách chỉ có ô chữ tự do, không nối được
+          với gì — màn Khách hàng vì thế đếm thiếu. Mời nối lại thay vì lặng lẽ
+          bỏ qua, vì nhìn vào không ai biết là đang thiếu. */}
+      {!demo && !locKhachId && laQuanTri && duAnChuaCoKhach(dsDuAn ?? []).length > 0 && (
+        <Card className="mb-4">
+          <div className="text-[13px] font-medium text-zinc-900 dark:text-zinc-50">
+            {duAnChuaCoKhach(dsDuAn ?? []).length} dự án chưa nối với khách nào
+          </div>
+          <p className="mt-0.5 text-[12px] text-zinc-500 dark:text-zinc-400">
+            Chưa nối thì màn Khách hàng đếm thiếu và cột La bàn vẫn ghi “chưa có dự án”.
+          </p>
+          <ul className="mt-2.5 space-y-2">
+            {duAnChuaCoKhach(dsDuAn ?? []).map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center gap-2 text-[13px]">
+                <span className="font-mono text-[11px] text-zinc-400">{d.ma}</span>
+                <span className="text-zinc-800 dark:text-zinc-100">{d.ten}</span>
+                {d.khach_hang && (
+                  <span className="text-[12px] text-zinc-400">ghi tay: {d.khach_hang}</span>
+                )}
+                <select defaultValue="" aria-label={`Nối ${d.ma} với khách`}
+                  onChange={(e) => { if (e.target.value) void ganKhach(d.id, e.target.value); }}
+                  className="ml-auto rounded-lg border border-zinc-300 bg-white px-2 py-1 text-[12px] dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100">
+                  <option value="">— chọn khách —</option>
+                  {dsKhach.map((k) => (
+                    <option key={k.id} value={k.id}>{k.ma} · {k.ten}</option>
+                  ))}
+                </select>
+              </li>
+            ))}
+          </ul>
+          {loiGan && (
+            <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-[12px] text-red-700 dark:bg-red-500/10 dark:text-red-300">
+              {loiGan}
+            </p>
+          )}
+        </Card>
+      )}
+
+      {(loiDuAn || rKhach.loi) && (
         <div className="mb-4">
-          <Loi loi={loiDuAn} taiLai={taiLai} />
+          <Loi loi={loiDuAn ?? rKhach.loi!} taiLai={taiLai} />
         </div>
       )}
 
@@ -167,6 +254,7 @@ export function ProjectListView({ go }: { go: Go }) {
           <thead>
             <tr>
               <Th>Dự án · Account</Th>
+              <Th>Khách hàng</Th>
               <Th>Tháng HĐ</Th>
               <Th>KPI gần mốc</Th>
               <Th>Tiến độ việc</Th>
@@ -177,7 +265,7 @@ export function ProjectListView({ go }: { go: Go }) {
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.name} className="transition hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40">
+              <tr key={r.id} className="transition hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40">
                 <Td>
                   <Badge tone={r.health.startsWith("Rủi ro") ? "amber" : "emerald"}>{r.health}</Badge>
                   <div className="mt-1.5 font-medium text-zinc-900 dark:text-zinc-50">
@@ -185,6 +273,18 @@ export function ProjectListView({ go }: { go: Go }) {
                     <span className="text-[11px] text-zinc-400">{r.kind}</span>
                   </div>
                   <div className="text-[12px] text-zinc-500 dark:text-zinc-400">{r.pic}</div>
+                </Td>
+                <Td>
+                  {r.khach ? (
+                    <>
+                      <span className="text-zinc-800 dark:text-zinc-100">{r.khach}</span>
+                      {!r.daNoi && (
+                        <div className="text-[11px] text-amber-600 dark:text-amber-400">ghi tay, chưa nối</div>
+                      )}
+                    </>
+                  ) : (
+                    <span className="text-[12px] text-zinc-400">chưa gắn khách</span>
+                  )}
                 </Td>
                 <Td className="tabular-nums text-zinc-600 dark:text-zinc-300">Tháng {r.month}</Td>
                 <Td className="max-w-[260px]">
@@ -224,10 +324,22 @@ export function ProjectListView({ go }: { go: Go }) {
         </table>
         {!dangTai && rows.length === 0 && (
           <div className="p-5">
-            <Empty text={demo ? "Không có dự án nào khớp bộ lọc." : "Chưa có dự án nào bạn xem được."} />
+            <Empty text={
+              demo ? "Không có dự án nào khớp bộ lọc."
+              : khachDangLoc ? `Khách ${khachDangLoc.ten} chưa có dự án nào.`
+              : "Chưa có dự án nào bạn xem được."
+            } />
           </div>
         )}
       </Card>
+
+      {moThem && (
+        <HopThemDuAn
+          dsKhach={dsKhach} dsNguoi={dsNguoi ?? []} dsDuAn={dsDuAn ?? []}
+          toiId={toi?.id ?? null} khachSan={locKhachId}
+          dong={() => setMoThem(false)}
+          xong={() => taiLai()} />
+      )}
     </div>
   );
 }

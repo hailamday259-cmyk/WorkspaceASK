@@ -7,6 +7,7 @@ import type {
   TrangThaiKhach,
   AgentDuAn,
   BaiHoc,
+  LoaiDuAn,
   HoSoDuAn,
   MucHoSo,
   TrangThaiHoSo,
@@ -671,4 +672,77 @@ export async function datTrangThaiKhach(
     throw new Error('Không đổi được tình trạng khách này — duyệt khách là việc của quản lý.')
   }
   return data[0] as KhachHang
+}
+
+/* ----------------------------------------------------------- Dự án mới */
+
+export interface DuAnMoiVao {
+  ma: string
+  ten: string
+  khach_hang_id?: string | null
+  loai?: LoaiDuAn
+  ngay_bat_dau?: string | null
+  ngay_ket_thuc?: string | null
+  phu_trach_id?: string | null
+  so_hop_dong?: string | null
+}
+
+/**
+ * Thêm dự án, rồi THÊM NGAY THÀNH VIÊN.
+ *
+ * Chính sách du_an_doc là o_trong_du_an(id): ai không phải quản trị và không
+ * có dòng trong thanh_vien_du_an thì KHÔNG NHÌN THẤY dự án. Tạo xong mà không
+ * thêm thành viên thì người được giao mở app lên không thấy dự án của mình đâu
+ * cả — mà cũng không có lỗi nào hiện ra, nên không ai đoán được tại sao.
+ *
+ * Người tạo và người phụ trách đều vào với cờ la_quan_ly, để còn chọn agent và
+ * duyệt mục la bàn.
+ */
+export async function themDuAn(d: DuAnMoiVao, nguoiTaoId: string): Promise<DuAn> {
+  const { data, error } = await db().from('du_an').insert(d).select()
+  if (error) throw error
+  if (!data || data.length === 0) {
+    throw new Error(
+      'Không thêm được dự án — cơ sở dữ liệu từ chối. Chỉ quản trị mới được ' +
+      'mở dự án mới.',
+    )
+  }
+  const duAn = data[0] as DuAn
+
+  const ai = new Set<string>([nguoiTaoId])
+  if (d.phu_trach_id) ai.add(d.phu_trach_id)
+  const { error: eTv } = await db().from('thanh_vien_du_an').insert(
+    [...ai].map((nguoi_id) => ({ du_an_id: duAn.id, nguoi_id, la_quan_ly: true })),
+  )
+  // Dự án đã tạo rồi. Báo rõ là thiếu thành viên, đừng nuốt lỗi: người phụ
+  // trách sẽ không thấy dự án và không ai biết vì sao.
+  if (eTv) {
+    throw new Error(
+      `Đã tạo dự án ${duAn.ma} nhưng chưa thêm được thành viên, nên người ` +
+      `phụ trách chưa nhìn thấy dự án. Vào Nhóm của tôi thêm tay giúp. ` +
+      `(${eTv.message})`,
+    )
+  }
+  return duAn
+}
+
+/**
+ * Nối một dự án có sẵn với khách trong bảng khach_hang.
+ *
+ * Dự án tạo trước khi có bảng khách chỉ có ô chữ `khach_hang` tự do, không
+ * nối được với gì. Hàm này gắn id thật để màn Khách hàng đếm đúng.
+ */
+export async function ganKhachChoDuAn(
+  duAnId: string, khachId: string | null,
+): Promise<DuAn> {
+  const { data, error } = await db()
+    .from('du_an').update({ khach_hang_id: khachId }).eq('id', duAnId).select()
+  if (error) throw error
+  if (!data || data.length === 0) {
+    throw new Error(
+      'Không nối được dự án với khách — cơ sở dữ liệu từ chối. Việc này là ' +
+      'của quản lý dự án hoặc quản trị.',
+    )
+  }
+  return data[0] as DuAn
 }

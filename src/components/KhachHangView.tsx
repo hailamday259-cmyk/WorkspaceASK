@@ -3,6 +3,7 @@ import { Badge, Card, Icon, Stat, Td, Th } from "./generated/seodoUi";
 import { ChuaNoi, DangTai, Loi } from "./TrangThai";
 import { quyen, useAuth } from "../lib/auth";
 import { loiDocDuoc } from "../lib/loiHam";
+import { duongDan } from "../lib/diaChi";
 import {
   useDuAn, useHoSoTatCa, useKhachHang, useMucHoSo, useNguoi,
 } from "../hooks/useDuLieu";
@@ -327,7 +328,17 @@ export function KhachHangView() {
                       <Td className="text-zinc-500">
                         {/* Khách chưa có dự án thì KHÔNG viết 0/11: đọc nhầm
                             thành "đã mở ra mà chưa điền". */}
-                        {lb ? `${lb.daDuyet}/${lb.tong} đã duyệt` : "chưa có dự án"}
+                        {lb ? (
+                          <>
+                            {lb.daDuyet}/{lb.tong} đã duyệt
+                            {/* Một khách nhiều dự án thì tổng là 11 × số dự án.
+                                Không nói ra thì nhìn "0/22" không hiểu 22 ở đâu
+                                ra, vì cả màn chỉ nhắc tới 11 mục. */}
+                            {soDuAn > 1 && (
+                              <div className="text-[11px] text-zinc-400">{soDuAn} dự án</div>
+                            )}
+                          </>
+                        ) : "chưa có dự án"}
                       </Td>
                       <Td className="text-zinc-500">
                         {k.phu_trach_id ? (tenNguoi.get(k.phu_trach_id) ?? "—") : "—"}
@@ -348,9 +359,15 @@ export function KhachHangView() {
                         )}
                       </Td>
                       <Td>
-                        <button type="button" disabled={soDuAn === 0}
-                          onClick={() => { window.location.hash = "#/du-an"; }}
-                          title={soDuAn === 0 ? "Khách này chưa có dự án nào" : `${soDuAn} dự án`}
+                        {/* Trước đây nút này tắt khi khách chưa có dự án, mà
+                            đó LẠI LÀ lúc cần bấm nhất: sang bên kia để mở dự
+                            án đầu tiên cho khách. Và nó dẫn sang danh sách
+                            chung, không lọc theo khách nào. */}
+                        <button type="button"
+                          onClick={() => { window.location.hash = duongDan("du-an", { khach: k.id }); }}
+                          title={soDuAn === 0
+                            ? "Khách này chưa có dự án nào — mở để thêm"
+                            : `${soDuAn} dự án`}
                           className="rounded-lg border border-zinc-300 px-2 py-0.5 text-[12px] text-zinc-600 hover:bg-zinc-50 disabled:opacity-40 dark:border-zinc-600 dark:text-zinc-300">
                           Mở
                         </button>

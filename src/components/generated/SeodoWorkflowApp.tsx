@@ -22,6 +22,7 @@ import { AgentDuAnView } from "../AgentDuAnView";
 import { KhachHangView } from "../KhachHangView";
 import { LaBanView } from "../LaBanDuAn";
 import { useAuth } from "../../lib/auth";
+import { tachHash } from "../../lib/diaChi";
 import { useViecCuaToi } from "../../hooks/useDuLieu";
 import { XepLichView } from "../XepLich";
 import { ChatAgentView } from "../ChatAgent";
@@ -42,8 +43,9 @@ export interface SeodoWorkflowAppProps {
 
 const readHash = (fallback: string) => {
   if (typeof window === "undefined") return fallback;
-  const h = window.location.hash.replace(/^#\/?/, "").trim();
-  return h || fallback;
+  // Chỉ lấy phần TRƯỚC dấu ?. Phần sau là tham số của riêng từng màn, ví dụ
+  // #/du-an?khach=abc — màn Khách hàng dùng nó để mở đúng dự án của một khách.
+  return tachHash(window.location.hash).duong || fallback;
 };
 
 const NHAN_VAI_TRO: Record<string, string> = {
@@ -91,7 +93,9 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
   // Đồng bộ trang hiện tại với địa chỉ (#/ten-trang): chia sẻ link được,
   // F5 không mất trang, nút Back/Forward của trình duyệt chạy đúng.
   useEffect(() => {
-    if (window.location.hash.replace(/^#\/?/, "") !== view) {
+    // So theo ĐƯỜNG thôi, đừng so cả tham số: so cả thì mỗi lần một màn đặt
+    // tham số là bộ định tuyến lại xoá đi ngay.
+    if (tachHash(window.location.hash).duong !== view) {
       window.history.pushState(null, "", `#/${view}`);
     }
   }, [view]);
