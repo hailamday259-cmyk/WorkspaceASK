@@ -13,7 +13,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../lib/auth'
 import * as Q from '../lib/queries'
-import { dungLoiNhacDayDu } from '../lib/loiNhac'
+import { aiLamDuoc, dungLoiNhacDayDu } from '../lib/loiNhac'
 import type { ChuanSkill, BaiHoc, LoiKaizen } from '../lib/database.types'
 
 const MUC: Record<LoiKaizen['muc'], string> = { nang: 'Nặng', vua: 'Vừa', nho: 'Nhỏ' }
@@ -43,6 +43,8 @@ export function NopBai({
   const [dangLam, setDangLam] = useState(false)
   const [bao, setBao] = useState<string | null>(null)
   const [daChep, setDaChep] = useState(false)
+  const [mien, setMien] = useState('')
+  const [dangChay, setDangChay] = useState(false)
 
   useEffect(() => {
     Q.layChuan().then(setChuan).catch((e) => setBao(String(e?.message ?? e)))
@@ -67,6 +69,8 @@ export function NopBai({
       .then(([c, b]) => { setChiTiet(c); setBaiHoc(b) })
       .catch((e) => setBao(String(e?.message ?? e)))
   }, [ma])
+
+  const aiChay = useMemo(() => (chiTiet ? aiLamDuoc(chiTiet.noi_dung) : false), [chiTiet])
 
   const loiNhac = useMemo(
     () => (chiTiet ? dungLoiNhacDayDu(chiTiet.ten, chiTiet.noi_dung, baiHoc) : ''),
@@ -94,6 +98,30 @@ export function NopBai({
       // Trình duyệt chặn clipboard (http, hoặc chưa cấp quyền). Nói thật thay vì
       // giả vờ đã chép xong — người dùng sẽ dán ra rỗng mà không hiểu vì sao.
       setBao('Trình duyệt không cho chép tự động. Anh bôi đen khối chữ rồi Ctrl+C.')
+    }
+  }
+
+  async function giaoAI() {
+    if (!ma || !mien.trim()) return
+    setDangChay(true)
+    setBao(null)
+    try {
+      const r = await Q.giaoChoAI(viecId, mien.trim(), sanPham.trim() || undefined)
+      setDaNop(await Q.layKetQuaTheoViec(viecId))
+      setBao(
+        `${r.ben === 'claude' ? 'Claude' : 'OpenAI'} (${r.mo_hinh}) đã làm xong: ` +
+          `tải ${r.so_lan_tai} trang, sản phẩm ${r.dai} ký tự, ` +
+          `tốn ${r.ton.vao + r.ton.ra} token. Sản phẩm nằm ngay dưới, ` +
+          `chờ Kaizen chấm.`,
+      )
+      // KHÔNG gọi onDoiChuan ở đây: bước chuẩn không đổi, mà nó làm cha tải lại
+      // danh sách việc, panel bị dựng lại và dòng báo "đã làm xong, tải N trang,
+      // tốn X token" biến mất trước khi người ta kịp đọc. Danh sách bài đã nộp
+      // đã được làm mới ngay trên kia bằng setDaNop.
+    } catch (e) {
+      setBao(e instanceof Error ? e.message : 'Không chạy được.')
+    } finally {
+      setDangChay(false)
     }
   }
 
@@ -168,10 +196,42 @@ export function NopBai({
         </div>
       )}
 
+      {ma && aiChay && (
+        <div className="rounded-xl border border-ask-200 bg-ask-50/60 p-3.5 dark:border-ask-900 dark:bg-ask-950/30">
+          <p className="text-[13px] font-medium text-ask-900 dark:text-ask-100">
+            Để app tự chạy bước này
+          </p>
+          <p className="mt-1 text-[12px] leading-relaxed text-ask-800 dark:text-ask-200">
+            Model sẽ tự tải trang thật trong tên miền anh khai, rồi nộp sản phẩm vào
+            hàng chờ soi. Nó <span className="font-medium">không</span> có PageSpeed và
+            Google Search Console, nên mọi hạng mục dựa vào hai thứ đó sẽ ra «Chưa kiểm
+            được» — đó là đúng chuẩn, không phải lỗi.
+          </p>
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <input
+              value={mien}
+              onChange={(e) => setMien(e.target.value)}
+              placeholder="tên miền dự án, ví dụ dugarco.com"
+              className="min-w-0 flex-1 rounded-lg border border-ask-200 bg-white px-2.5 py-1.5 text-[12.5px] dark:border-ask-900 dark:bg-zinc-900"
+            />
+            <button
+              onClick={() => void giaoAI()}
+              disabled={dangChay || !mien.trim()}
+              className="rounded-lg bg-ask-600 px-3 py-1.5 text-[12.5px] font-medium text-white hover:bg-ask-700 disabled:opacity-50"
+            >
+              {dangChay ? 'Đang chạy…' : 'Giao cho AI chạy'}
+            </button>
+          </div>
+          <p className="mt-1.5 text-[11.5px] text-ask-700 dark:text-ask-300">
+            Mỗi lần bấm là một lần tốn token thật. App không tự chạy lại.
+          </p>
+        </div>
+      )}
+
       {ma && (
         <div>
           <label className="block text-[12px] font-medium text-zinc-500 dark:text-zinc-400">
-            Nộp sản phẩm vào hàng chờ soi
+            {aiChay ? 'Hoặc tự làm rồi nộp vào hàng chờ soi' : 'Nộp sản phẩm vào hàng chờ soi'}
           </label>
           <textarea
             value={sanPham}

@@ -144,6 +144,7 @@ supabase secrets set CORS_ORIGIN=https://workspaceask.pages.dev
 
 ```bash
 supabase functions deploy agent
+supabase functions deploy lam-viec
 ```
 
 Đổi sang tên miền riêng thì nhớ chạy lại hai lệnh này.

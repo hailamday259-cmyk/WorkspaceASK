@@ -38,6 +38,7 @@ unset khoa
 echo
 echo "Đã đặt $ten. Triển khai lại hàm để nó nhận khoá:"
 echo "  supabase functions deploy agent"
+echo "  supabase functions deploy lam-viec"
 echo
 echo "Kiểm: vào màn Chat, gõ một câu, xem dòng nhỏ dưới câu trả lời."
 echo "Hiện 'Hiểu bằng Claude' hoặc 'Hiểu bằng OpenAI' là xong."

@@ -1,4 +1,4 @@
-import { dungLoiNhac, dungLoiNhacDayDu, layPhanDatKhi, MO_DAU } from '../loiNhac'
+import { aiLamDuoc, dungLoiNhac, dungLoiNhacDayDu, layPhanDatKhi, MO_DAU } from '../loiNhac'
 
 let dau = 0
 let hong = 0
@@ -81,5 +81,12 @@ la(
   dungLoiNhacDayDu('X', CHUAN, []).includes('Bảng đủ 26 dòng'),
 )
 
+// ---- bước nào AI làm được ----
+la('AI làm → true', aiLamDuoc('# A\nAi làm: AI làm\n\n## Đạt khi\n- x'))
+la('Người làm → false', !aiLamDuoc('# A\nAi làm: Người làm\n\n## Đạt khi\n- x'))
+la('Người duyệt → false', !aiLamDuoc('# A\nAi làm: Người duyệt · người duyệt: SEO Manager'))
+la('Hệ thống tự chạy → false', !aiLamDuoc('# A\nAi làm: Hệ thống tự chạy'))
+la('không có dòng Ai làm → false', !aiLamDuoc('# A\n\n## Đạt khi\n- x'))
+la('không nhận nhầm chữ "AI làm" ở giữa bài', aiLamDuoc('# A\nMô tả: AI làm hộ\nAi làm: Người làm') === false)
 console.log(`lời nhắc: ${dau} đậu, ${hong} hỏng`)
 if (hong) process.exit(1)

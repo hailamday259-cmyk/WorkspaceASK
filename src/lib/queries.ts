@@ -369,3 +369,28 @@ export async function layKetQuaTheoViec(viecId: string): Promise<KetQuaCoDiem[]>
   if (error) throw error
   return (data ?? []) as KetQuaCoDiem[]
 }
+
+export interface KetQuaChayViec {
+  ket_qua_id: string | null
+  ben: string
+  mo_hinh: string
+  so_lan_tai: number
+  ton: { vao: number; ra: number }
+  dai: number
+}
+
+/** Giao việc cho model tự chạy. Tốn token thật, nên chỉ gọi khi người dùng bấm. */
+export async function giaoChoAI(
+  viecId: string, tenMien: string, dauVao?: string,
+): Promise<KetQuaChayViec> {
+  const { data, error } = await db().functions.invoke('lam-viec', {
+    body: { viec_id: viecId, ten_mien: tenMien, dau_vao: dauVao || undefined },
+  })
+  if (error) {
+    // Edge Function trả lỗi kèm thân JSON; supabase-js giấu thân trong context.
+    const than = (error as { context?: { body?: unknown } })?.context?.body
+    throw new Error(typeof than === 'string' && than ? than : error.message)
+  }
+  if ((data as { loi?: string })?.loi) throw new Error((data as { loi: string }).loi)
+  return data as KetQuaChayViec
+}

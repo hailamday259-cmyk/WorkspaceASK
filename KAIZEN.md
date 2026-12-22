@@ -120,12 +120,58 @@ việc của việc đó, chạy đúng bốn bước:
    chưa, bao nhiêu trên 100, từng lỗi kèm mức (Nặng / Vừa / Nhỏ), trích đúng đoạn
    sai, vì sao sai, và câu sửa thành gì.
 
+### App tự chạy bước — nút «Giao cho AI chạy»
+
+Ở những bước chuẩn ghi `Ai làm: AI làm`, bàn làm việc hiện thêm một ô: khai tên
+miền dự án rồi bấm **Giao cho AI chạy**. App gọi model, model **tự tải trang
+thật**, rồi nộp sản phẩm vào hàng chờ soi. Bấm xong thấy ngay: bên nào chạy, mô
+hình gì, tải bao nhiêu trang, tốn bao nhiêu token.
+
+**Vì sao phải cho model công cụ, không chỉ cho nó cái prompt.** Chuẩn của công ty
+bắt *"cột Bằng chứng chỉ được trích nguyên văn dữ liệu công cụ đã trả TRONG LƯỢT
+NÀY"*, và Luật cứng cấm bịa số liệu. Một model không có công cụ mà vẫn phải điền
+cột Bằng chứng thì chỉ còn một cách là bịa — tức là vi phạm đúng điều chuẩn cấm.
+Em kiểm 7 bước AI làm: 6 bước cần công cụ, chỉ `v62_2_3_plan_tong_the` là làm
+được bằng chữ nghĩa thuần.
+
+**Ba công cụ model có** (chạy được bằng `fetch`, không cần khoá gì thêm):
+
+| Công cụ | Làm gì |
+|---|---|
+| `tai_trang` | Tải một URL: mã HTTP, chuỗi chuyển hướng, content-type, HTML |
+| `bon_bien_the` | Tải cả 4 biến thể http/https × www/không-www của trang chủ |
+| `robots_sitemap` | Tải `/robots.txt` và `/sitemap.xml` |
+
+**Hai thứ model KHÔNG có: PageSpeed và Google Search Console.** Lời nhắc bắt nó
+ghi đúng chữ *"Chưa kiểm được"* kèm lý do thiếu công cụ nào cho mọi hạng mục dựa
+vào hai thứ đó (điểm PageSpeed, LCP, CLS, INP, số liệu GSC, kiểm `site:domain`).
+Ô trên màn hình nói thẳng điều này: ra «Chưa kiểm được» là **đúng chuẩn**, không
+phải lỗi. Hạng mục chỉ thấy từ trong trang quản trị thì ra "Chưa xác định: cần
+quyền admin".
+
+**Rào chắn.** Model tự chọn URL để tải, nên đây là chỗ nguy hiểm nhất: một câu
+chỉ dẫn giấu trong HTML trang khách có thể lái nó đi tải siêu dữ liệu máy chủ
+hay một dịch vụ nội bộ. Nên `_shared/web.ts` chỉ cho tải **đúng tên miền người
+giao việc khai** và miền con của nó, chặn IP riêng, `localhost`, mọi giao thức
+không phải http/https, kiểm lại rào ở **từng chặng chuyển hướng** (một 301 ra
+ngoài là cách vòng rào dễ nhất), cắt HTML ở 120.000 ký tự và đặt hạn 15 giây.
+Trần cứng: 24 lượt hội thoại, 40 lần tải. Hết trần thì nộp những gì đã làm được.
+Một rào còn hở: tên miền trỏ về IP nội bộ (DNS rebinding) thì không chặn được,
+vì rào đọc tên chứ không đọc IP sau khi phân giải.
+
+**Ai được bấm:** người được giao việc, quản lý, quản trị. **Chỉ xem thì không**,
+kể cả khi có việc mang tên mình — mỗi lần bấm là tiêu tiền thật.
+
+**App không tự chạy lại.** Không có vòng lặp nào tự giao việc cho AI; phải có
+người bấm.
+
 Nếu anh muốn gọi thẳng trong code, hai hàm vẫn dùng được:
 
 ```ts
 const luat = await layLoiNhacChuan('cn_technical_crawl_audit')  // chỉ các luật
 const nhac = dungLoiNhacDayDu(ten, noiDungChuan, baiHoc)        // tiêu chí + luật
 await nopKetQua({ chuan_ma, ben, mo_hinh, dau_vao, dau_ra, viec_id, nguoi_tao_id })
+await giaoChoAI(viecId, 'dugarco.com', 'ghi chú thêm cho model')  // app tự chạy
 ```
 
 ### 4. Đặt khoá Claude và bí mật cho lịch
@@ -217,10 +263,16 @@ Nối vào quy trình, chạy trong trình duyệt với vai nhân viên:
 
 ## Chỗ chưa làm
 
-- App **chưa tự gọi model** để làm việc thay anh. Lời nhắc phải chép tay sang
-  ChatGPT hay Claude, và sản phẩm phải dán tay về. Đó là lựa chọn có chủ ý: anh
-  em đang làm ở ngoài app, nối tay dùng được ngay hôm nay; app tự gọi model thì
-  phải dựng thêm máy chạy việc và trả tiền token cho từng bước.
+- **Chưa có PageSpeed và Google Search Console.** Hai thứ này cần khoá riêng
+  (PageSpeed Insights API key, và OAuth cho GSC). Chừng nào chưa nối, mọi hạng
+  mục về tốc độ và số liệu tìm kiếm đều ra «Chưa kiểm được» — đúng chuẩn, nhưng
+  nghĩa là bảng 26 hạng mục chưa chấm hết được bằng máy.
+- **Chưa có công cụ bản đồ link** (`ban_do_link`): tìm 404 và độ sâu click phải
+  crawl nhiều trang, tốn thời gian và băng thông, nên em chưa làm. Model hiện
+  chỉ tải được những URL nó đoán hoặc anh chỉ.
+- **5 skill content chưa nạp được**, vì chúng tham chiếu `tieu-chuan/*.md` không
+  có trong máy. Nạp checklist mà không có nội dung mã KT-xx, VTN-xx thì Claude
+  sẽ tự bịa ra KT-07 nói gì rồi chấm theo cái bịa đó — tệ hơn là không nạp.
 - Chưa có màn soạn `chuan_skill` trên giao diện. Hiện nạp bằng `npm run nap-chuan`.
 - Các skill content (`viet-bai`, `viet-brief`, `bo-lsi`, `phan-nhom-tu-khoa`,
   `qc-content-tieu-chuan`) **chưa nạp**: chúng trỏ tới `tieu-chuan/ky-thuat-viet-bai.md`,

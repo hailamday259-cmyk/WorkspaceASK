@@ -67,3 +67,9 @@ export function dungLoiNhacDayDu(
   if (luat) phan.push(`\n# ${luat}`)
   return phan.join('\n')
 }
+
+/** Bước này có phải bước AI làm không. Đọc dòng "Ai làm:" trong nội dung chuẩn. */
+export function aiLamDuoc(noiDung: string): boolean {
+  const m = noiDung.match(/^Ai làm: (.+)$/m)
+  return !!m && /^AI làm/.test(m[1].trim())
+}
