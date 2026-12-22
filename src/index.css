@@ -1,0 +1,56 @@
+@import 'tailwindcss';
+
+/* Tailwind v4 mặc định bật dark theo cài đặt hệ điều hành. App này đổi
+   giao diện bằng nút trên thanh trên cùng (class .dark ở thẻ bọc ngoài),
+   nên phải khai báo lại biến thể dark theo class. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ===================================================================
+   Bảng màu ASK — lấy trực tiếp từ logo ASKGROUP / ASKZON
+   Xanh #0047A1 · Vàng #FEBF00 → #FD9800 · Đỏ #E02318 · Cyan #02E8F5
+   =================================================================== */
+@theme {
+  /* Xanh ASK — màu chủ đạo, dùng cho hành động và điều hướng */
+  --color-ask-50: #eff6ff;
+  --color-ask-100: #d8e9fb;
+  --color-ask-200: #b6d4f5;
+  --color-ask-300: #7fb2ea;
+  --color-ask-400: #3a86d6;
+  --color-ask-500: #0f6cc4;
+  --color-ask-600: #0047a1;
+  --color-ask-700: #003986;
+  --color-ask-800: #002f70;
+  --color-ask-900: #002355;
+
+  /* Vàng ASK — màu nhấn, dùng cho việc đang chờ và điểm cần chú ý */
+  --color-gold-50: #fffaeb;
+  --color-gold-100: #fff0c2;
+  --color-gold-200: #ffe28a;
+  --color-gold-300: #ffd24d;
+  --color-gold-400: #fec400;
+  --color-gold-500: #febf00;
+  --color-gold-600: #fd9800;
+  --color-gold-700: #c97100;
+  --color-gold-800: #9a5600;
+  --color-gold-900: #7a4400;
+
+  /* Đỏ ASK — chỉ dùng cho rủi ro: quá hạn, chưa đạt, lỗi */
+  --color-ember-50: #fef2f1;
+  --color-ember-100: #fde0dd;
+  --color-ember-200: #fbc3be;
+  --color-ember-300: #f79288;
+  --color-ember-400: #f05a4c;
+  --color-ember-500: #e02318;
+  --color-ember-600: #c81b11;
+  --color-ember-700: #a3140c;
+
+  /* Cyan từ đỉnh chữ A — phân biệt trạng thái AI đang chạy */
+  --color-aqua-50: #ecfeff;
+  --color-aqua-100: #cdf6fb;
+  --color-aqua-200: #9ae9f4;
+  --color-aqua-300: #5bd4e8;
+  --color-aqua-400: #22b4d2;
+  --color-aqua-500: #0a93b8;
+  --color-aqua-600: #0a7696;
+  --color-aqua-700: #0f5e78;
+}

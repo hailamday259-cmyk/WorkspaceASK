@@ -1,0 +1,739 @@
+import { useMemo, useState } from "react";
+import { Badge, Card, Empty, Icon, PageHead, Progress, SectionTitle, Select, Stat, Tabs, Td, Th } from "./seodoUi";
+import { KPIS, KPI_ROWS, TASKS, TASK_STATUSES } from "./seodoData";
+
+type Go = (id: string) => void;
+
+const STATUS_TONE: Record<string, string> = Object.fromEntries(TASK_STATUSES.map((s) => [s.id, s.tone]));
+const STATUS_LABEL: Record<string, string> = Object.fromEntries(TASK_STATUSES.map((s) => [s.id, s.label]));
+
+/* ------------------------------------------------------ Danh sách dự án */
+
+const ROWS = [
+  { health: "Ổn · 120", name: "Hobi", code: "kh0007", kind: "Đẩy", pic: "Hương Giang", month: "11/15", kpi: "KPI 4.1 · TOP 1-2 bộ từ khoá thương hiệu", kpiPct: 100, done: 3, total: 25, late: 9, approve: 2, report: "28/12/2026" },
+  { health: "Ổn · 104", name: "DUGARCO", code: "kh0085", kind: "Đẩy", pic: "Lê Hiền", month: "6/12", kpi: "GĐ2 · Organic traffic", kpiPct: 48, done: 7, total: 31, late: 2, approve: 1, report: "30/12/2026" },
+  { health: "Rủi ro · 88", name: "DAKHIEN", code: "kh0055", kind: "Duy trì", pic: "Hoàng Hải", month: "11/12", kpi: "TOP 1-5 bộ từ khoá cam kết", kpiPct: 87, done: 4, total: 12, late: 3, approve: 0, report: "23/12/2026" },
+  { health: "Ổn · 96", name: "KGIN", code: "kh0075", kind: "Duy trì", pic: "Hoàng Hải", month: "9/12", kpi: "TOP 1-7 bộ từ khoá cam kết", kpiPct: 85, done: 5, total: 14, late: 1, approve: 1, report: "24/12/2026" },
+];
+
+export function ProjectListView({ go }: { go: Go }) {
+  const [tab, setTab] = useState("tat_ca");
+  const [q, setQ] = useState("");
+
+  const rows = useMemo(() => {
+    let r = ROWS;
+    if (tab === "tre") r = r.filter((x) => x.late > 0);
+    if (tab === "duyet") r = r.filter((x) => x.approve > 0);
+    if (tab === "rui_ro") r = r.filter((x) => x.health.startsWith("Rủi ro"));
+    return r.filter((x) => (x.name + x.pic + x.kind).toLowerCase().includes(q.toLowerCase()));
+  }, [tab, q]);
+
+  return (
+    <div>
+      <PageHead
+        title="Danh sách dự án"
+        sub="Mỗi dòng là một dự án. Khách có nhiều hợp đồng (Đẩy, Duy trì) thì có nhiều dòng."
+        right={
+          <button className="rounded-lg border border-zinc-200 px-3 py-2 text-[13px] font-medium text-zinc-600 transition hover:border-zinc-300 dark:border-zinc-700 dark:text-zinc-300">
+            Hợp đồng & dịch vụ
+          </button>
+        }
+      />
+
+      <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Dự án đang chạy" value={4} hint="4 dịch vụ" />
+        <Stat label="Không ổn" value={0} hint="dưới 65 điểm" />
+        <Stat label="Rủi ro" value={1} hint="65–89 điểm" tone="red" />
+        <Stat label="Chưa đo được" value={1} hint="chưa có KPI có số thực tế" />
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <Tabs
+          value={tab}
+          onChange={setTab}
+          items={[
+            { id: "tat_ca", label: "Tất cả", count: 4 },
+            { id: "rui_ro", label: "Rủi ro KPI", count: 1 },
+            { id: "tre", label: "Trễ việc", count: 4 },
+            { id: "duyet", label: "Cần duyệt", count: 3 },
+          ]}
+        />
+        <div className="relative ml-auto min-w-[180px]">
+          <Icon name="search" className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Tìm dự án"
+            className="w-full rounded-lg border border-zinc-200 bg-white py-1.5 pl-8 pr-3 text-[13px] outline-none focus:border-ask-400 focus:ring-2 focus:ring-ask-100 dark:border-zinc-700 dark:bg-zinc-900 dark:focus:ring-ask-500/20"
+          />
+        </div>
+      </div>
+
+      <Card pad={false} className="overflow-x-auto">
+        <table className="w-full min-w-[920px]">
+          <thead>
+            <tr>
+              <Th>Dự án · Account</Th>
+              <Th>Tháng HĐ</Th>
+              <Th>KPI gần mốc</Th>
+              <Th>Tiến độ việc</Th>
+              <Th>Trễ · chờ duyệt</Th>
+              <Th>Báo cáo kế tiếp</Th>
+              <Th />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.name} className="transition hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40">
+                <Td>
+                  <Badge tone={r.health.startsWith("Rủi ro") ? "amber" : "emerald"}>{r.health}</Badge>
+                  <div className="mt-1.5 font-medium text-zinc-900 dark:text-zinc-50">
+                    {r.name} <span className="font-mono text-[11px] text-zinc-400">{r.code}</span>{" "}
+                    <span className="text-[11px] text-zinc-400">{r.kind}</span>
+                  </div>
+                  <div className="text-[12px] text-zinc-500 dark:text-zinc-400">{r.pic}</div>
+                </Td>
+                <Td className="tabular-nums text-zinc-600 dark:text-zinc-300">Tháng {r.month}</Td>
+                <Td className="max-w-[260px]">
+                  <div className="truncate text-zinc-700 dark:text-zinc-200">{r.kpi}</div>
+                  <div className="mt-1.5 w-32">
+                    <Progress value={r.kpiPct} tone={r.kpiPct >= 90 ? "emerald" : "amber"} />
+                  </div>
+                  <div className="mt-1 text-[11px] tabular-nums text-zinc-400">{r.kpiPct}%</div>
+                </Td>
+                <Td>
+                  <div className="tabular-nums text-zinc-700 dark:text-zinc-200">
+                    {r.done}/{r.total} việc
+                  </div>
+                  <div className="mt-1.5 w-24">
+                    <Progress value={(r.done / r.total) * 100} tone="sky" />
+                  </div>
+                </Td>
+                <Td>
+                  <div className="flex flex-col gap-1">
+                    {r.late > 0 && <Badge tone="red">{r.late} quá hạn</Badge>}
+                    {r.approve > 0 && <Badge tone="amber">{r.approve} chờ duyệt</Badge>}
+                    {r.late === 0 && r.approve === 0 && <span className="text-zinc-400">—</span>}
+                  </div>
+                </Td>
+                <Td className="tabular-nums text-zinc-600 dark:text-zinc-300">{r.report}</Td>
+                <Td>
+                  <button
+                    onClick={() => go("ke-hoach")}
+                    className="rounded-lg border border-zinc-200 px-2.5 py-1 text-[12px] font-medium text-zinc-600 transition hover:border-ask-300 hover:text-ask-700 dark:border-zinc-700 dark:text-zinc-300"
+                  >
+                    Mở
+                  </button>
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {rows.length === 0 && (
+          <div className="p-5">
+            <Empty text="Không có dự án nào khớp bộ lọc." />
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+/* ------------------------------------------------- Kế hoạch (Gantt view) */
+
+const DAYS = 31;
+const TODAY = 15;
+
+export function PlanView() {
+  const [view, setView] = useState("timeline");
+  const [owner, setOwner] = useState("Mọi người");
+  const [status, setStatus] = useState("Mọi trạng thái");
+  const [open, setOpen] = useState<string[]>(["Content", "Chiến lược SEO", "Offpage", "Báo cáo"]);
+
+  const filtered = TASKS.filter(
+    (t) =>
+      (owner === "Mọi người" || t.owner === owner) &&
+      (status === "Mọi trạng thái" || STATUS_LABEL[t.status] === status)
+  );
+  const groups = Array.from(new Set(filtered.map((t) => t.group)));
+
+  return (
+    <div>
+      <ProjectHeader active="ke-hoach" />
+
+      <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {KPIS.map((k) => {
+          const pct = Math.min(100, Math.round((k.actual / k.target) * 100));
+          return (
+            <Card key={k.code} className="!p-4">
+              <div className="flex items-center gap-2">
+                <span className="rounded-md bg-zinc-900 px-1.5 py-0.5 font-mono text-[11px] font-medium text-white dark:bg-zinc-100 dark:text-zinc-900">
+                  {k.code}
+                </span>
+                <span className="text-[11px] text-zinc-400">mốc {k.milestone}</span>
+              </div>
+              <p className="mt-2 line-clamp-2 text-[12px] leading-snug text-zinc-500 dark:text-zinc-400">{k.name}</p>
+              <div className="mt-2 flex items-baseline gap-1">
+                <span className="text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">{k.actual}</span>
+                <span className="text-[12px] text-zinc-400">
+                  / {k.target} {k.unit}
+                </span>
+              </div>
+              <div className="mt-2">
+                <Progress value={pct} tone={pct >= 100 ? "emerald" : "amber"} />
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+
+      <Card className="mb-5 border-ask-100 bg-ask-50/40 dark:border-ask-500/20 dark:bg-ask-500/5">
+        <div className="mb-2 flex items-center gap-2">
+          <Icon name="spark" className="h-4 w-4 text-ask-600 dark:text-ask-400" />
+          <span className="text-[13px] font-semibold text-zinc-900 dark:text-zinc-50">Điều phối</span>
+          <span className="text-[12px] text-zinc-500 dark:text-zinc-400">
+            nhắn để lên việc — tự thêm vào đúng nhóm, không phải nhập từng dòng
+          </span>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            placeholder="Ví dụ: Lên 10 việc viết bài cho các từ khoá: a, b, c… — giao agent Content, hạn 20/12"
+            className="min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-[13px] outline-none focus:border-ask-400 focus:ring-2 focus:ring-ask-100 dark:border-zinc-700 dark:bg-zinc-900 dark:focus:ring-ask-500/20"
+          />
+          <button className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-ask-600 px-3.5 py-2 text-[13px] font-medium text-white transition hover:bg-ask-700">
+            <Icon name="send" className="h-3.5 w-3.5" /> Lên việc
+          </button>
+        </div>
+      </Card>
+
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Select value={owner} onChange={setOwner} options={["Mọi người", "Ngọc Anh", "Hoàng Hải", "Lê Hiền", "Chưa giao"]} />
+        <Select
+          value={status}
+          onChange={setStatus}
+          options={["Mọi trạng thái", ...TASK_STATUSES.map((s) => s.label)]}
+        />
+        <div className="ml-auto">
+          <Tabs
+            value={view}
+            onChange={setView}
+            items={[
+              { id: "timeline", label: "Dòng thời gian" },
+              { id: "bang", label: "Bảng" },
+              { id: "kanban", label: "Kanban" },
+            ]}
+          />
+        </div>
+      </div>
+
+      <div className="mb-3 flex flex-wrap items-center gap-3 text-[12px] text-zinc-500 dark:text-zinc-400">
+        {TASK_STATUSES.map((s) => (
+          <Badge key={s.id} tone={s.tone}>
+            {s.label}
+          </Badge>
+        ))}
+      </div>
+
+      {view === "timeline" && (
+        <Card pad={false} className="overflow-x-auto">
+          <div className="min-w-[860px]">
+            <div className="flex border-b border-zinc-200 dark:border-zinc-800">
+              <div className="w-[340px] shrink-0 px-4 py-2.5 text-[12px] font-semibold uppercase tracking-wide text-zinc-500">
+                Việc · trạng thái
+              </div>
+              <div className="relative flex-1">
+                <div className="flex h-full">
+                  {Array.from({ length: DAYS }, (_, i) => i + 1).map((d) => (
+                    <div
+                      key={d}
+                      className={`flex-1 border-l border-zinc-100 py-2.5 text-center text-[10px] tabular-nums dark:border-zinc-800 ${
+                        d === TODAY ? "font-semibold text-ask-600 dark:text-ask-400" : "text-zinc-400"
+                      }`}
+                    >
+                      {d}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {groups.map((gname) => {
+              const isOpen = open.includes(gname);
+              const items = filtered.filter((t) => t.group === gname);
+              return (
+                <div key={gname}>
+                  <button
+                    onClick={() => setOpen((o) => (isOpen ? o.filter((x) => x !== gname) : [...o, gname]))}
+                    className="flex w-full items-center gap-2 border-b border-zinc-100 bg-zinc-50/70 px-4 py-2 text-left text-[13px] font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-800/40 dark:text-zinc-200"
+                  >
+                    <Icon name="down" className={`h-3.5 w-3.5 transition ${isOpen ? "" : "-rotate-90"}`} />
+                    {gname}
+                    <span className="rounded-full bg-zinc-200 px-1.5 text-[11px] tabular-nums text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300">
+                      {items.length}
+                    </span>
+                  </button>
+                  {isOpen &&
+                    items.map((t) => (
+                      <div key={t.code} className="flex border-b border-zinc-100 transition hover:bg-zinc-50/60 dark:border-zinc-800 dark:hover:bg-zinc-800/30">
+                        <div className="w-[340px] shrink-0 px-4 py-2.5">
+                          <div className="flex items-center gap-2">
+                            {t.sub && <span className="text-zinc-300">└</span>}
+                            <span className="font-mono text-[11px] text-zinc-400">{t.code}</span>
+                            <Badge tone={STATUS_TONE[t.status]}>{STATUS_LABEL[t.status]}</Badge>
+                          </div>
+                          <div className="mt-0.5 truncate text-[13px] text-zinc-800 dark:text-zinc-100">{t.name}</div>
+                          <div className="text-[11px] text-zinc-400">
+                            {t.owner} {t.flow && <span className="font-mono">· {t.flow}</span>}
+                          </div>
+                        </div>
+                        <div className="relative flex-1 py-3">
+                          <div className="absolute inset-0 flex">
+                            {Array.from({ length: DAYS }, (_, i) => (
+                              <div key={i} className="flex-1 border-l border-zinc-50 dark:border-zinc-800/60" />
+                            ))}
+                          </div>
+                          <div
+                            className="absolute top-0 bottom-0 w-px bg-ask-400/70"
+                            style={{ left: `${((TODAY - 0.5) / DAYS) * 100}%` }}
+                          />
+                          <div
+                            className={`relative mx-0 h-5 rounded-md ${
+                              STATUS_TONE[t.status] === "red"
+                                ? "bg-ember-500"
+                                : STATUS_TONE[t.status] === "emerald"
+                                ? "bg-emerald-500"
+                                : STATUS_TONE[t.status] === "amber"
+                                ? "bg-gold-400"
+                                : STATUS_TONE[t.status] === "sky"
+                                ? "bg-ask-500"
+                                : "bg-zinc-300 dark:bg-zinc-600"
+                            }`}
+                            style={{
+                              marginLeft: `${((t.start - 1) / DAYS) * 100}%`,
+                              width: `${((t.end - t.start + 1) / DAYS) * 100}%`,
+                            }}
+                            title={`${t.name} · ${t.start}/12–${t.end}/12`}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+
+      {view === "bang" && (
+        <Card pad={false} className="overflow-x-auto">
+          <table className="w-full min-w-[720px]">
+            <thead>
+              <tr>
+                <Th>Mã</Th>
+                <Th>Việc</Th>
+                <Th>Nhóm</Th>
+                <Th>Người</Th>
+                <Th>Thời gian</Th>
+                <Th>Trạng thái</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((t) => (
+                <tr key={t.code} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40">
+                  <Td className="font-mono text-[11px] text-zinc-400">{t.code}</Td>
+                  <Td className="text-zinc-800 dark:text-zinc-100">{t.name}</Td>
+                  <Td className="text-zinc-500">{t.group}</Td>
+                  <Td className="text-zinc-500">{t.owner}</Td>
+                  <Td className="tabular-nums text-zinc-500">
+                    {t.start}/12–{t.end}/12
+                  </Td>
+                  <Td>
+                    <Badge tone={STATUS_TONE[t.status]}>{STATUS_LABEL[t.status]}</Badge>
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
+
+      {view === "kanban" && (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {["chua-lam", "dang-lam", "cho", "xong"].map((st) => (
+            <Card key={st} pad={false} className="!bg-zinc-50/70 dark:!bg-zinc-800/40">
+              <div className="flex items-center gap-2 px-4 py-3">
+                <Badge tone={STATUS_TONE[st]}>{STATUS_LABEL[st]}</Badge>
+                <span className="text-[12px] tabular-nums text-zinc-400">
+                  {filtered.filter((t) => t.status === st).length}
+                </span>
+              </div>
+              <div className="space-y-2 px-3 pb-3">
+                {filtered
+                  .filter((t) => t.status === st)
+                  .map((t) => (
+                    <div key={t.code} className="rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900">
+                      <div className="font-mono text-[11px] text-zinc-400">{t.code}</div>
+                      <div className="mt-0.5 text-[13px] text-zinc-800 dark:text-zinc-100">{t.name}</div>
+                      <div className="mt-1.5 text-[11px] text-zinc-400">
+                        {t.owner} · hạn {t.end}/12
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------ Phòng làm việc */
+
+export function RoomView() {
+  const [room, setRoom] = useState("Chiến lược SEO");
+  const [mode, setMode] = useState("Trao đổi");
+  const [filter, setFilter] = useState("Tất cả việc mở");
+  const rooms = ["Chiến lược SEO", "Content", "Offpage", "Technical", "Báo cáo", "Audit", "Đo lường chuyển đổi"];
+  const counts: Record<string, number> = { "Chiến lược SEO": 6, Content: 5, Offpage: 6, "Báo cáo": 1 };
+
+  const items = [
+    { code: "KH07-7", name: "01 · Bài đăng mạng xã hội hằng tuần", meta: "Trong kế hoạch, chưa giao · Ngọc Anh · hạn 08/12", state: "Cần làm", tone: "zinc" },
+    { code: "KH07-26.1", name: "Brief 15 bài (tuần 14–18/12)", meta: "Trong kế hoạch, chưa giao · Ngọc Anh · hạn 18/12", state: "Cần làm", tone: "zinc" },
+    { code: "KH07-26.2", name: "Đăng 15 bài lên web (tuần 14–18/12)", meta: "Trong kế hoạch, chưa giao · Ngọc Anh · hạn 18/12", state: "Cần làm", tone: "zinc" },
+    { code: "KH07-19", name: "brief key: cải tạo nhà 1 tầng thành 2 tầng", meta: "Claude · Ngọc Anh · 18 bình luận · Opus 5.5 · hạn 10/12", state: "Agent hỏi lại", tone: "amber" },
+    { code: "KH07-8", name: "Báo brief và bài mới được duyệt", meta: "Claude · Ngọc Anh · 10 bình luận · Opus 5.5 · hạn 08/12", state: "Agent hỏi lại", tone: "amber" },
+    { code: "KH07-3", name: "Đăng bài lên website", meta: "Claude · Thái Doãn Kiên · 2 bình luận · hạn 04/11", state: "Chờ duyệt", tone: "violet" },
+  ];
+
+  return (
+    <div>
+      <ProjectHeader active="phong-lam-viec" />
+
+      <div className="mb-4 flex flex-wrap gap-1.5">
+        {rooms.map((r) => (
+          <button
+            key={r}
+            onClick={() => setRoom(r)}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium transition ${
+              r === room
+                ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300"
+            }`}
+          >
+            {r}
+            {counts[r] && (
+              <span className={r === room ? "opacity-70" : "text-zinc-400"}>{counts[r]}</span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      <Card className="mb-4">
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-[12px] text-zinc-500 dark:text-zinc-400">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-zinc-300" /> Phòng đang nghỉ. Nhắn vào là mở lại, vẫn nhớ chuyện cũ.
+          </span>
+          <span className="ml-auto">Model: Sonnet 5.5 · Agent: gọi khi việc đúng chuyên môn · 6 việc mở</span>
+        </div>
+        <textarea
+          rows={3}
+          placeholder="Hỏi nhanh phòng: việc tuần này đến đâu rồi?"
+          className="w-full resize-none rounded-xl border border-zinc-200 bg-white px-3.5 py-3 text-[14px] outline-none focus:border-ask-400 focus:ring-2 focus:ring-ask-100 dark:border-zinc-700 dark:bg-zinc-900 dark:focus:ring-ask-500/20"
+        />
+        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          <div className="flex rounded-lg bg-zinc-100 p-0.5 dark:bg-zinc-800">
+            {["Trao đổi", "Giao việc", "Kế hoạch"].map((m) => (
+              <button
+                key={m}
+                onClick={() => setMode(m)}
+                className={`rounded-md px-2.5 py-1.5 text-[12px] font-medium transition ${
+                  m === mode ? "bg-white text-zinc-900 shadow-sm dark:bg-zinc-900 dark:text-zinc-50" : "text-zinc-500"
+                }`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+          <button className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[12px] font-medium text-zinc-600 dark:border-zinc-700 dark:text-zinc-300">
+            <Icon name="bot" className="h-3.5 w-3.5" /> Gọi agent
+          </button>
+          <button className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[12px] font-medium text-zinc-600 dark:border-zinc-700 dark:text-zinc-300">
+            <Icon name="plus" className="h-3.5 w-3.5" /> Ảnh, video, tệp
+          </button>
+          <button className="ml-auto rounded-lg bg-ask-600 px-3.5 py-2 text-[13px] font-medium text-white transition hover:bg-ask-700">
+            Gửi
+          </button>
+        </div>
+      </Card>
+
+      <div className="mb-3">
+        <Tabs
+          value={filter}
+          onChange={setFilter}
+          items={[
+            { id: "Tất cả việc mở", label: "Tất cả việc mở", count: 6 },
+            { id: "Chưa làm", label: "Chưa làm theo kế hoạch", count: 3 },
+            { id: "Cần duyệt", label: "Cần duyệt", count: 1 },
+            { id: "Agent hỏi lại", label: "Agent hỏi lại", count: 2 },
+            { id: "Quá hạn", label: "Quá hạn", count: 4 },
+          ]}
+        />
+      </div>
+
+      <Card pad={false}>
+        <div className="flex items-center gap-3 border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-100 text-[11px] font-semibold text-zinc-500 dark:bg-zinc-800">
+            TĐ
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="text-[13px] font-medium text-zinc-900 dark:text-zinc-50">Trao đổi chung</div>
+            <div className="text-[12px] text-zinc-400">Tin không thuộc việc nào</div>
+          </div>
+          <Badge>Hỏi nhanh</Badge>
+        </div>
+        <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+          {items.map((it) => (
+            <li key={it.code} className="flex items-center gap-3 px-5 py-3 transition hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40">
+              <span className="w-20 shrink-0 font-mono text-[11px] text-zinc-400">{it.code}</span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[14px] text-zinc-800 dark:text-zinc-100">{it.name}</div>
+                <div className="truncate text-[12px] text-zinc-400">{it.meta}</div>
+              </div>
+              <Badge tone={it.tone}>{it.state}</Badge>
+              <Icon name="chevron" className="h-4 w-4 shrink-0 text-zinc-300" />
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </div>
+  );
+}
+
+/* -------------------------------------------------- Quản lý dự án / KPI */
+
+export function KpiView() {
+  const [tab, setTab] = useState("kpi");
+  return (
+    <div>
+      <PageHead
+        title="Mục tiêu dự án"
+        sub="KPI từng giai đoạn, mục tiêu từng tháng và kết quả của dự án SEO Đẩy và Duy trì."
+        right={
+          <button className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-3 py-2 text-[13px] font-medium text-zinc-600 dark:border-zinc-700 dark:text-zinc-300">
+            <Icon name="doc" className="h-3.5 w-3.5" /> Xuất CSV
+          </button>
+        }
+      />
+      <div className="mb-4">
+        <Tabs
+          value={tab}
+          onChange={setTab}
+          items={[
+            { id: "kpi", label: "KPI giai đoạn" },
+            { id: "phan-bo", label: "Phân bổ theo tháng" },
+            { id: "chi-tiet", label: "Chi tiết theo tháng" },
+          ]}
+        />
+      </div>
+
+      <div className="mb-4 flex flex-wrap gap-2 text-[13px]">
+        <Badge>63 bản ghi · 6 dự án</Badge>
+        <Badge tone="amber">Cần theo dõi 3</Badge>
+        <Badge tone="emerald">Đạt 29</Badge>
+      </div>
+
+      <Card pad={false} className="overflow-x-auto">
+        <table className="w-full min-w-[1040px]">
+          <thead>
+            <tr>
+              <Th>STT</Th>
+              <Th>Số hợp đồng</Th>
+              <Th>PIC</Th>
+              <Th>Loại</Th>
+              <Th>Giai đoạn</Th>
+              <Th>Cảnh báo</Th>
+              <Th>KPI</Th>
+              <Th>Đơn vị</Th>
+              <Th className="text-right">Mục tiêu</Th>
+              <Th className="text-right">Thực tế</Th>
+              <Th>Tiến độ</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {KPI_ROWS.map((r, i) => (
+              <tr key={i} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40">
+                <Td className="tabular-nums text-zinc-400">{i + 1}</Td>
+                <Td>
+                  <div className="font-mono text-[11px] text-zinc-500">{r.contract}</div>
+                  <div className="text-zinc-800 dark:text-zinc-100">{r.project}</div>
+                </Td>
+                <Td className="text-zinc-600 dark:text-zinc-300">{r.pic}</Td>
+                <Td>
+                  <Badge tone={r.type === "Đẩy" ? "sky" : "zinc"}>{r.type}</Badge>
+                </Td>
+                <Td className="text-zinc-500">{r.phase}</Td>
+                <Td>
+                  <Badge tone={r.warn === "Đạt" ? "emerald" : r.warn === "Cần theo dõi" ? "amber" : "zinc"}>{r.warn}</Badge>
+                </Td>
+                <Td className="max-w-[240px] text-zinc-700 dark:text-zinc-200">{r.kpi}</Td>
+                <Td className="text-zinc-500">{r.unit}</Td>
+                <Td className="text-right tabular-nums text-zinc-600 dark:text-zinc-300">{r.target.toLocaleString("vi-VN")}</Td>
+                <Td className="text-right tabular-nums font-medium text-zinc-900 dark:text-zinc-50">
+                  {r.actual.toLocaleString("vi-VN")}
+                </Td>
+                <Td>
+                  <div className="w-24">
+                    <Progress value={r.progress} tone={r.progress >= 90 ? "emerald" : r.progress >= 50 ? "amber" : "red"} />
+                  </div>
+                  <div className="mt-1 text-[11px] tabular-nums text-zinc-400">{r.progress}%</div>
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------- Báo cáo */
+
+export function ReportView() {
+  const marks: Record<number, { name: string; tone: string }[]> = {
+    1: [{ name: "SUOFEIYA", tone: "red" }],
+    23: [{ name: "DAKHIEN duy trì", tone: "zinc" }],
+    24: [
+      { name: "KGIN 2026 duy trì", tone: "zinc" },
+      { name: "KGIN · GĐ3", tone: "violet" },
+    ],
+    28: [
+      { name: "HOBI", tone: "zinc" },
+      { name: "HOBI (GEO)", tone: "zinc" },
+    ],
+    30: [
+      { name: "DUGARCO (WEBSITE)", tone: "zinc" },
+      { name: "DUGARCO 2026", tone: "zinc" },
+    ],
+  };
+  const offset = 1; // 01/12/2026 rơi vào thứ 3
+
+  return (
+    <div>
+      <PageHead title="Báo cáo" sub="Lịch báo cáo khách của mọi dự án · Tháng 12/2026" />
+
+      <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Báo cáo tháng 12" value={7} hint="+1 mốc nghiệm thu" />
+        <Stat label="Đã gửi" value="0 / 1" hint="đến hạn" />
+        <Stat label="Quá hạn chưa gửi" value={1} tone="red" hint="từ 01/12" />
+        <Stat label="Nghiệm thu trong tháng" value={1} hint="giai đoạn chưa xong" />
+      </div>
+
+      <Card pad={false} className="overflow-hidden">
+        <div className="grid grid-cols-7 border-b border-zinc-200 text-[12px] font-semibold text-zinc-500 dark:border-zinc-800">
+          {["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "CN"].map((d) => (
+            <div key={d} className="px-3 py-2.5">
+              {d}
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-7">
+          {Array.from({ length: offset }, (_, i) => (
+            <div key={`e${i}`} className="min-h-[86px] border-b border-r border-zinc-100 bg-zinc-50/50 dark:border-zinc-800 dark:bg-zinc-800/20" />
+          ))}
+          {Array.from({ length: DAYS }, (_, i) => i + 1).map((d) => (
+            <div
+              key={d}
+              className={`min-h-[86px] border-b border-r border-zinc-100 p-2 dark:border-zinc-800 ${
+                d === TODAY ? "ring-2 ring-inset ring-ask-400" : ""
+              }`}
+            >
+              <div className={`text-[11px] tabular-nums ${d === TODAY ? "font-semibold text-ask-600" : "text-zinc-400"}`}>
+                {String(d).padStart(2, "0")}
+                {d === TODAY && " · hôm nay"}
+              </div>
+              <div className="mt-1 space-y-1">
+                {(marks[d] ?? []).map((m) => (
+                  <div
+                    key={m.name}
+                    className={`truncate rounded-md px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-inset ${
+                      m.tone === "red"
+                        ? "bg-ember-50 text-ember-700 ring-ember-200 dark:bg-ember-500/10 dark:text-ember-300 dark:ring-ember-500/25"
+                        : m.tone === "violet"
+                        ? "bg-aqua-50 text-aqua-700 ring-aqua-200 dark:bg-aqua-500/10 dark:text-aqua-300 dark:ring-aqua-500/25"
+                        : "bg-zinc-100 text-zinc-600 ring-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:ring-zinc-700"
+                    }`}
+                  >
+                    {m.name}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card className="mt-4">
+        <SectionTitle title="Quá hạn chưa gửi" right={<Badge tone="red">1</Badge>} />
+        <div className="flex items-center gap-3 rounded-xl bg-ask-50/60 px-3.5 py-3 dark:bg-ask-500/10">
+          <Icon name="alert" className="h-4 w-4 shrink-0 text-ember-600 dark:text-ember-400" />
+          <div className="min-w-0 flex-1">
+            <div className="text-[13px] font-medium text-zinc-900 dark:text-zinc-50">SUOFEIYA</div>
+            <div className="text-[12px] text-zinc-500 dark:text-zinc-400">Hoàng Hải · hạn 01/12</div>
+          </div>
+          <button className="rounded-lg border border-ask-200 px-2.5 py-1.5 text-[12px] font-medium text-ask-700 dark:border-ask-500/30 dark:text-ask-300">
+            Xem ngày
+          </button>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------- shared head */
+
+export function ProjectHeader({ active }: { active: string }) {
+  const tabs = [
+    { id: "phong-lam-viec", label: "Phòng SEO", icon: "flow" },
+    { id: "ke-hoach", label: "Mục tiêu & KPI", icon: "chart" },
+    { id: "dieu-phoi", label: "Điều phối", icon: "users" },
+    { id: "ho-so", label: "Hồ sơ", icon: "doc" },
+    { id: "agent", label: "Agent", icon: "bot" },
+    { id: "lich-su", label: "Lịch sử", icon: "clock" },
+  ];
+  return (
+    <div className="mb-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 sm:text-2xl">Hobi</h1>
+          <p className="mt-1 text-[13px] text-zinc-500 dark:text-zinc-400">
+            Mã khách <span className="font-mono text-ask-600 dark:text-ask-400">kh0007</span> · Kho seodo-khach-kh0007
+          </p>
+          <p className="text-[13px] text-zinc-500 dark:text-zinc-400">
+            Sàn gỗ · Phụ trách: <span className="font-medium text-zinc-700 dark:text-zinc-200">Hương Giang</span> · Đầu mối: (Bà) Trần Thị Thảo
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone="sky">SEO</Badge>
+          <Badge tone="red">9 việc trễ</Badge>
+          <Badge>0 chờ duyệt</Badge>
+        </div>
+      </div>
+      <div className="mt-4 flex gap-1 overflow-x-auto border-b border-zinc-200 dark:border-zinc-800">
+        {tabs.map((t) => (
+          <span
+            key={t.id}
+            className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-[13px] font-medium transition ${
+              t.id === active || (active === "ke-hoach" && t.id === "ke-hoach")
+                ? "border-ask-600 text-ask-700 dark:text-ask-400"
+                : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+            }`}
+          >
+            <Icon name={t.icon} className="h-3.5 w-3.5" />
+            {t.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
