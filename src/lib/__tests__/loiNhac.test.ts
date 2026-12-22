@@ -1,4 +1,4 @@
-import { dungLoiNhac, MO_DAU } from '../loiNhac'
+import { dungLoiNhac, dungLoiNhacDayDu, layPhanDatKhi, MO_DAU } from '../loiNhac'
 
 let dau = 0
 let hong = 0
@@ -45,5 +45,41 @@ la('không còn số 3', !xen.includes('3.'))
 const thua = dungLoiNhac([{ noi_dung: '  Luật C  ', vi_du_sai: '  x  ' }])
 la('cắt khoảng trắng thừa', thua.includes('1. Luật C') && thua.includes('Sai:  x'))
 
-console.log(`\nlời nhắc: ${dau} đậu, ${hong} hỏng`)
+// ---- cắt mục "Đạt khi" ----
+
+const CHUAN = `# 1.4 Audit website
+Quy trình: GĐ2
+Ai làm: AI làm
+
+## Đạt khi
+- Bảng đủ 26 dòng.
+- Title 50-60 ký tự.
+
+## Bẫy hay gặp
+- Trang 404 trả mã 200.
+
+## Luật cứng
+- Không bịa số liệu.`
+
+la('cắt đúng mục Đạt khi', layPhanDatKhi(CHUAN) === '- Bảng đủ 26 dòng.\n- Title 50-60 ký tự.', JSON.stringify(layPhanDatKhi(CHUAN)))
+la('không lẫn mục Bẫy', !layPhanDatKhi(CHUAN).includes('404'))
+la('không lẫn Luật cứng', !layPhanDatKhi(CHUAN).includes('bịa số liệu'))
+la('chuẩn không có mục Đạt khi → rỗng', layPhanDatKhi('# A\n\n## Bẫy\n- x') === '')
+la('chuỗi rỗng → rỗng', layPhanDatKhi('') === '')
+
+// Mục tên gần giống không được nhận nhầm.
+la('không nhận nhầm "Đạt khi nào"', layPhanDatKhi('# A\n\n## Đạt khi nào\n- x') === '')
+
+const day = dungLoiNhacDayDu('1.4 Audit website', CHUAN, [{ noi_dung: 'Ghi "Chưa kiểm được" khi thiếu GSC.' }])
+la('lời nhắc đầy đủ: có tên bước', day.includes('"1.4 Audit website"'))
+la('lời nhắc đầy đủ: có tiêu chí đạt', day.includes('Title 50-60 ký tự'))
+la('lời nhắc đầy đủ: có luật đã rút', day.includes('Chưa kiểm được'))
+la('lời nhắc đầy đủ: không kèm Chỉ dẫn/Bẫy', !day.includes('404'))
+la('không chuẩn, không luật → rỗng', dungLoiNhacDayDu('X', '# A\n\n## Bẫy\n- y', []) === '')
+la(
+  'có chuẩn nhưng chưa luật nào → vẫn ra tiêu chí đạt',
+  dungLoiNhacDayDu('X', CHUAN, []).includes('Bảng đủ 26 dòng'),
+)
+
+console.log(`lời nhắc: ${dau} đậu, ${hong} hỏng`)
 if (hong) process.exit(1)

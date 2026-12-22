@@ -101,32 +101,32 @@ những lần quét sau không rút lại cái đã có.
 Chép thư mục skill vào `chuan-nghe/` (cần `SKILL.md` và
 `references/cac-buoc.md`), rồi `npm run nap-chuan`. Không phải sửa script.
 
-### 2. Nộp sản phẩm vào hàng chờ
+### 2 và 3. Nối vào quy trình — ĐÃ LÀM
 
-Chỗ nào trong quy trình sinh ra bài bằng model, gọi thêm:
+Vào **Việc của tôi**, mỗi việc có nút **«Chuẩn & nộp bài»**. Mở ra là bàn làm
+việc của việc đó, chạy đúng bốn bước:
+
+1. **Chọn bước chuẩn.** Việc này làm ra sản phẩm của bước nào trong 12 bước. Gắn
+   rồi thì nhớ, mở lại vẫn đúng bước đó (`viec.chuan_ma`).
+2. **Lấy lời nhắc.** App dựng sẵn khối chữ gồm *tiêu chí đạt* của bước cộng các
+   luật đang áp dụng, kèm nút **Chép**. Chép rồi dán thẳng vào ChatGPT hay Claude
+   — vì phần lớn việc đang làm ở ngoài app, không phải chờ app tự gọi model.
+   Khối này cố tình **không** kèm mục "Chỉ dẫn chi tiết": mục đó dài 5.000 ký tự
+   và nói về cách dùng công cụ, dán vào chỉ làm loãng và tốn tiền.
+3. **Nộp sản phẩm.** Dán kết quả vào ô, chọn model nào làm (OpenAI / Claude /
+   Người tự làm), bấm Nộp. Nó vào `ket_qua_model` kèm `viec_id`, nên điểm chấm
+   biết đường quay về đúng việc.
+4. **Xem điểm.** Lần quét tới Kaizen chấm xong thì ngay dưới việc hiện: đạt hay
+   chưa, bao nhiêu trên 100, từng lỗi kèm mức (Nặng / Vừa / Nhỏ), trích đúng đoạn
+   sai, vì sao sai, và câu sửa thành gì.
+
+Nếu anh muốn gọi thẳng trong code, hai hàm vẫn dùng được:
 
 ```ts
-await nopKetQua({
-  chuan_ma: 'viet-bai',
-  ben: 'openai',
-  mo_hinh: 'gpt-4o-mini',
-  dau_vao: brief,
-  dau_ra: baiViet,
-  nguoi_tao_id: toi.id,
-})
+const luat = await layLoiNhacChuan('cn_technical_crawl_audit')  // chỉ các luật
+const nhac = dungLoiNhacDayDu(ten, noiDungChuan, baiHoc)        // tiêu chí + luật
+await nopKetQua({ chuan_ma, ben, mo_hinh, dau_vao, dau_ra, viec_id, nguoi_tao_id })
 ```
-
-### 3. Dán luật vào prompt
-
-Trước mỗi lần gọi model:
-
-```ts
-const luat = await layLoiNhacChuan('viet-bai')
-const prompt = luat ? `${brief}\n\n---\n\n${luat}` : brief
-```
-
-Đây chính là chỗ "model làm đúng chuẩn hơn". Không có dòng này thì vòng Kaizen
-chỉ chấm điểm chứ không cải thiện gì.
 
 ### 4. Đặt khoá Claude và bí mật cho lịch
 
@@ -201,11 +201,26 @@ Nạp chuẩn, chạy trên DB trắng:
   Gọi `claude-opus-5-6`, effort `high`, có lược đồ JSON.
 - Luật mới rút ra vào `cho_duyet`, không tự áp dụng.
 
+Nối vào quy trình, chạy trong trình duyệt với vai nhân viên:
+
+- 7 migration và seed trên DB trắng: sạch.
+- Mở việc → danh sách 12 bước nạp đủ; chưa gắn bước thì nói rõ vì sao cần gắn.
+- Gắn bước «1.4 Audit website: 26 hạng mục» → lời nhắc dựng ra 1.168 ký tự, có
+  tên bước, có ngưỡng thật ("Title 50-60 ký tự"), có 2 luật đã rút của đúng bước
+  đó, **không** kèm Chỉ dẫn chi tiết.
+- Nút Chép bỏ đúng nội dung ấy vào clipboard — đã đọc lại clipboard để kiểm.
+- Nộp bài → vào `ket_qua_model` kèm `viec_id` và `chuan_ma` đúng.
+- Chạy quét → quay lại việc: «Chưa đạt · 55/100», mức «Nặng», trích đúng đoạn
+  sai, câu «Sửa thành: Chưa kiểm được: cần GSC».
+- Mở lại việc thì bước đã gắn vẫn được nhớ.
+- Nền tối và 390px: không tràn ngang.
+
 ## Chỗ chưa làm
 
-- Bước 2 và 3 ở trên (nộp sản phẩm, dán luật) là hai dòng gọi hàm — em đã dựng
-  sẵn hàm và kiểm, nhưng **chưa nối vào quy trình thật**, vì quy trình viết bài
-  chưa nằm trong app này.
+- App **chưa tự gọi model** để làm việc thay anh. Lời nhắc phải chép tay sang
+  ChatGPT hay Claude, và sản phẩm phải dán tay về. Đó là lựa chọn có chủ ý: anh
+  em đang làm ở ngoài app, nối tay dùng được ngay hôm nay; app tự gọi model thì
+  phải dựng thêm máy chạy việc và trả tiền token cho từng bước.
 - Chưa có màn soạn `chuan_skill` trên giao diện. Hiện nạp bằng `npm run nap-chuan`.
 - Các skill content (`viet-bai`, `viet-brief`, `bo-lsi`, `phan-nhom-tu-khoa`,
   `qc-content-tieu-chuan`) **chưa nạp**: chúng trỏ tới `tieu-chuan/ky-thuat-viet-bai.md`,

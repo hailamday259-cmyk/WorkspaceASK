@@ -2,7 +2,7 @@ import { db } from './supabase'
 import { dungLoiNhac } from './loiNhac'
 import type {
   DeXuatLich, DinhMucViec, DuAn, Kpi, KpiThucTe,
-  Nguoi, ThanhVienDuAn, TrangThaiViec, Viec, ViecDeXuat, YeuCauHoTro, LatViec, NgayNghi, ChuanSkill, BaiHoc, LanQuet, CaiDat, KetQuaModel } from './database.types'
+  Nguoi, ThanhVienDuAn, TrangThaiViec, Viec, ViecDeXuat, YeuCauHoTro, LatViec, NgayNghi, ChuanSkill, BaiHoc, LanQuet, CaiDat, KetQuaModel, DanhGiaKaizen } from './database.types'
 
 /* ----------------------------------------------------------- đọc */
 
@@ -331,4 +331,41 @@ export async function quetNgay(): Promise<Record<string, unknown>> {
   const { data, error } = await db().functions.invoke('kaizen', { body: {} })
   if (error) throw error
   return (data ?? {}) as Record<string, unknown>
+}
+
+/** Gắn việc vào một bước chuẩn, hoặc gỡ ra khi truyền null. */
+export async function datChuanChoViec(viecId: string, chuanMa: string | null) {
+  const { error } = await db().from('viec')
+    .update({ chuan_ma: chuanMa, sua_luc: new Date().toISOString() })
+    .eq('id', viecId)
+  if (error) throw error
+}
+
+export async function layChuanTheoMa(ma: string): Promise<ChuanSkill | null> {
+  const { data, error } = await db().from('chuan_skill')
+    .select('*').eq('ma', ma).maybeSingle()
+  if (error) throw error
+  return (data ?? null) as ChuanSkill | null
+}
+
+export async function layBaiHocDangDung(chuanMa: string): Promise<BaiHoc[]> {
+  const { data, error } = await db().from('bai_hoc')
+    .select('*').eq('chuan_ma', chuanMa).eq('trang_thai', 'dang_dung')
+    .order('so_lan_gap', { ascending: false })
+  if (error) throw error
+  return (data ?? []) as BaiHoc[]
+}
+
+export interface KetQuaCoDiem extends KetQuaModel {
+  danh_gia_kaizen: Pick<DanhGiaKaizen, 'diem' | 'dat' | 'loi' | 'tao_luc'>[]
+}
+
+/** Các bài đã nộp cho một việc, kèm điểm chấm nếu Kaizen đã soi. */
+export async function layKetQuaTheoViec(viecId: string): Promise<KetQuaCoDiem[]> {
+  const { data, error } = await db().from('ket_qua_model')
+    .select('*, danh_gia_kaizen(diem, dat, loi, tao_luc)')
+    .eq('viec_id', viecId)
+    .order('tao_luc', { ascending: false })
+  if (error) throw error
+  return (data ?? []) as KetQuaCoDiem[]
 }

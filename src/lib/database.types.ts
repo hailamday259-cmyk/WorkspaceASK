@@ -52,6 +52,7 @@ export interface Viec {
   bat_dau: string | null
   han: string | null
   xong_luc: string | null
+  chuan_ma: string | null
   tu_agent: boolean
   tao_luc: string
   sua_luc: string

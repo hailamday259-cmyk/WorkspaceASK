@@ -31,3 +31,39 @@ export function dungLoiNhac(ds: BaiHocNgan[]): string {
       .join('\n')
   )
 }
+
+/**
+ * Cắt lấy mục "## Đạt khi" trong nội dung chuẩn.
+ *
+ * Người làm cần đúng mục này khi bắt tay vào việc: đó là thứ sẽ bị chấm. Cả
+ * bản chuẩn thì dài 5.000 ký tự, dán hết vào prompt là loãng và tốn tiền.
+ */
+export function layPhanDatKhi(noiDung: string): string {
+  const khuc = noiDung.split(/^## /m)
+  for (const k of khuc.slice(1)) {
+    const i = k.indexOf('\n')
+    if (k.slice(0, i).trim() === 'Đạt khi') return k.slice(i + 1).trim()
+  }
+  return ''
+}
+
+/**
+ * Khối chữ hoàn chỉnh để dán vào bất kỳ model nào trước khi bắt tay làm việc:
+ * tiêu chí đạt của bước, cộng các luật đã rút ra từ những lần làm sai trước.
+ *
+ * Trả chuỗi rỗng khi không có gì để nhắc — để giao diện khỏi hiện một khung
+ * trống rồi người dùng tưởng là hỏng.
+ */
+export function dungLoiNhacDayDu(
+  tenBuoc: string,
+  noiDungChuan: string,
+  baiHoc: BaiHocNgan[],
+): string {
+  const datKhi = layPhanDatKhi(noiDungChuan)
+  const luat = dungLoiNhac(baiHoc)
+  if (!datKhi && !luat) return ''
+  const phan = [`Việc này bị chấm theo chuẩn "${tenBuoc}".`]
+  if (datKhi) phan.push(`\n# Đạt khi\n${datKhi}`)
+  if (luat) phan.push(`\n# ${luat}`)
+  return phan.join('\n')
+}

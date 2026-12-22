@@ -4,6 +4,7 @@ import { MY_TASKS, SESSIONS } from "./seodoData";
 import { useAuth } from "../../lib/auth";
 import { useDuAn, useViecCuaToi } from "../../hooks/useDuLieu";
 import { DangTai, Loi } from "../TrangThai";
+import { NopBai } from "../NopBai";
 import * as Q from "../../lib/queries";
 import type { TrangThaiViec, Viec } from "../../lib/database.types";
 import { AGENT_OPTIONS, HOME_ROOMS, PROJECT_OPTIONS } from "./seodoNav";
@@ -260,7 +261,7 @@ export function ChatView() {
 
 /* --------------------------------------------------------- Việc của tôi */
 
-type OViec = { khoa: string; ten: string; han: string; duAn: string; xong: boolean; id: string | null };
+type OViec = { khoa: string; ten: string; han: string; duAn: string; xong: boolean; id: string | null; chuanMa: string | null };
 
 const NHAN_HAN = (d: string | null) => {
   if (!d) return "chưa đặt hạn";
@@ -274,6 +275,9 @@ export function MyTasksView() {
   const [doneDemo, setDoneDemo] = useState<string[]>([]);
   const [dangLuu, setDangLuu] = useState<string | null>(null);
   const [loiLuu, setLoiLuu] = useState<string | null>(null);
+  // Việc nào đang mở bàn làm việc. Mở một việc một lúc: mở nhiều thì mỗi việc
+  // kéo thêm ba truy vấn, và màn hình dài ra tới mức không ai đọc nổi.
+  const [moViec, setMoViec] = useState<string | null>(null);
 
   const { duLieu: viec, dangTai, loi, taiLai } = useViecCuaToi();
   const { duLieu: duAn } = useDuAn();
@@ -291,7 +295,7 @@ export function MyTasksView() {
     if (demo) {
       rong.can_lam = MY_TASKS.map((t) => ({
         khoa: t.name + t.due, ten: t.name, han: t.due, duAn: t.project,
-        xong: doneDemo.includes(t.name + t.due), id: null,
+        xong: doneDemo.includes(t.name + t.due), id: null, chuanMa: null,
       }));
       return rong;
     }
@@ -299,7 +303,7 @@ export function MyTasksView() {
       const o: OViec = {
         khoa: v.id, ten: v.ten, han: NHAN_HAN(v.han),
         duAn: v.du_an_id ? (tenDuAn.get(v.du_an_id) ?? "—") : "Việc chung",
-        xong: v.trang_thai === "xong", id: v.id,
+        xong: v.trang_thai === "xong", id: v.id, chuanMa: v.chuan_ma,
       };
       if (v.trang_thai === "cho_nguoi") rong.can_duyet.push(o);
       else if (v.trang_thai === "dang_dung" || v.trang_thai === "ai_dang_chay") rong.cho_khac.push(o);
@@ -386,7 +390,8 @@ export function MyTasksView() {
         ) : (
           <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {g.items.map((t) => (
-              <li key={t.khoa} className="flex items-center gap-3 px-5 py-3">
+              <li key={t.khoa} className="px-5 py-3">
+                <div className="flex items-center gap-3">
                 <button
                   onClick={() => doiXong(t)}
                   disabled={dangLuu === t.id}
@@ -409,9 +414,26 @@ export function MyTasksView() {
                   </div>
                 </div>
                 <Badge tone={t.xong ? "emerald" : "amber"}>{t.xong ? "Xong" : "Chờ bạn"}</Badge>
-                <button className="hidden shrink-0 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[12px] font-medium text-zinc-600 transition hover:border-ask-300 hover:text-ask-700 dark:border-zinc-700 dark:text-zinc-300 sm:block">
-                  Mở chat
-                </button>
+                {t.id && !demo && (
+                  <button
+                    onClick={() => setMoViec(moViec === t.id ? null : t.id)}
+                    aria-expanded={moViec === t.id}
+                    className="shrink-0 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[12px] font-medium text-zinc-600 transition hover:border-ask-300 hover:text-ask-700 dark:border-zinc-700 dark:text-zinc-300"
+                  >
+                    {moViec === t.id ? "Đóng" : "Chuẩn & nộp bài"}
+                  </button>
+                )}
+                </div>
+                {t.id && moViec === t.id && (
+                  <div className="mt-3">
+                    <NopBai
+                      viecId={t.id}
+                      tenViec={t.ten}
+                      chuanBanDau={t.chuanMa}
+                      onDoiChuan={() => taiLai()}
+                    />
+                  </div>
+                )}
               </li>
             ))}
           </ul>
