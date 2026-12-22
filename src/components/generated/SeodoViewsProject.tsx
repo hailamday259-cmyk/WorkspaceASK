@@ -5,10 +5,11 @@ import { useAuth } from "../../lib/auth";
 import { useChuan, useDinhMuc, useDuAn, useKpiKemSo, useNguoi, useViec } from "../../hooks/useDuLieu";
 import { demViec, kpiThanhDong, kpiThanhThe, nguoiTrongViec, soNgayTrongThang, viecThanhTask } from "../../lib/ganDuLieu";
 import type { TaskHinh } from "../../lib/ganDuLieu";
-import { DangTai, Loi } from "../TrangThai";
+import { ChuaNoi, DangTai, Loi } from "../TrangThai";
 import { NutChayAI, ONhoChon } from "../NutChayAI";
 import { ChayNhieuViec } from "../ChayNhieuViec";
 import { chayDuoc } from "../../lib/chayDuoc";
+import { tomTatViec } from "../../lib/tomTatViec";
 
 type Go = (id: string) => void;
 
@@ -240,6 +241,7 @@ export function PlanView() {
   // Chuẩn nghề: cần để biết bước nào AI làm được. Thiếu thì nút không hiện,
   // chứ không hiện nút rồi mới báo lỗi.
   const rChuan = useChuan();
+  const rDuAn = useDuAn();
 
   const tasks = useMemo(
     () =>
@@ -272,12 +274,29 @@ export function PlanView() {
   const batChon = (id: string) =>
     setChon((cu) => (cu.includes(id) ? cu.filter((x) => x !== id) : [...cu, id]));
 
+  // Số trên đầu màn tính từ chính danh sách đang hiện, không đóng cứng.
+  const tt = tomTatViec(tasks, TODAY);
+  const soDuAn = demo ? ROWS.length : (rDuAn.duLieu ?? []).length;
+
   const loi = rViec.loi ?? rNguoi.loi ?? rDinhMuc.loi ?? rKpi.loi;
   const dangTai = !demo && (rViec.dangTai || rNguoi.dangTai || rDinhMuc.dangTai);
 
   return (
     <div>
-      <ProjectHeader active="ke-hoach" />
+      <ProjectHeader
+        active="ke-hoach"
+        tieuDe="Mục tiêu & KPI"
+        moTa={
+          soDuAn === 0
+            ? "Chưa có dự án nào. Thêm dự án ở màn Dự án rồi việc mới hiện ở đây."
+            : `Việc của ${soDuAn} dự án · tháng ${THANG}/${NAM}`
+        }
+        the={tt.tong === 0 ? [] : [
+          { nhan: `${tt.tre} việc trễ`, tone: tt.tre > 0 ? "red" : undefined },
+          { nhan: `${tt.dangChay} AI đang chạy`, tone: tt.dangChay > 0 ? "sky" : undefined },
+          { nhan: `${tt.xong}/${tt.tong} xong` },
+        ]}
+      />
 
       {loi && <Loi loi={loi} />}
       {dangTai && <DangTai />}
@@ -567,7 +586,11 @@ export function RoomView() {
 
   return (
     <div>
-      <ProjectHeader active="phong-lam-viec" />
+      <ProjectHeader active="phong-lam-viec" tieuDe="Phòng SEO" />
+
+      {/* Màn này chưa đọc CSDL: mọi phòng, mọi việc bên dưới đều là bố cục mẫu
+          của bản thiết kế. Không nói ra thì nhìn y như dữ liệu thật. */}
+      <ChuaNoi canGi="bảng phòng làm việc (danh sách phòng và việc của từng phòng) trong CSDL" />
 
       <div className="mb-4 flex flex-wrap gap-1.5">
         {rooms.map((r) => (
@@ -925,46 +948,63 @@ export function ReportView() {
 
 /* ---------------------------------------------------------- shared head */
 
-export function ProjectHeader({ active }: { active: string }) {
+export function ProjectHeader({
+  active,
+  tieuDe,
+  moTa,
+  the = [],
+}: {
+  active: string;
+  tieuDe: string;
+  moTa?: React.ReactNode;
+  the?: { nhan: string; tone?: string }[];
+}) {
+  // Chỉ liệt kê tab CÓ màn thật. Bản mẫu có thêm "Điều phối" và "Lịch sử",
+  // nhưng không màn nào trong app ứng với hai id ấy, nên bấm vào là lạc sang
+  // trang trắng. Thà thiếu tab còn hơn có tab dẫn đi đâu không biết.
   const tabs: { id: string; label: string; icon: TenIcon }[] = [
     { id: "phong-lam-viec", label: "Phòng SEO", icon: "flow" },
     { id: "ke-hoach", label: "Mục tiêu & KPI", icon: "chart" },
-    { id: "dieu-phoi", label: "Điều phối", icon: "users" },
-    { id: "ho-so", label: "Hồ sơ", icon: "doc" },
+    { id: "ho-so-du-an", label: "Hồ sơ", icon: "doc" },
     { id: "agent", label: "Agent", icon: "bot" },
-    { id: "lich-su", label: "Lịch sử", icon: "clock" },
   ];
   return (
     <div className="mb-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 sm:text-2xl">Dự án D</h1>
-          <p className="mt-1 text-[13px] text-zinc-500 dark:text-zinc-400">
-            Mã khách <span className="font-mono text-ask-600 dark:text-ask-400">kh0007</span> · Kho seodo-khach-kh0007
-          </p>
-          <p className="text-[13px] text-zinc-500 dark:text-zinc-400">
-            Sàn gỗ · Phụ trách: <span className="font-medium text-zinc-700 dark:text-zinc-200">Người phụ trách C</span> · Đầu mối: (Bà) Trần Thị Thảo
-          </p>
+          <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 sm:text-2xl">
+            {tieuDe}
+          </h1>
+          {moTa && <p className="mt-1 text-[13px] text-zinc-500 dark:text-zinc-400">{moTa}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="sky">SEO</Badge>
-          <Badge tone="red">9 việc trễ</Badge>
-          <Badge>0 chờ duyệt</Badge>
+          {the.map((t) => (
+            <Badge key={t.nhan} tone={t.tone}>
+              {t.nhan}
+            </Badge>
+          ))}
         </div>
       </div>
       <div className="mt-4 flex gap-1 overflow-x-auto border-b border-zinc-200 dark:border-zinc-800">
         {tabs.map((t) => (
-          <span
+          <button
             key={t.id}
-            className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-[13px] font-medium transition ${
-              t.id === active || (active === "ke-hoach" && t.id === "ke-hoach")
+            type="button"
+            /* Bản mẫu để các tab này là <span>: nhìn như bấm được mà bấm không
+               đi đâu. Đổi sang <button> đổi hash, đúng cách app chuyển màn. */
+            onClick={() => {
+              window.location.hash = `#/${t.id}`;
+            }}
+            aria-current={t.id === active ? "page" : undefined}
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 border-b-2 px-3 py-2 text-[13px] font-medium transition ${
+              t.id === active
                 ? "border-ask-600 text-ask-700 dark:text-ask-400"
                 : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
             }`}
           >
             <Icon name={t.icon} className="h-3.5 w-3.5" />
             {t.label}
-          </span>
+          </button>
         ))}
       </div>
     </div>
