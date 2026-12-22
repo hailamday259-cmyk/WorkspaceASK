@@ -1,0 +1,122 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { coSupabase, supabase } from './supabase'
+import type { Nguoi, VaiTro } from './database.types'
+
+interface AuthState {
+  /** true khi chưa cấu hình Supabase — app chạy bằng dữ liệu mẫu. */
+  demo: boolean
+  dangTai: boolean
+  session: Session | null
+  toi: Nguoi | null
+  loi: string | null
+  dangNhap: (email: string, matKhau: string) => Promise<{ loi: string | null }>
+  dangXuat: () => Promise<void>
+}
+
+const Ctx = createContext<AuthState | null>(null)
+
+/** Người giả lập khi chạy chế độ demo, để giao diện có gì đó mà hiện. */
+const NGUOI_DEMO: Nguoi = {
+  id: '00000000-0000-0000-0000-000000000000',
+  email: 'demo@askgroup.vn',
+  ho_ten: 'Lâm Hoàng Hải',
+  vai_tro: 'quan_tri',
+  quy_gio_ngay: 6,
+  dang_lam_viec: true,
+  tao_luc: new Date().toISOString(),
+}
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null)
+  const [toi, setToi] = useState<Nguoi | null>(coSupabase ? null : NGUOI_DEMO)
+  const [dangTai, setDangTai] = useState(coSupabase)
+  const [loi, setLoi] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!coSupabase || !supabase) return
+    let huy = false
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (!huy) setSession(data.session)
+      if (!data.session && !huy) setDangTai(false)
+    })
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+      setSession(s)
+      if (!s) {
+        setToi(null)
+        setDangTai(false)
+      }
+    })
+    return () => {
+      huy = true
+      sub.subscription.unsubscribe()
+    }
+  }, [])
+
+  // Lấy hồ sơ trong bảng nguoi theo id của phiên đăng nhập.
+  useEffect(() => {
+    if (!coSupabase || !supabase || !session) return
+    let huy = false
+    setDangTai(true)
+    supabase
+      .from('nguoi')
+      .select('*')
+      .eq('id', session.user.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (huy) return
+        if (error) setLoi(error.message)
+        else if (!data)
+          setLoi(
+            'Tài khoản đăng nhập được nhưng chưa có trong bảng nguoi. ' +
+              'Quản trị cần thêm bạn vào danh sách người dùng.',
+          )
+        else {
+          setToi(data as Nguoi)
+          setLoi(null)
+        }
+        setDangTai(false)
+      })
+    return () => {
+      huy = true
+    }
+  }, [session])
+
+  const value: AuthState = {
+    demo: !coSupabase,
+    dangTai,
+    session,
+    toi,
+    loi,
+    async dangNhap(email, matKhau) {
+      if (!supabase) return { loi: 'Chưa cấu hình Supabase.' }
+      setLoi(null)
+      const { error } = await supabase.auth.signInWithPassword({ email, password: matKhau })
+      return { loi: error ? error.message : null }
+    },
+    async dangXuat() {
+      await supabase?.auth.signOut()
+    },
+  }
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+}
+
+export function useAuth(): AuthState {
+  const v = useContext(Ctx)
+  if (!v) throw new Error('useAuth phải nằm trong <AuthProvider>')
+  return v
+}
+
+/** Các quyền suy ra từ vai trò — dùng để ẩn nút, KHÔNG phải để chặn.
+ *  Chặn thật nằm ở Row Level Security trong Postgres. */
+export function quyen(vai_tro: VaiTro | undefined) {
+  return {
+    laQuanTri: vai_tro === 'quan_tri',
+    duyetDuoc: vai_tro === 'quan_tri' || vai_tro === 'quan_ly',
+    ghiDuoc: vai_tro === 'quan_tri' || vai_tro === 'quan_ly' || vai_tro === 'nhan_vien',
+    chiXem: vai_tro === 'chi_xem',
+  }
+}

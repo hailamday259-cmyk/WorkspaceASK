@@ -9,6 +9,12 @@ Bản dựng hoàn thiện của prototype SEODO Workflow: React 19 + TypeScript
 npm install
 ```
 
+Chép `.env.example` thành `.env.local` rồi điền `VITE_SUPABASE_ANON_KEY`
+(lấy ở Supabase → Project Settings → API).
+
+Thiếu hai biến đó, app vẫn chạy nhưng ở **chế độ demo**: dữ liệu mẫu,
+không đăng nhập, không gọi mạng.
+
 ```bash
 npm run dev
 ```
@@ -78,8 +84,38 @@ Không dependency UI ngoài `react`. Icon vẽ bằng SVG inline.
 | `aqua-500` | `#0A93B8` | AI đang chạy |
 | `emerald-*` | Tailwind | Đạt / vượt mục tiêu |
 
-## Trạng thái
+## Hai chế độ chạy
 
-Đây là **bản demo giao diện**: toàn bộ số liệu nằm trong `seodoNav.ts` và `seodoData.ts`.
-Chưa có backend, chưa có đăng nhập, chưa có agent chạy thật. Thao tác bấm/lọc/đổi tab
-chạy trên state trong trình duyệt, tải lại trang là mất.
+| | Chế độ demo | Nối Supabase |
+|---|---|---|
+| Điều kiện | thiếu biến môi trường | có `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` |
+| Đăng nhập | không | có, bằng email công ty |
+| Dữ liệu | mẫu, trong `seodoData.ts` | thật, từ Postgres qua RLS |
+| Ghi | mất khi tải lại | ghi vào DB, có nhật ký |
+
+## Đã nối dữ liệu thật
+
+| Màn hình | Nguồn |
+|---|---|
+| Việc của tôi | bảng `viec`, lọc theo người đăng nhập; tick xong ghi thẳng vào DB |
+| Danh sách dự án | bảng `du_an` + `viec`, tự đếm tiến độ / trễ / chờ duyệt |
+| Badge sidebar | đếm việc thật đang chờ |
+| Thanh trên cùng | tên và vai trò lấy từ bảng `nguoi` |
+
+Các màn còn lại (La bàn, Hướng dẫn, Kaizen, Kho skill, Máy agent, Phòng làm
+việc, Bảng việc, Quản trị mục tiêu, Báo cáo) **vẫn dùng dữ liệu mẫu** — lược đồ
+hiện chưa có bảng cho nội dung của chúng, hoặc chúng chờ bộ xếp lịch.
+
+## Tầng dữ liệu
+
+```
+src/lib/supabase.ts        client, tự phát hiện chế độ demo
+src/lib/database.types.ts  kiểu khớp lược đồ SQL
+src/lib/auth.tsx           phiên đăng nhập, hồ sơ, vai trò
+src/lib/queries.ts         các hàm đọc/ghi
+src/hooks/useQuery.ts      theo dõi tải/lỗi, bỏ kết quả về muộn
+src/hooks/useDuLieu.ts     hook cho từng loại dữ liệu
+```
+
+Phân quyền **không** ép ở đây. Ẩn nút chỉ là trang trí; chặn thật nằm ở Row
+Level Security trong Postgres (xem `supabase/README.md`).

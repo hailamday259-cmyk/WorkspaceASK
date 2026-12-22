@@ -1,6 +1,11 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Badge, Card, Empty, Icon, PageHead, Progress, SectionTitle, Select, Stat, Tabs } from "./seodoUi";
 import { MY_TASKS, SESSIONS } from "./seodoData";
+import { useAuth } from "../../lib/auth";
+import { useDuAn, useViecCuaToi } from "../../hooks/useDuLieu";
+import { DangTai, Loi } from "../TrangThai";
+import * as Q from "../../lib/queries";
+import type { TrangThaiViec, Viec } from "../../lib/database.types";
 import { AGENT_OPTIONS, HOME_ROOMS, PROJECT_OPTIONS } from "./seodoNav";
 
 type Go = (id: string) => void;
@@ -255,84 +260,160 @@ export function ChatView() {
 
 /* --------------------------------------------------------- Việc của tôi */
 
-export function MyTasksView() {
-  const [tab, setTab] = useState("can_lam");
-  const [done, setDone] = useState<string[]>([]);
+type OViec = { khoa: string; ten: string; han: string; duAn: string; xong: boolean; id: string | null };
 
-  const groups: Record<string, { title: string; sub: string; items: typeof MY_TASKS }> = {
-    can_duyet: { title: "Cần tôi duyệt", sub: "AI hoặc đồng nghiệp đã làm xong, đang chờ bạn xem và bấm Duyệt hoặc Trả về.", items: [] },
-    can_lam: {
-      title: "Cần tôi làm",
-      sub: "Việc phải làm ngay: bị trả lại, bị lỗi, agent đang hỏi lại, việc được giao đã tới ngày. Trễ hạn đứng đầu.",
-      items: MY_TASKS,
-    },
-    sap_lam: { title: "Tôi sắp làm", sub: "Việc đã giao cho bạn nhưng chưa tới ngày bắt đầu.", items: [] },
-    cho_khac: { title: "Đang chờ người khác", sub: "Bạn đã gửi, đang chờ người khác duyệt. Chỉ để theo dõi.", items: [] },
+const NHAN_HAN = (d: string | null) => {
+  if (!d) return "chưa đặt hạn";
+  const [y, m, g] = d.split("-");
+  return `${g}/${m}${y !== String(new Date().getFullYear()) ? "/" + y : ""}`;
+};
+
+export function MyTasksView() {
+  const { demo, toi } = useAuth();
+  const [tab, setTab] = useState("can_lam");
+  const [doneDemo, setDoneDemo] = useState<string[]>([]);
+  const [dangLuu, setDangLuu] = useState<string | null>(null);
+  const [loiLuu, setLoiLuu] = useState<string | null>(null);
+
+  const { duLieu: viec, dangTai, loi, taiLai } = useViecCuaToi();
+  const { duLieu: duAn } = useDuAn();
+
+  const tenDuAn = useMemo(() => {
+    const m = new Map<string, string>();
+    (duAn ?? []).forEach((d) => m.set(d.id, d.ten));
+    return m;
+  }, [duAn]);
+
+  // Chia việc thật vào 4 nhóm theo trạng thái và ngày bắt đầu.
+  const nhom = useMemo(() => {
+    const hn = new Date().toISOString().slice(0, 10);
+    const rong: Record<string, OViec[]> = { can_duyet: [], can_lam: [], sap_lam: [], cho_khac: [] };
+    if (demo) {
+      rong.can_lam = MY_TASKS.map((t) => ({
+        khoa: t.name + t.due, ten: t.name, han: t.due, duAn: t.project,
+        xong: doneDemo.includes(t.name + t.due), id: null,
+      }));
+      return rong;
+    }
+    for (const v of (viec ?? []) as Viec[]) {
+      const o: OViec = {
+        khoa: v.id, ten: v.ten, han: NHAN_HAN(v.han),
+        duAn: v.du_an_id ? (tenDuAn.get(v.du_an_id) ?? "—") : "Việc chung",
+        xong: v.trang_thai === "xong", id: v.id,
+      };
+      if (v.trang_thai === "cho_nguoi") rong.can_duyet.push(o);
+      else if (v.trang_thai === "dang_dung" || v.trang_thai === "ai_dang_chay") rong.cho_khac.push(o);
+      else if (v.bat_dau && v.bat_dau > hn) rong.sap_lam.push(o);
+      else if (v.trang_thai !== "huy") rong.can_lam.push(o);
+    }
+    return rong;
+  }, [demo, viec, doneDemo, tenDuAn]);
+
+  async function doiXong(o: OViec) {
+    if (demo || !o.id) {
+      setDoneDemo((d) => (d.includes(o.khoa) ? d.filter((x) => x !== o.khoa) : [...d, o.khoa]));
+      return;
+    }
+    setDangLuu(o.id);
+    setLoiLuu(null);
+    const moi: TrangThaiViec = o.xong ? "chua_lam" : "xong";
+    try {
+      await Q.datTrangThai(o.id, moi);
+      taiLai();
+    } catch (e) {
+      setLoiLuu(e instanceof Error ? e.message : String(e));
+    } finally {
+      setDangLuu(null);
+    }
+  }
+
+  const MO_TA: Record<string, { title: string; sub: string }> = {
+    can_duyet: { title: "Cần tôi duyệt", sub: "AI hoặc đồng nghiệp đã làm xong, đang chờ bạn xem và bấm Duyệt hoặc Trả về." },
+    can_lam: { title: "Cần tôi làm", sub: "Việc phải làm ngay: bị trả lại, bị lỗi, agent đang hỏi lại, việc được giao đã tới ngày. Trễ hạn đứng đầu." },
+    sap_lam: { title: "Tôi sắp làm", sub: "Việc đã giao cho bạn nhưng chưa tới ngày bắt đầu." },
+    cho_khac: { title: "Đang chờ người khác", sub: "Bạn đã gửi, đang chờ người khác duyệt. Chỉ để theo dõi." },
   };
-  const g = groups[tab];
+  const g = { ...MO_TA[tab], items: nhom[tab] };
+  const tong = nhom.can_duyet.length + nhom.can_lam.length;
 
   return (
     <div>
       <PageHead
         title="Việc của tôi"
-        sub="Bạn có 16 việc cần duyệt hoặc cần làm ngay. Mọi việc liên quan tới bạn ở mọi dự án, chia theo nhóm."
+        sub={
+          demo
+            ? "Bạn có 16 việc cần duyệt hoặc cần làm ngay. Mọi việc liên quan tới bạn ở mọi dự án, chia theo nhóm."
+            : `Bạn có ${tong} việc cần duyệt hoặc cần làm ngay${toi ? ", " + toi.ho_ten : ""}. Mọi việc liên quan tới bạn ở mọi dự án, chia theo nhóm.`
+        }
       />
       <div className="mb-5">
         <Tabs
           value={tab}
           onChange={setTab}
           items={[
-            { id: "can_duyet", label: "Cần tôi duyệt", count: 0 },
-            { id: "can_lam", label: "Cần tôi làm", count: MY_TASKS.length },
-            { id: "sap_lam", label: "Tôi sắp làm", count: 0 },
-            { id: "cho_khac", label: "Đang chờ người khác", count: 0 },
+            { id: "can_duyet", label: "Cần tôi duyệt", count: nhom.can_duyet.length },
+            { id: "can_lam", label: "Cần tôi làm", count: nhom.can_lam.length },
+            { id: "sap_lam", label: "Tôi sắp làm", count: nhom.sap_lam.length },
+            { id: "cho_khac", label: "Đang chờ người khác", count: nhom.cho_khac.length },
           ]}
         />
       </div>
+
+      {loiLuu && (
+        <div className="mb-3">
+          <Loi loi={loiLuu} />
+        </div>
+      )}
 
       <Card pad={false}>
         <div className="border-b border-zinc-100 px-5 py-4 dark:border-zinc-800">
           <h2 className="font-semibold text-zinc-900 dark:text-zinc-50">{g.title}</h2>
           <p className="mt-0.5 text-[13px] text-zinc-500 dark:text-zinc-400">{g.sub}</p>
         </div>
-        {g.items.length === 0 ? (
+
+        {dangTai ? (
+          <div className="px-5">
+            <DangTai />
+          </div>
+        ) : loi ? (
+          <div className="p-5">
+            <Loi loi={loi} taiLai={taiLai} />
+          </div>
+        ) : g.items.length === 0 ? (
           <div className="p-5">
             <Empty text="Không có việc nào." />
           </div>
         ) : (
           <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
-            {g.items.map((t) => {
-              const isDone = done.includes(t.name + t.due);
-              return (
-                <li key={t.name + t.due} className="flex items-center gap-3 px-5 py-3">
-                  <button
-                    onClick={() =>
-                      setDone((d) => (isDone ? d.filter((x) => x !== t.name + t.due) : [...d, t.name + t.due]))
-                    }
-                    aria-pressed={isDone}
-                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
-                      isDone
-                        ? "border-emerald-500 bg-emerald-500 text-white"
-                        : "border-zinc-300 hover:border-ask-400 dark:border-zinc-600"
-                    }`}
-                  >
-                    {isDone && <Icon name="check" className="h-3 w-3" />}
-                  </button>
-                  <div className="min-w-0 flex-1">
-                    <div className={`truncate text-[14px] ${isDone ? "text-zinc-400 line-through" : "text-zinc-800 dark:text-zinc-100"}`}>
-                      {t.name}
-                    </div>
-                    <div className="mt-0.5 text-[12px] text-zinc-400">
-                      Hạn {t.due} · {t.project}
-                    </div>
+            {g.items.map((t) => (
+              <li key={t.khoa} className="flex items-center gap-3 px-5 py-3">
+                <button
+                  onClick={() => doiXong(t)}
+                  disabled={dangLuu === t.id}
+                  aria-pressed={t.xong}
+                  aria-label={t.xong ? "Bỏ đánh dấu xong" : "Đánh dấu xong"}
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition disabled:opacity-40 ${
+                    t.xong
+                      ? "border-emerald-500 bg-emerald-500 text-white"
+                      : "border-zinc-300 hover:border-ask-400 dark:border-zinc-600"
+                  }`}
+                >
+                  {t.xong && <Icon name="check" className="h-3 w-3" />}
+                </button>
+                <div className="min-w-0 flex-1">
+                  <div className={`truncate text-[14px] ${t.xong ? "text-zinc-400 line-through" : "text-zinc-800 dark:text-zinc-100"}`}>
+                    {t.ten}
                   </div>
-                  <Badge tone={isDone ? "emerald" : "amber"}>{isDone ? "Xong" : "Chờ bạn"}</Badge>
-                  <button className="hidden shrink-0 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[12px] font-medium text-zinc-600 transition hover:border-ask-300 hover:text-ask-700 dark:border-zinc-700 dark:text-zinc-300 sm:block">
-                    Mở chat
-                  </button>
-                </li>
-              );
-            })}
+                  <div className="mt-0.5 text-[12px] text-zinc-400">
+                    Hạn {t.han} · {t.duAn}
+                  </div>
+                </div>
+                <Badge tone={t.xong ? "emerald" : "amber"}>{t.xong ? "Xong" : "Chờ bạn"}</Badge>
+                <button className="hidden shrink-0 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[12px] font-medium text-zinc-600 transition hover:border-ask-300 hover:text-ask-700 dark:border-zinc-700 dark:text-zinc-300 sm:block">
+                  Mở chat
+                </button>
+              </li>
+            ))}
           </ul>
         )}
       </Card>

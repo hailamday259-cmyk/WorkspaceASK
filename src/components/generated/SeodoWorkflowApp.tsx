@@ -17,6 +17,8 @@ import {
 } from "./SeodoViewsKnowledge";
 import { AgentChatView } from "./SeodoViewAgentChat";
 import { DashboardView } from "./SeodoViewDashboard";
+import { useAuth } from "../../lib/auth";
+import { useViecCuaToi } from "../../hooks/useDuLieu";
 
 const ICON: Record<string, string> = {
   ...NAV_ICON,
@@ -36,7 +38,23 @@ const readHash = (fallback: string) => {
   return h || fallback;
 };
 
+const NHAN_VAI_TRO: Record<string, string> = {
+  quan_tri: "Quản trị",
+  quan_ly: "Quản lý",
+  nhan_vien: "Nhân viên",
+  chi_xem: "Chỉ xem",
+};
+
 export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowAppProps) {
+  const { toi, demo, dangXuat } = useAuth();
+  const { duLieu: viecCuaToi } = useViecCuaToi();
+
+  // Badge trên sidebar đếm việc thật đang chờ, không phải số cứng.
+  const soViecCho = demo
+    ? null
+    : (viecCuaToi ?? []).filter(
+        (v) => v.trang_thai !== "xong" && v.trang_thai !== "huy",
+      ).length;
   const [view, setView] = useState(() => readHash(initialView));
   const [dark, setDark] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -150,15 +168,22 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
                     >
                       <Icon name={ICON[item.id] ?? "doc"} className="h-[18px] w-[18px] shrink-0" />
                       {!collapsed && <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>}
-                      {!collapsed && item.badge && (
-                        <span
-                          className={`rounded-full px-1.5 text-[10px] font-semibold tabular-nums ${
-                            active ? "bg-white/25 text-white" : "bg-ask-600 text-white"
-                          }`}
-                        >
-                          {item.badge}
-                        </span>
-                      )}
+                      {!collapsed && (() => {
+                        const badge =
+                          item.id === "viec-cua-toi" && soViecCho !== null
+                            ? soViecCho || null
+                            : item.badge;
+                        if (!badge) return null;
+                        return (
+                          <span
+                            className={`rounded-full px-1.5 text-[10px] font-semibold tabular-nums ${
+                              active ? "bg-white/25 text-white" : "bg-ask-600 text-white"
+                            }`}
+                          >
+                            {badge}
+                          </span>
+                        );
+                      })()}
                     </button>
                   </li>
                 );
@@ -360,12 +385,22 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
 
               <div className="ml-1 flex items-center gap-2 rounded-xl border border-zinc-200 py-1 pl-1 pr-2.5 dark:border-zinc-800">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-ask-600 text-[12px] font-semibold text-white">
-                  H
+                  {(toi?.ho_ten ?? "?").trim().slice(0, 1).toUpperCase()}
                 </span>
                 <span className="hidden leading-tight sm:block">
-                  <span className="block text-[12.5px] font-medium">Lâm Hoàng Hải</span>
-                  <span className="block text-[11px] text-zinc-400">Nhân viên</span>
+                  <span className="block text-[12.5px] font-medium">{toi?.ho_ten ?? "—"}</span>
+                  <span className="block text-[11px] text-zinc-400">{NHAN_VAI_TRO[toi?.vai_tro ?? "nhan_vien"]}</span>
                 </span>
+                {!demo && (
+                  <button
+                    onClick={() => void dangXuat()}
+                    className="ml-1 rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                    aria-label="Đăng xuất"
+                    title="Đăng xuất"
+                  >
+                    <Icon name="logout" className="h-4 w-4" />
+                  </button>
+                )}
               </div>
             </div>
           </header>

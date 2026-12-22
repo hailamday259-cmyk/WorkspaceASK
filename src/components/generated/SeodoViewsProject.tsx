@@ -1,8 +1,27 @@
 import { useMemo, useState } from "react";
 import { Badge, Card, Empty, Icon, PageHead, Progress, SectionTitle, Select, Stat, Tabs, Td, Th } from "./seodoUi";
 import { KPIS, KPI_ROWS, TASKS, TASK_STATUSES } from "./seodoData";
+import { useAuth } from "../../lib/auth";
+import { useDuAn, useNguoi, useViec } from "../../hooks/useDuLieu";
+import { DangTai, Loi } from "../TrangThai";
 
 type Go = (id: string) => void;
+
+function ngayVN(d: string) {
+  const [y, m, g] = d.split("-");
+  return `${g}/${m}/${y}`;
+}
+
+/** "tháng 5/12" — đã qua mấy tháng trên tổng số tháng hợp đồng. */
+function thangHopDong(batDau: string | null, ketThuc: string | null): string {
+  if (!batDau || !ketThuc) return "—";
+  const bd = new Date(batDau), kt = new Date(ketThuc), hn = new Date();
+  const thang = (a: Date, b: Date) =>
+    (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth());
+  const tong = Math.max(1, thang(bd, kt));
+  const qua = Math.min(tong, Math.max(0, thang(bd, hn)) + 1);
+  return `${qua}/${tong}`;
+}
 
 const STATUS_TONE: Record<string, string> = Object.fromEntries(TASK_STATUSES.map((s) => [s.id, s.tone]));
 const STATUS_LABEL: Record<string, string> = Object.fromEntries(TASK_STATUSES.map((s) => [s.id, s.label]));
@@ -16,17 +35,57 @@ const ROWS = [
   { health: "Ổn · 96", name: "KGIN", code: "kh0075", kind: "Duy trì", pic: "Hoàng Hải", month: "9/12", kpi: "TOP 1-7 bộ từ khoá cam kết", kpiPct: 85, done: 5, total: 14, late: 1, approve: 1, report: "24/12/2026" },
 ];
 
+type DongDuAn = typeof ROWS[number];
+
 export function ProjectListView({ go }: { go: Go }) {
+  const { demo } = useAuth();
   const [tab, setTab] = useState("tat_ca");
   const [q, setQ] = useState("");
 
+  const { duLieu: dsDuAn, dangTai: taiDuAn, loi: loiDuAn, taiLai } = useDuAn();
+  const { duLieu: dsViec, dangTai: taiViec } = useViec();
+  const { duLieu: dsNguoi } = useNguoi();
+
+  // Dựng từng dòng từ dự án thật, đếm việc thật.
+  const nguon: DongDuAn[] = useMemo(() => {
+    if (demo) return ROWS;
+    const hn = new Date().toISOString().slice(0, 10);
+    const tenNguoi = new Map((dsNguoi ?? []).map((n) => [n.id, n.ho_ten]));
+    return (dsDuAn ?? []).map((d) => {
+      const cua = (dsViec ?? []).filter((v) => v.du_an_id === d.id);
+      const xong = cua.filter((v) => v.trang_thai === "xong").length;
+      const tre = cua.filter((v) => v.trang_thai !== "xong" && v.trang_thai !== "huy" && v.han && v.han < hn).length;
+      const duyet = cua.filter((v) => v.trang_thai === "cho_nguoi").length;
+      return {
+        health: tre > 0 ? `Rủi ro · ${Math.max(0, 100 - tre * 4)}` : "Ổn · —",
+        name: d.ten,
+        code: d.ma,
+        kind: d.loai === "day" ? "Đẩy" : "Duy trì",
+        pic: d.phu_trach_id ? (tenNguoi.get(d.phu_trach_id) ?? "—") : "chưa gán",
+        month: thangHopDong(d.ngay_bat_dau, d.ngay_ket_thuc),
+        kpi: "—",
+        kpiPct: 0,
+        done: xong,
+        total: cua.length,
+        late: tre,
+        approve: duyet,
+        report: d.ngay_ket_thuc ? ngayVN(d.ngay_ket_thuc) : "—",
+      };
+    });
+  }, [demo, dsDuAn, dsViec, dsNguoi]);
+
   const rows = useMemo(() => {
-    let r = ROWS;
+    let r = nguon;
     if (tab === "tre") r = r.filter((x) => x.late > 0);
     if (tab === "duyet") r = r.filter((x) => x.approve > 0);
     if (tab === "rui_ro") r = r.filter((x) => x.health.startsWith("Rủi ro"));
     return r.filter((x) => (x.name + x.pic + x.kind).toLowerCase().includes(q.toLowerCase()));
-  }, [tab, q]);
+  }, [tab, q, nguon]);
+
+  const dangTai = taiDuAn || taiViec;
+  const soTre = nguon.filter((x) => x.late > 0).length;
+  const soDuyet = nguon.filter((x) => x.approve > 0).length;
+  const soRuiRo = nguon.filter((x) => x.health.startsWith("Rủi ro")).length;
 
   return (
     <div>
@@ -41,10 +100,10 @@ export function ProjectListView({ go }: { go: Go }) {
       />
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Dự án đang chạy" value={4} hint="4 dịch vụ" />
-        <Stat label="Không ổn" value={0} hint="dưới 65 điểm" />
-        <Stat label="Rủi ro" value={1} hint="65–89 điểm" tone="red" />
-        <Stat label="Chưa đo được" value={1} hint="chưa có KPI có số thực tế" />
+        <Stat label="Dự án đang chạy" value={demo ? 4 : nguon.length} hint={demo ? "4 dịch vụ" : `${nguon.length} dịch vụ`} />
+        <Stat label="Trễ việc" value={demo ? 0 : soTre} hint="có ít nhất 1 việc quá hạn" tone={soTre ? "red" : undefined} />
+        <Stat label="Rủi ro" value={demo ? 1 : soRuiRo} hint="có việc quá hạn" tone="red" />
+        <Stat label="Chờ duyệt" value={demo ? 1 : soDuyet} hint="có việc đang chờ người duyệt" />
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -52,10 +111,10 @@ export function ProjectListView({ go }: { go: Go }) {
           value={tab}
           onChange={setTab}
           items={[
-            { id: "tat_ca", label: "Tất cả", count: 4 },
-            { id: "rui_ro", label: "Rủi ro KPI", count: 1 },
-            { id: "tre", label: "Trễ việc", count: 4 },
-            { id: "duyet", label: "Cần duyệt", count: 3 },
+            { id: "tat_ca", label: "Tất cả", count: nguon.length },
+            { id: "rui_ro", label: "Rủi ro KPI", count: soRuiRo },
+            { id: "tre", label: "Trễ việc", count: soTre },
+            { id: "duyet", label: "Cần duyệt", count: soDuyet },
           ]}
         />
         <div className="relative ml-auto min-w-[180px]">
@@ -69,7 +128,18 @@ export function ProjectListView({ go }: { go: Go }) {
         </div>
       </div>
 
+      {loiDuAn && (
+        <div className="mb-4">
+          <Loi loi={loiDuAn} taiLai={taiLai} />
+        </div>
+      )}
+
       <Card pad={false} className="overflow-x-auto">
+        {dangTai && (
+          <div className="px-5">
+            <DangTai />
+          </div>
+        )}
         <table className="w-full min-w-[920px]">
           <thead>
             <tr>
@@ -129,9 +199,9 @@ export function ProjectListView({ go }: { go: Go }) {
             ))}
           </tbody>
         </table>
-        {rows.length === 0 && (
+        {!dangTai && rows.length === 0 && (
           <div className="p-5">
-            <Empty text="Không có dự án nào khớp bộ lọc." />
+            <Empty text={demo ? "Không có dự án nào khớp bộ lọc." : "Chưa có dự án nào bạn xem được."} />
           </div>
         )}
       </Card>

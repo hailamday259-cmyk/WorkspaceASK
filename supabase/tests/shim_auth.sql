@@ -1,17 +1,31 @@
--- Chỉ dùng khi kiểm thử lược đồ trên Postgres thuần.
+-- Chỉ dùng khi kiểm thử trên Postgres thuần / PostgREST.
 -- Trên Supabase, schema auth và auth.uid() đã có sẵn — KHÔNG chạy file này ở đó.
 create schema if not exists auth;
+
+-- Khớp định nghĩa thật của Supabase: đọc claim "sub" của JWT.
 create or replace function auth.uid() returns uuid
 language sql stable as $$
-  select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
+  select coalesce(
+    nullif(current_setting('request.jwt.claim.sub', true), ''),
+    (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')
+  )::uuid;
 $$;
+
 do $$ begin
+  if not exists (select 1 from pg_roles where rolname = 'anon') then
+    create role anon nologin;
+  end if;
   if not exists (select 1 from pg_roles where rolname = 'authenticated') then
     create role authenticated nologin;
   end if;
+  if not exists (select 1 from pg_roles where rolname = 'api') then
+    create role api login password 'api';
+  end if;
 end $$;
--- Trên Supabase thật, role authenticated có quyền vào schema auth.
--- Shim phải cấp lại, nếu không policy nào gọi thẳng auth.uid() sẽ báo
--- "permission denied for schema auth" và kết quả kiểm thử thành vô nghĩa.
-grant usage on schema auth to authenticated;
-grant execute on function auth.uid() to authenticated;
+
+grant anon, authenticated to api;
+
+-- Trên Supabase thật, authenticated có quyền vào schema auth.
+grant usage on schema auth to anon, authenticated;
+grant execute on function auth.uid() to anon, authenticated;
+grant usage on schema public to anon, authenticated;

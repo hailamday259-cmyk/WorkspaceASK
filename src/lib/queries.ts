@@ -1,0 +1,183 @@
+import { db } from './supabase'
+import type {
+  DeXuatLich, DinhMucViec, DuAn, Kpi, KpiThucTe,
+  Nguoi, ThanhVienDuAn, TrangThaiViec, Viec, ViecDeXuat, YeuCauHoTro,
+} from './database.types'
+
+/* ----------------------------------------------------------- đọc */
+
+export async function layNguoi(): Promise<Nguoi[]> {
+  const { data, error } = await db().from('nguoi').select('*').order('ho_ten')
+  if (error) throw error
+  return (data ?? []) as Nguoi[]
+}
+
+export async function layDuAn(): Promise<DuAn[]> {
+  const { data, error } = await db()
+    .from('du_an').select('*').order('ten')
+  if (error) throw error
+  return (data ?? []) as DuAn[]
+}
+
+export async function layThanhVien(duAnId: string): Promise<ThanhVienDuAn[]> {
+  const { data, error } = await db()
+    .from('thanh_vien_du_an').select('*').eq('du_an_id', duAnId)
+  if (error) throw error
+  return (data ?? []) as ThanhVienDuAn[]
+}
+
+export interface LocViec {
+  duAnId?: string
+  nguoiLamId?: string
+  trangThai?: TrangThaiViec[]
+  tuNgay?: string
+  denNgay?: string
+}
+
+export async function layViec(loc: LocViec = {}): Promise<Viec[]> {
+  let q = db().from('viec').select('*')
+  if (loc.duAnId) q = q.eq('du_an_id', loc.duAnId)
+  if (loc.nguoiLamId) q = q.eq('nguoi_lam_id', loc.nguoiLamId)
+  if (loc.trangThai?.length) q = q.in('trang_thai', loc.trangThai)
+  if (loc.tuNgay) q = q.gte('han', loc.tuNgay)
+  if (loc.denNgay) q = q.lte('han', loc.denNgay)
+  const { data, error } = await q.order('han', { ascending: true, nullsFirst: false })
+  if (error) throw error
+  return (data ?? []) as Viec[]
+}
+
+export async function layDinhMuc(): Promise<DinhMucViec[]> {
+  const { data, error } = await db().from('dinh_muc_viec').select('*').order('ten')
+  if (error) throw error
+  return (data ?? []) as DinhMucViec[]
+}
+
+export async function layKpi(duAnId?: string): Promise<Kpi[]> {
+  let q = db().from('kpi').select('*')
+  if (duAnId) q = q.eq('du_an_id', duAnId)
+  const { data, error } = await q
+  if (error) throw error
+  return (data ?? []) as Kpi[]
+}
+
+export async function layKpiThucTe(kpiIds: string[]): Promise<KpiThucTe[]> {
+  if (!kpiIds.length) return []
+  const { data, error } = await db()
+    .from('kpi_thuc_te').select('*').in('kpi_id', kpiIds).order('ky')
+  if (error) throw error
+  return (data ?? []) as KpiThucTe[]
+}
+
+/* ----------------------------------------------------------- ghi */
+
+export type ViecMoi = Pick<Viec, 'ten'> &
+  Partial<Pick<Viec, 'mo_ta' | 'du_an_id' | 'nguoi_lam_id' | 'gio_uoc' |
+    'bat_dau' | 'han' | 'uu_tien' | 'dinh_muc_id' | 'trang_thai'>>
+
+export async function taoViec(v: ViecMoi): Promise<Viec> {
+  const { data, error } = await db().from('viec').insert(v).select().single()
+  if (error) throw error
+  return data as Viec
+}
+
+export async function suaViec(id: string, thayDoi: Partial<Viec>): Promise<Viec> {
+  const { data, error } = await db()
+    .from('viec').update(thayDoi).eq('id', id).select().single()
+  if (error) throw error
+  return data as Viec
+}
+
+export async function datTrangThai(id: string, trang_thai: TrangThaiViec) {
+  return suaViec(id, { trang_thai })
+}
+
+/* ------------------------------------------------------ nhờ hỗ trợ */
+
+export async function nhoHoTro(
+  viecId: string, nguoiNhoId: string, nguoiDuocNhoId: string, loiNhan?: string,
+): Promise<YeuCauHoTro> {
+  const { data, error } = await db().from('yeu_cau_ho_tro')
+    .insert({
+      viec_id: viecId,
+      nguoi_nho_id: nguoiNhoId,
+      nguoi_duoc_nho_id: nguoiDuocNhoId,
+      loi_nhan: loiNhan ?? null,
+    })
+    .select().single()
+  if (error) throw error
+  return data as YeuCauHoTro
+}
+
+export async function traLoiHoTro(id: string, dongY: boolean): Promise<YeuCauHoTro> {
+  const { data, error } = await db().from('yeu_cau_ho_tro')
+    .update({ trang_thai: dongY ? 'da_nhan' : 'tu_choi', tra_loi_luc: new Date().toISOString() })
+    .eq('id', id).select().single()
+  if (error) throw error
+  return data as YeuCauHoTro
+}
+
+export async function layHoTroChoToi(nguoiId: string): Promise<YeuCauHoTro[]> {
+  const { data, error } = await db().from('yeu_cau_ho_tro')
+    .select('*').eq('nguoi_duoc_nho_id', nguoiId).eq('trang_thai', 'cho_nhan')
+  if (error) throw error
+  return (data ?? []) as YeuCauHoTro[]
+}
+
+/* -------------------------------------------------- đề xuất của agent */
+
+export async function layDeXuatChoDuyet(): Promise<DeXuatLich[]> {
+  const { data, error } = await db().from('de_xuat_lich')
+    .select('*').eq('trang_thai', 'cho_duyet').order('tao_luc', { ascending: false })
+  if (error) throw error
+  return (data ?? []) as DeXuatLich[]
+}
+
+/**
+ * Duyệt một đề xuất: đổi trạng thái rồi ghi các việc vào bảng viec.
+ *
+ * Nếu người gọi không có quyền duyệt, bước đổi trạng thái trả về 0 dòng vì
+ * RLS lọc mất — hàm dừng tại đó và KHÔNG tạo việc nào. Đây là lý do phải
+ * duyệt trước, tạo việc sau, chứ không làm ngược lại.
+ */
+export async function duyetDeXuat(id: string, nguoiDuyetId: string): Promise<Viec[]> {
+  const { data: dx, error: e1 } = await db().from('de_xuat_lich')
+    .update({
+      trang_thai: 'da_duyet',
+      nguoi_duyet_id: nguoiDuyetId,
+      duyet_luc: new Date().toISOString(),
+    })
+    .eq('id', id).eq('trang_thai', 'cho_duyet')
+    .select().maybeSingle()
+  if (e1) throw e1
+  if (!dx) throw new Error('Không duyệt được: đề xuất đã xử lý rồi, hoặc bạn không có quyền duyệt.')
+
+  const dsViec = ((dx as DeXuatLich).viec_de_xuat ?? []) as ViecDeXuat[]
+  if (!dsViec.length) return []
+
+  const { data, error: e2 } = await db().from('viec')
+    .insert(dsViec.map((v) => ({
+      ten: v.ten,
+      du_an_id: v.du_an_id,
+      nguoi_lam_id: v.nguoi_lam_id,
+      gio_uoc: v.gio_uoc,
+      bat_dau: v.bat_dau,
+      han: v.han,
+      uu_tien: v.uu_tien ?? 3,
+      tu_agent: true,
+    })))
+    .select()
+  if (e2) throw e2
+  return (data ?? []) as Viec[]
+}
+
+export async function tuChoiDeXuat(id: string, nguoiDuyetId: string, lyDo: string) {
+  const { error } = await db().from('de_xuat_lich')
+    .update({
+      trang_thai: 'tu_choi',
+      nguoi_duyet_id: nguoiDuyetId,
+      duyet_luc: new Date().toISOString(),
+      ly_do_tu_choi: lyDo,
+    })
+    .eq('id', id).eq('trang_thai', 'cho_duyet')
+  if (error) throw error
+}
