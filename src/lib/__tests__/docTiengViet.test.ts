@@ -3,12 +3,27 @@
 import { docCau, docNgay } from '../agent/docTiengViet'
 import { kiemYDinh, tenMien } from '../agent/yDinh'
 import { khongDau, locTheoTen } from '../agent/khopTen'
+import { doLoiHam } from '../loiHam'
 import type { YDinhTaoViec } from '../agent/yDinh'
 
 let pass = 0, fail = 0
 const loi: string[] = []
 function test(ten: string, fn: () => void) {
   try { fn(); pass++; console.log(`  PASS  ${ten}`) }
+  catch (e) {
+    fail++
+    const m = e instanceof Error ? e.message : String(e)
+    loi.push(`${ten}: ${m}`)
+    console.log(`  FAIL  ${ten}\n        ${m}`)
+  }
+}
+/**
+ * Bản async của test. Phải có riêng: `test` ở trên gọi fn() rồi bắt lỗi đồng
+ * bộ, nên một hàm async ném lỗi chỉ trả về promise bị từ chối — try/catch
+ * không thấy gì và phép kiểm XANH dù nó hỏng.
+ */
+async function testA(ten: string, fn: () => Promise<void>) {
+  try { await fn(); pass++; console.log(`  PASS  ${ten}`) }
   catch (e) {
     fail++
     const m = e instanceof Error ? e.message : String(e)
@@ -312,6 +327,47 @@ test('"giao cho model xếp lại lịch" vẫn là xếp lại lịch', () => {
 test('câu xin nghỉ không bị nhầm thành giao AI', () => {
   const r = docCau('tôi xin nghỉ thứ 5', T2)
   bang(r.yDinh[0].loai, 'bao_nghi')
+})
+
+/* ------------- moi lý do thật ra khỏi lỗi của Edge Function ------------- */
+
+const R = (chu: string) => new Response(chu, { status: 500 })
+
+await testA('đọc {loi} trong thân Response', async () => {
+  const m = await doLoiHam({ message: 'non-2xx', context: R('{"loi":"hết hạn mức"}') })
+  bang(m, 'hết hạn mức')
+})
+await testA('đọc {error} trong thân Response', async () => {
+  bang(await doLoiHam({ message: 'x', context: R('{"error":"service asleep"}') }), 'service asleep')
+})
+await testA('thân không phải JSON thì lấy nguyên chữ', async () => {
+  const m = await doLoiHam({ message: 'x', context: R('Application failed to respond') })
+  bang(m, 'Application failed to respond')
+})
+await testA('thân rỗng thì về câu chung', async () => {
+  bang(await doLoiHam({ message: 'non-2xx', context: R('') }), 'non-2xx')
+})
+await testA('thân quá dài bị cắt', async () => {
+  const m = await doLoiHam({ message: 'x', context: R('z'.repeat(900)) })
+  dung(m.length <= 301, `dài ${m.length}`)
+})
+await testA('context là chuỗi sẵn cũng đọc được', async () => {
+  bang(await doLoiHam({ message: 'x', context: { body: '{"loi":"sai tên miền"}' } }), 'sai tên miền')
+})
+await testA('context là object sẵn cũng đọc được', async () => {
+  bang(await doLoiHam({ message: 'x', context: { body: { loi: 'thiếu quyền' } } }), 'thiếu quyền')
+})
+await testA('không có context thì về câu chung', async () => {
+  bang(await doLoiHam({ message: 'mạng hỏng' }), 'mạng hỏng')
+})
+await testA('lỗi rỗng hoàn toàn vẫn có câu nói được', async () => {
+  dung((await doLoiHam({})).length > 0, 'phải có câu gì đó')
+  dung((await doLoiHam(null)).length > 0, 'null cũng phải có câu')
+})
+await testA('Response đọc một lần ở đây không làm hỏng lần đọc sau', async () => {
+  const r = R('{"loi":"một lần"}')
+  bang(await doLoiHam({ message: 'x', context: r }), 'một lần')
+  bang(await r.text(), '{"loi":"một lần"}')
 })
 
 console.log(`\n===== ${pass} pass / ${fail} fail =====`)

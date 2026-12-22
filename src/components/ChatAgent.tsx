@@ -36,7 +36,9 @@ type Luot =
       loiChay?: Record<string, string>
     }
 
-const NHAN_BEN: Record<string, string> = { claude: 'Claude', openai: 'OpenAI' }
+const NHAN_BEN: Record<string, string> = {
+  claude: 'Claude', openai: 'OpenAI', bo_chay: 'Bộ chạy riêng',
+}
 
 const GOI_Y = [
   'viết 3 bài cho dự án A trước thứ 6',
@@ -328,10 +330,21 @@ function TraLoi({
   )
 }
 
+/**
+ * Tên công cụ cho người đọc. Có cả tên kiểu Anh vì bộ chạy riêng không do app
+ * này viết và thường đặt tên theo tiếng Anh; tên lạ thì hiện nguyên, đừng đoán.
+ */
 const NHAN_CONG_CU: Record<string, string> = {
   tai_trang: 'Mở trang',
   bon_bien_the: 'Thử 4 biến thể địa chỉ',
   robots_sitemap: 'Đọc robots.txt và sitemap.xml',
+  fetch_page: 'Mở trang',
+  fetch: 'Mở trang',
+  get_page: 'Mở trang',
+  robots_txt: 'Đọc robots.txt',
+  sitemap: 'Đọc sitemap.xml',
+  web_search: 'Tìm trên web',
+  search: 'Tìm kiếm',
 }
 
 /**

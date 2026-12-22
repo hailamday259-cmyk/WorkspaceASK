@@ -23,6 +23,15 @@ const MAU_MUC: Record<LoiKaizen['muc'], string> = {
   nho: 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300',
 }
 
+/**
+ * Tên bên chạy, để màn hình gọi đúng cái vừa chạy. Trước đây chỗ này viết
+ * `ben === 'claude' ? 'Claude' : 'OpenAI'`, nên khi công ty nối bộ chạy riêng
+ * thì màn hình gọi nó là OpenAI — sai mà không ai biết.
+ */
+const NHAN_BEN: Record<string, string> = {
+  claude: 'Claude', openai: 'OpenAI', bo_chay: 'Bộ chạy riêng',
+}
+
 export function NopBai({
   viecId, tenViec, chuanBanDau, onDoiChuan,
 }: {
@@ -109,7 +118,7 @@ export function NopBai({
       const r = await Q.giaoChoAI(viecId, mien.trim(), sanPham.trim() || undefined)
       setDaNop(await Q.layKetQuaTheoViec(viecId))
       setBao(
-        `${r.ben === 'claude' ? 'Claude' : 'OpenAI'} (${r.mo_hinh}) đã làm xong: ` +
+        `${NHAN_BEN[r.ben] ?? r.ben} (${r.mo_hinh}) đã làm xong: ` +
           `tải ${r.so_lan_tai} trang, sản phẩm ${r.dai} ký tự, ` +
           `tốn ${r.ton.vao + r.ton.ra} token. Sản phẩm nằm ngay dưới, ` +
           `chờ Kaizen chấm.`,
@@ -248,6 +257,7 @@ export function NopBai({
             >
               <option value="openai">OpenAI</option>
               <option value="claude">Claude</option>
+              <option value="bo_chay">Bộ chạy riêng</option>
               <option value="nguoi">Người tự làm</option>
             </select>
             <input

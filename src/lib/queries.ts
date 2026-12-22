@@ -1,4 +1,5 @@
 import { db } from './supabase'
+import { doLoiHam } from './loiHam'
 import { dungLoiNhac } from './loiNhac'
 import type {
   BaiHoc,
@@ -418,14 +419,11 @@ export async function giaoChoAI(
   const { data, error } = await db().functions.invoke('lam-viec', {
     body: { viec_id: viecId, ten_mien: tenMien, dau_vao: dauVao || undefined },
   })
-  if (error) {
-    // Edge Function trả lỗi kèm thân JSON; supabase-js giấu thân trong context.
-    const than = (error as { context?: { body?: unknown } })?.context?.body
-    throw new Error(typeof than === 'string' && than ? than : error.message)
-  }
+  if (error) throw new Error(await doLoiHam(error))
   if ((data as { loi?: string })?.loi) throw new Error((data as { loi: string }).loi)
   return data as KetQuaChayViec
 }
+
 
 /* ------------------------------------------------- Phiên chat và nhật ký */
 

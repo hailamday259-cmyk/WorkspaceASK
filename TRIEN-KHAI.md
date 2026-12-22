@@ -95,6 +95,7 @@ mỗi Production thì nhánh preview build ra bản demo, rất dễ tưởng l�
 | `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` | Supabase secret (`./supabase/dat-khoa.sh`) |
 | `ANTHROPIC_MODEL` / `OPENAI_MODEL` | Supabase secret |
 | `NHA_CUNG_CAP` | Supabase secret |
+| `BO_CHAY_URL` / `BO_CHAY_KHOA` | Supabase secret — xem phần «Bộ chạy riêng» |
 | `CORS_ORIGIN` | Supabase secret — xem bước 8 |
 | Secret key (`sb_secret_...`) | **không khai ở đâu cả** trong app |
 
@@ -103,6 +104,105 @@ Khoá API khai ở Cloudflare là nó vào bundle trình duyệt, ai mở DevToo
 
 Bấm **Save and Deploy**. Xong, anh có một địa chỉ dạng
 `workspaceask.pages.dev`.
+
+## 4b. Bộ chạy riêng (Railway hoặc máy chủ khác)
+
+Nếu công ty đã có một máy chủ tự chạy việc — dựng trên Railway chẳng hạn — thì
+app gọi sang đó thay vì tự gọi model. Chọn **một** trong hai cách:
+
+### Cách A — máy chủ của anh nói đúng giọng OpenAI
+
+Nếu nó chỉ là một lớp trung chuyển, nhận y hệt `POST /v1/chat/completions` của
+OpenAI, thì **không cần sửa code gì cả**. Chỉ cần trỏ lại địa chỉ:
+
+```bash
+supabase secrets set OPENAI_BASE_URL=https://ten-cua-anh.up.railway.app/v1
+supabase secrets set OPENAI_API_KEY=<khoá máy chủ đó đòi>
+supabase functions deploy lam-viec
+```
+
+App vẫn tự cầm vòng lặp công cụ, nên **rào "chỉ được mở đúng tên miền đã khai"
+vẫn còn nguyên**.
+
+### Cách B — máy chủ của anh tự chạy cả việc
+
+Nếu nó nhận một việc rồi tự gọi model, tự tải trang, rồi trả về tiến trình và
+sản phẩm:
+
+```bash
+supabase secrets set BO_CHAY_URL=https://ten-cua-anh.up.railway.app/chay
+supabase secrets set BO_CHAY_KHOA=<khoá, nếu máy chủ đòi>
+supabase functions deploy lam-viec
+```
+
+Có `BO_CHAY_URL` là app tự ưu tiên dùng nó. Muốn ép rõ: `NHA_CUNG_CAP=bo_chay`.
+
+**App gửi sang** (`POST`, `authorization: Bearer <BO_CHAY_KHOA>` nếu có đặt):
+
+```json
+{
+  "viec_id": "uuid của việc",
+  "ten_viec": "Audit technical onsite",
+  "chuan_ma": "cn_technical_crawl_audit",
+  "ten_mien": "vi-du.com",
+  "he_thong": "toàn bộ lời nhắc chuẩn nghề, đã ghép sẵn",
+  "dau_vao": "mô tả việc"
+}
+```
+
+**App chờ nhận về** (HTTP 200, JSON). Bắt buộc có sản phẩm; tiến trình thì nên có:
+
+```json
+{
+  "san_pham": "bảng audit model vừa làm",
+  "mo_hinh": "gpt-4o-mini",
+  "ton": { "vao": 4210, "ra": 318 },
+  "tien_trinh": [
+    { "cong_cu": "tai_trang",
+      "tham_so": { "url": "https://vi-du.com/" },
+      "tom_tat": "mã 200, 376 ký tự", "hong": false, "giay": 1.5 }
+  ]
+}
+```
+
+App đọc rộng tay, nên tên trường kiểu Anh cũng được:
+
+| Ý | Tên app chấp nhận |
+|---|---|
+| sản phẩm | `san_pham`, `dau_ra`, `ket_qua`, `output`, `content`, `text`, `result`, hoặc cả khối `choices[0].message.content` kiểu OpenAI |
+| tiến trình | `tien_trinh`, `buoc`, `steps`, `trace`, `progress`, `events` |
+| tên công cụ | `cong_cu`, `tool`, `tool_name`, `name`, `buoc` |
+| tham số | `tham_so`, `input`, `arguments`, `args`, `params` |
+| tóm tắt | `tom_tat`, `summary`, `ket_qua`, `result`, `output`, `message` |
+| bước hỏng | `hong: true`, `ok: false`, `success: false`, `status: "error"`, hoặc có `loi`/`error` |
+| thời gian | `giay`, `seconds`, `duration` — hoặc `ms`, `duration_ms` |
+| token | `ton: {vao, ra}` hoặc `usage: {prompt_tokens, completion_tokens}` |
+| mô hình | `mo_hinh`, `model`, `engine` |
+
+Không có trường nào trong số đó thì app **không bịa**: thiếu sản phẩm là báo
+lỗi, thiếu tiến trình thì màn hình nói thẳng *"Model không mở trang nào. Sản
+phẩm dưới đây là suy đoán."*
+
+### Thử trước khi deploy
+
+```bash
+BO_CHAY_URL=https://ten-cua-anh.up.railway.app/chay BO_CHAY_KHOA=... npm run thu-bo-chay
+```
+
+Lệnh này gửi đúng gói tin trên, rồi nói thẳng: gọi tới được không, app đọc được
+sản phẩm và tiến trình không, thiếu trường nào. Nó dùng **chính bộ đọc** mà hàm
+`lam-viec` dùng, nên xanh ở đây là chạy được thật.
+
+### Điều phải biết trước khi chọn cách B
+
+Rào *"chỉ được mở đúng tên miền đã khai"* nằm trong `_shared/web.ts`, và nó chỉ
+chạy khi **app tự cầm vòng lặp công cụ**. Chạy theo cách B thì máy chủ của anh
+tự tải trang, nên rào đó là **việc của máy chủ đó**, app này không bảo đảm được.
+App vẫn gửi `ten_mien` sang để bên kia tự chặn — nhưng chặn hay không là do bên
+kia viết.
+
+Ngoài ra app bắt `BO_CHAY_URL` phải là `https` (trừ `localhost` khi kiểm thử) và
+từ chối địa chỉ mạng nội bộ.
 
 ## 5. Khai địa chỉ đó với Supabase
 

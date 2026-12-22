@@ -15,6 +15,9 @@
 import { doc, them, sua, coKhoaMayChu } from '../_shared/db.ts'
 import { tomTatKetQua, type Buoc } from '../_shared/buoc.ts'
 import { taiTrang, bonBienThe } from '../_shared/web.ts'
+import {
+  docMoHinh, docSanPham, docSoTai, docTienTrinh, docTon, kiemDiaChiChay,
+} from '../_shared/railway.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': Deno.env.get('CORS_ORIGIN') ?? '*',
@@ -295,6 +298,71 @@ async function chayOpenAI(khoa: string, heThong: string, dauVao: string, mien: s
 
 /* --------------------------------------------------------------- vào */
 
+/** Hạn chờ bộ chạy riêng. Nó tự tải trang nên chậm hơn một lượt model. */
+const HAN_BO_CHAY_MS = 180_000
+
+/**
+ * Giao việc sang bộ chạy đặt riêng (Railway hoặc máy chủ khác của công ty).
+ *
+ * Khác hẳn chayClaude/chayOpenAI: ở đây app KHÔNG cầm vòng lặp công cụ. Máy chủ
+ * bên kia tự gọi model, tự tải trang, rồi trả về tiến trình và sản phẩm.
+ *
+ * ĐIỀU PHẢI NÓI RÕ: rào "chỉ được mở đúng tên miền đã khai" nằm trong
+ * _shared/web.ts, mà web.ts chỉ chạy khi app tự cầm vòng lặp. Chạy qua bộ chạy
+ * riêng thì rào đó là việc của máy chủ bên kia, app này không bảo đảm được.
+ * App vẫn gửi ten_mien sang để bên kia tự chặn.
+ */
+async function chayBoChayRieng(
+  diaChi: string, khoa: string | undefined,
+  heThong: string, dauVao: string, mien: string,
+  viec: { id: string; ten: string }, chuanMa: string,
+) {
+  const kiem = kiemDiaChiChay(diaChi)
+  if ('loi' in kiem) throw new Error(`Địa chỉ bộ chạy không dùng được: ${kiem.loi}`)
+
+  const dau: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (khoa) dau.authorization = `Bearer ${khoa}`
+
+  let r: Response
+  try {
+    r = await fetch(kiem.url, {
+      method: 'POST',
+      headers: dau,
+      signal: AbortSignal.timeout(HAN_BO_CHAY_MS),
+      body: JSON.stringify({
+        viec_id: viec.id, ten_viec: viec.ten,
+        chuan_ma: chuanMa, ten_mien: mien,
+        he_thong: heThong, dau_vao: dauVao,
+      }),
+    })
+  } catch (e) {
+    const m = e instanceof Error ? e.message : String(e)
+    throw new Error(`Không gọi được bộ chạy riêng: ${m}`)
+  }
+
+  const chu = await r.text()
+  let than: unknown
+  try { than = JSON.parse(chu) } catch {
+    throw new Error(`Bộ chạy trả về ${r.status}, không phải JSON: ${chu.slice(0, 200)}`)
+  }
+  if (!r.ok) {
+    const sp = docSanPham(than)
+    throw new Error(`Bộ chạy báo lỗi ${r.status}: ${'loi' in sp ? sp.loi : chu.slice(0, 200)}`)
+  }
+
+  const sp = docSanPham(than)
+  if ('loi' in sp) throw new Error(sp.loi)
+
+  const buoc = docTienTrinh(than)
+  return {
+    dauRa: sp.chu,
+    buoc,
+    ton: docTon(than),
+    soTai: docSoTai(than, buoc),
+    moHinh: docMoHinh(than),
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
   if (req.method !== 'POST') return json({ loi: 'Chỉ nhận POST.' }, 405)
@@ -306,11 +374,26 @@ Deno.serve(async (req) => {
   const ep = (Deno.env.get('NHA_CUNG_CAP') ?? '').toLowerCase()
   const kClaude = Deno.env.get('ANTHROPIC_API_KEY')
   const kOpenAI = Deno.env.get('OPENAI_API_KEY')
-  // Mặc định ưu tiên OpenAI: Claude để dành cho việc soi bài ở Kaizen, nên nếu
-  // có cả hai thì việc nặng chạy bằng bên rẻ hơn.
-  const ben = ep === 'claude' ? 'claude' : ep === 'openai' ? 'openai' : kOpenAI ? 'openai' : kClaude ? 'claude' : null
+  const diaChiChay = Deno.env.get('BO_CHAY_URL')
+  const khoaChay = Deno.env.get('BO_CHAY_KHOA')
+  // Có bộ chạy riêng thì nó thắng: người quản trị đã cố ý dựng máy chủ đó.
+  // Còn lại mặc định ưu tiên OpenAI — Claude để dành cho việc soi bài ở Kaizen,
+  // nên nếu có cả hai thì việc nặng chạy bằng bên rẻ hơn.
+  const ben =
+    ep === 'bo_chay' || ep === 'railway' ? 'bo_chay'
+      : ep === 'claude' ? 'claude'
+      : ep === 'openai' ? 'openai'
+      : diaChiChay ? 'bo_chay'
+      : kOpenAI ? 'openai'
+      : kClaude ? 'claude'
+      : null
   if (!ben) {
     return json({ loi: 'Chưa có khoá model. Chạy ./supabase/dat-khoa.sh.', chua_cau_hinh: true }, 503)
+  }
+  if (ben === 'bo_chay' && !diaChiChay) {
+    return json({
+      loi: 'Đã chọn bộ chạy riêng nhưng chưa đặt BO_CHAY_URL.', chua_cau_hinh: true,
+    }, 503)
   }
 
   let than: { viec_id?: string; ten_mien?: string; dau_vao?: string }
@@ -391,9 +474,12 @@ Deno.serve(async (req) => {
 
   try {
     const kq =
-      ben === 'claude'
-        ? await chayClaude(kClaude!, heThong, dauVao, mien)
-        : await chayOpenAI(kOpenAI!, heThong, dauVao, mien)
+      ben === 'bo_chay'
+        ? await chayBoChayRieng(
+            diaChiChay!, khoaChay, heThong, dauVao, mien, viec, chuan.ma)
+        : ben === 'claude'
+          ? await chayClaude(kClaude!, heThong, dauVao, mien)
+          : await chayOpenAI(kOpenAI!, heThong, dauVao, mien)
 
     const [nop] = await them<{ id: string }>('ket_qua_model', {
       viec_id: viec.id,
