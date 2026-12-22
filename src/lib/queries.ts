@@ -1,7 +1,8 @@
 import { db } from './supabase'
+import { dungLoiNhac } from './loiNhac'
 import type {
   DeXuatLich, DinhMucViec, DuAn, Kpi, KpiThucTe,
-  Nguoi, ThanhVienDuAn, TrangThaiViec, Viec, ViecDeXuat, YeuCauHoTro, LatViec, NgayNghi } from './database.types'
+  Nguoi, ThanhVienDuAn, TrangThaiViec, Viec, ViecDeXuat, YeuCauHoTro, LatViec, NgayNghi, ChuanSkill, BaiHoc, LanQuet, CaiDat, KetQuaModel } from './database.types'
 
 /* ----------------------------------------------------------- đọc */
 
@@ -230,4 +231,104 @@ export async function layNgayNghi(tu: string, den: string): Promise<NgayNghi[]> 
     .select('*').gte('ngay', tu).lte('ngay', den)
   if (error) throw error
   return (data ?? []) as NgayNghi[]
+}
+
+/* ----------------------------------------------------------- Kaizen */
+
+export async function layChuan(): Promise<ChuanSkill[]> {
+  const { data, error } = await db().from('chuan_skill').select('*').order('ten')
+  if (error) throw error
+  return (data ?? []) as ChuanSkill[]
+}
+
+export async function layBaiHoc(): Promise<BaiHoc[]> {
+  const { data, error } = await db().from('bai_hoc')
+    .select('*').order('so_lan_gap', { ascending: false })
+  if (error) throw error
+  return (data ?? []) as BaiHoc[]
+}
+
+export async function layLanQuet(gioiHan = 20): Promise<LanQuet[]> {
+  const { data, error } = await db().from('lan_quet')
+    .select('*').order('bat_dau_luc', { ascending: false }).limit(gioiHan)
+  if (error) throw error
+  return (data ?? []) as LanQuet[]
+}
+
+export async function layCaiDat(): Promise<CaiDat | null> {
+  const { data, error } = await db().from('cai_dat').select('*').limit(1).maybeSingle()
+  if (error) throw error
+  return (data ?? null) as CaiDat | null
+}
+
+/** Chỉ quản trị đổi được — RLS chặn, đây chỉ là đường gọi. */
+export async function datCaiDat(id: string, va: Partial<CaiDat>): Promise<CaiDat> {
+  const { data, error } = await db().from('cai_dat')
+    .update({ ...va, sua_luc: new Date().toISOString() })
+    .eq('id', id).select().single()
+  if (error) throw error
+  return data as CaiDat
+}
+
+export async function datTrangThaiBaiHoc(
+  id: string,
+  trang_thai: BaiHoc['trang_thai'],
+  nguoiId: string,
+): Promise<BaiHoc> {
+  const { data, error } = await db().from('bai_hoc')
+    .update({
+      trang_thai,
+      nguoi_duyet_id: nguoiId,
+      duyet_luc: new Date().toISOString(),
+    })
+    .eq('id', id).select().single()
+  if (error) throw error
+  return data as BaiHoc
+}
+
+/**
+ * Khối chữ dán vào prompt của BẤT KỲ model nào, dựng từ các bài học đang dùng.
+ *
+ * Đây chính là chỗ "model học được" trong thực tế. Không có trọng số nào đổi;
+ * cái đổi là mỗi lần gọi model, nó nhận thêm danh sách luật đã rút ra từ
+ * chính những lần làm sai trước. Vì nó chỉ là chữ, nên nó có hiệu lực ngay,
+ * bỏ được bất cứ lúc nào, và dùng được cho cả OpenAI lẫn Claude.
+ */
+export async function layLoiNhacChuan(chuanMa: string): Promise<string> {
+  const { data, error } = await db().from('bai_hoc')
+    .select('noi_dung, vi_du_sai, vi_du_dung')
+    .eq('chuan_ma', chuanMa).eq('trang_thai', 'dang_dung')
+    .order('so_lan_gap', { ascending: false })
+  if (error) throw error
+  return dungLoiNhac((data ?? []) as Pick<BaiHoc, 'noi_dung' | 'vi_du_sai' | 'vi_du_dung'>[])
+}
+
+/** Nộp một sản phẩm vào hàng chờ soi. Model nào làm ra cũng nộp được. */
+export async function nopKetQua(x: {
+  chuan_ma: string
+  ben: string
+  mo_hinh?: string | null
+  dau_vao?: string | null
+  dau_ra: string
+  viec_id?: string | null
+  nguoi_tao_id: string
+}): Promise<KetQuaModel> {
+  const { data, error } = await db().from('ket_qua_model').insert({
+    chuan_ma: x.chuan_ma,
+    ben: x.ben,
+    mo_hinh: x.mo_hinh ?? null,
+    dau_vao: x.dau_vao ?? null,
+    dau_ra: x.dau_ra,
+    viec_id: x.viec_id ?? null,
+    nguoi_tao_id: x.nguoi_tao_id,
+  }).select().single()
+  if (error) throw error
+  return data as KetQuaModel
+}
+
+/** Quản trị bấm quét tay. Lịch tự động gọi thẳng Edge Function, không qua đây. */
+export async function quetNgay(): Promise<Record<string, unknown>> {
+  const { data, error } = await db().functions.invoke('kaizen', { body: {} })
+  if (error) throw error
+  return (data ?? {}) as Record<string, unknown>
 }

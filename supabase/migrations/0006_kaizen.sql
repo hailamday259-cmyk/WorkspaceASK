@@ -97,9 +97,15 @@ create index bai_hoc_dang_dung_idx on bai_hoc (chuan_ma) where trang_thai = 'dan
 
 -- ------------------------------------------------------------- cài đặt
 
--- Đúng một dòng. id là boolean bị ép bằng true, nên không thể có dòng thứ hai.
+-- Đúng một dòng.
+--
+-- Khoá chính phải là uuid: trigger ghi_nhat_ky() khai `v_id uuid` rồi gán
+-- new.id vào, nên bảng nào có khoá kiểu khác sẽ làm MỌI thao tác ghi lên bảng
+-- đó hỏng. Dùng id boolean ở đây thì ô tick không bao giờ bật được.
+-- Ràng buộc một-dòng chuyển sang cột chi_mot: luôn bằng true và unique.
 create table cai_dat (
-  id               boolean primary key default true check (id),
+  id               uuid primary key default gen_random_uuid(),
+  chi_mot          boolean not null default true unique check (chi_mot),
   -- Ô tick "Cho phép AI training Model" trên dashboard.
   cho_phep_train   boolean not null default false,
   -- Bỏ bước người duyệt bài học. Mặc định tắt, và màn hình nói rõ rủi ro.
@@ -109,7 +115,7 @@ create table cai_dat (
   sua_luc          timestamptz not null default now()
 );
 
-insert into cai_dat (id) values (true);
+insert into cai_dat default values;
 
 -- ----------------------------------------------------------------- RLS
 

@@ -22,6 +22,7 @@ import { useViecCuaToi } from "../../hooks/useDuLieu";
 import { XepLichView } from "../XepLich";
 import { ChatAgentView } from "../ChatAgent";
 import { GanttView } from "../Gantt";
+import { KaizenAIView } from "../KaizenAI";
 
 const ICON: Record<string, string> = {
   ...NAV_ICON,
@@ -104,6 +105,7 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
     "ke-hoach": <PlanView />,
     "xep-lich": <XepLichView />,
     "gantt": <GanttView />,
+    "kaizen-ai": <KaizenAIView />,
     "phong-lam-viec": <RoomView />,
     "ho-so-du-an": <ProfileView />,
     "quan-tri-muc-tieu": <DashboardView />,

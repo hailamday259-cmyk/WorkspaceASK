@@ -11,6 +11,7 @@ export const NAV_MAIN: NavItem[] = [
   { id: "ho-so-du-an", label: "Thông tin hồ sơ dự án" },
   { id: "xep-lich", label: "Xếp lịch" },
   { id: "gantt", label: "Gantt theo giờ" },
+  { id: "kaizen-ai", label: "Kaizen AI" },
   { id: "quan-tri-muc-tieu", label: "Quản trị mục tiêu" },
   { id: "bao-cao", label: "Báo cáo toàn công ty" },
 ];
@@ -32,6 +33,7 @@ export const BREADCRUMB: Record<string, string[]> = {
   "ho-so-du-an": ["Phòng dự án", "Thông tin hồ sơ dự án"],
   "xep-lich": ["Phòng dự án", "Xếp lịch"],
   "gantt": ["Phòng dự án", "Gantt theo giờ"],
+  "kaizen-ai": ["Kaizen AI"],
   "quan-tri-muc-tieu": ["Phòng dự án", "Quản trị mục tiêu"],
   "bao-cao": ["Phòng dự án", "Báo cáo toàn công ty"],
   "la-ban": ["Cài đặt", "La bàn công ty"],

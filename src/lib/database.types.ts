@@ -179,3 +179,82 @@ export interface LatViec {
   nguoi_id: string
   gio: number
 }
+
+/* ------------------------------------------------------------- Kaizen */
+
+export interface ChuanSkill {
+  id: string
+  ma: string
+  ten: string
+  noi_dung: string
+  phien_ban: number
+  dang_dung: boolean
+  tao_luc: string
+  sua_luc: string
+}
+
+export interface KetQuaModel {
+  id: string
+  viec_id: string | null
+  chuan_ma: string | null
+  ben: string
+  mo_hinh: string | null
+  dau_vao: string | null
+  dau_ra: string
+  nguoi_tao_id: string | null
+  da_soi: boolean
+  tao_luc: string
+}
+
+export interface LoiKaizen {
+  muc: 'nang' | 'vua' | 'nho'
+  trich: string
+  vi_sao: string
+  sua_thanh: string
+}
+
+export interface DanhGiaKaizen {
+  id: string
+  ket_qua_id: string
+  lan_quet_id: string | null
+  diem: number | null
+  dat: boolean
+  loi: LoiKaizen[]
+  tao_luc: string
+}
+
+export interface BaiHoc {
+  id: string
+  chuan_ma: string | null
+  noi_dung: string
+  vi_du_sai: string | null
+  vi_du_dung: string | null
+  so_lan_gap: number
+  trang_thai: 'cho_duyet' | 'dang_dung' | 'bo'
+  nguoi_duyet_id: string | null
+  duyet_luc: string | null
+  tao_luc: string
+}
+
+export interface LanQuet {
+  id: string
+  bat_dau_luc: string
+  xong_luc: string | null
+  trang_thai: 'dang_chay' | 'xong' | 'loi' | 'bo_qua'
+  so_ket_qua: number
+  so_dat: number
+  so_bai_hoc_moi: number
+  ly_do_bo_qua: string | null
+  loi: string | null
+  ton: { vao: number; ra: number } | null
+}
+
+export interface CaiDat {
+  id: string
+  cho_phep_train: boolean
+  tu_duyet_bai_hoc: boolean
+  so_bai_moi_lan: number
+  nguoi_sua_id: string | null
+  sua_luc: string
+}
+
