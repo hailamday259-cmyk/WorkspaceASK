@@ -124,7 +124,7 @@ Quy tắc:
 - Câu mơ hồ hoặc nằm ngoài bốn loại trên thì trả về khong_hieu kèm lý do ngắn,
   đừng đoán bừa.
 - tom_tat viết như đang nói lại để người dùng gật đầu, ví dụ
-  "Tạo 5 việc viết bài cho Hobi, hạn 25/12" — không viết "đã tạo xong".`
+  "Tạo 5 việc viết bài cho dự án A, hạn 25/12" — không viết "đã tạo xong".`
 
 /* DUNG-CHUNG-KET-THUC */
 

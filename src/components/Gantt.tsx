@@ -15,7 +15,7 @@ import { useDuAn, useNguoi, useViec } from '../hooks/useDuLieu'
 import { useAuth } from '../lib/auth'
 import * as Q from '../lib/queries'
 import { cachNgay, laCuoiTuan, nhanNgay, themNgay, thuTrongTuan, type Ngay } from '../lib/ngay'
-import { DangTai, Loi, BangDemo } from './TrangThai'
+import { DangTai, Loi } from './TrangThai'
 
 const THU = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']
 const KHOANG = [
@@ -51,7 +51,6 @@ export function GanttView() {
   if (demo) {
     return (
       <div>
-        <BangDemo />
         <p className="text-[13px] text-zinc-600 dark:text-zinc-300">
           Gantt theo giờ đọc bảng giờ-từng-ngày trong Supabase, nên chế độ demo không
           dựng được. Nối Supabase rồi duyệt một đề xuất lịch là màn này có dữ liệu.

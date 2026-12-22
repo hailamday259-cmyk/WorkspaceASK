@@ -29,9 +29,9 @@ export function HomeView({
   const [sent, setSent] = useState<string[]>([]);
 
   const samples = [
-    "Lên kế hoạch 4 bài SEO tháng này cho dự án Hobi, giao @content1 bài đầu tiên",
+    "Lên kế hoạch 4 bài SEO tháng này cho dự án Dự án D, giao @content1 bài đầu tiên",
     "Tóm tắt tình hình dự án tuần này: xong gì, vướng gì, cần tôi quyết gì",
-    "Lập báo cáo SEO tháng 12 gửi khách DUGARCO",
+    "Lập báo cáo SEO tháng 12 gửi khách DA-B",
   ];
 
   function send() {
@@ -78,7 +78,7 @@ export function HomeView({
             </button>
           </h1>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
-            Nhắn việc như nói với một đồng nghiệp. Ghi tên khách trong câu («Hobi: kiểm lỗi 404 website») là việc vào
+            Nhắn việc như nói với một đồng nghiệp. Ghi tên khách trong câu («Dự án D: kiểm lỗi 404 website») là việc vào
             đúng dự án, đúng phòng.
           </p>
           {explain && (
@@ -101,7 +101,7 @@ export function HomeView({
               }
             }}
             rows={3}
-            placeholder="Ví dụ: Lên kế hoạch 4 bài SEO tháng này cho dự án Hobi, giao cho @content1 bài đầu tiên."
+            placeholder="Ví dụ: Lên kế hoạch 4 bài SEO tháng này cho dự án Dự án D, giao cho @content1 bài đầu tiên."
             className="w-full resize-none bg-transparent px-5 pt-5 text-[15px] leading-relaxed text-zinc-800 outline-none placeholder:text-zinc-400 dark:text-zinc-100 dark:placeholder:text-zinc-600"
           />
           <div className="flex flex-wrap items-center gap-2 border-t border-zinc-100 px-3 py-2.5 dark:border-zinc-800">
@@ -252,7 +252,7 @@ export function ChatView() {
       </div>
 
       <p className="mt-4 text-xs text-zinc-400 dark:text-zinc-500">
-        Phiên được lưu toàn văn. Quản trị, Trưởng phòng SEO và CEO xem được phiên của mọi người; Account vận hành chỉ xem,
+        Phiên được lưu toàn văn. Quản trị và Quản lý xem được phiên của mọi người; Chỉ xem thì chỉ đọc,
         góp ý và duyệt phiên của người cùng đội.
       </p>
     </div>

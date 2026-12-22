@@ -15,6 +15,22 @@ const MAU = [
   { ten: 'Supabase secret', re: new RegExp('sb_' + 'secret_[A-Za-z0-9_-]{10,}') },
 ]
 
+// Email người thật nằm cứng trong mã nguồn cũng là rò rỉ: ai đọc được repo là
+// đọc được địa chỉ của anh em trong công ty. Bản mẫu từ MagicPath từng có 5 cái
+// như vậy trong màn "Máy agent". Dữ liệu người dùng phải lấy từ CSDL, không
+// viết thẳng vào mã. Các hộp thư dùng để thử (@ask.vn, @example.*, no-reply)
+// thì bỏ qua.
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
+const EMAIL_BO_QUA = /@(ask\.vn|ask\.local|example\.(com|org|net)|localhost)$|^(no-?reply|demo|test)@/i
+const CHO_PHEP_EMAIL = new Set(['scripts/soat-khoa.mjs', '.env.example'])
+
+function soatEmail(f, t) {
+  if (!/^(src|supabase)\/.*\.(ts|tsx|sql)$/.test(f) || CHO_PHEP_EMAIL.has(f)) return []
+  const thay = new Set()
+  for (const e of t.match(EMAIL) ?? []) if (!EMAIL_BO_QUA.test(e)) thay.add(e)
+  return [...thay].map((e) => `${f}: email người thật trong mã nguồn — ${e}`)
+}
+
 const files = execSync('git ls-files', { encoding: 'utf8' }).split('\n').filter(Boolean)
 const bo = []
 for (const f of files) {
@@ -23,11 +39,13 @@ for (const f of files) {
   try { t = execSync(`git show :${JSON.stringify(f)}`, { encoding: 'utf8', maxBuffer: 2e7 }) }
   catch { continue }
   for (const m of MAU) if (m.re.test(t)) bo.push(`${f}: có thể chứa khoá ${m.ten}`)
+  bo.push(...soatEmail(f, t))
 }
 
 if (bo.length) {
-  console.error('DỪNG LẠI — có khoá trong repo:\n' + bo.map((x) => '  ' + x).join('\n'))
-  console.error('\nGỡ khoá ra, rồi THU HỒI nó: khoá đã vào git coi như đã lộ.')
+  console.error('DỪNG LẠI — có thứ không được nằm trong repo:\n' + bo.map((x) => '  ' + x).join('\n'))
+  console.error('\nKhoá thì gỡ ra rồi THU HỒI: khoá đã vào git coi như đã lộ.')
+  console.error('Email người thật thì lấy từ CSDL, đừng viết thẳng vào mã.')
   process.exit(1)
 }
-console.log(`Soát ${files.length} file: không thấy khoá nào.`)
+console.log(`Soát ${files.length} file: không thấy khoá hay email người thật nào.`)

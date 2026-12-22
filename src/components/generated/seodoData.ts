@@ -65,8 +65,8 @@ export const BREADCRUMB: Record<string, string[]> = {
   chat: ["Chat"],
   "viec-cua-toi": ["Việc của tôi"],
   "du-an": ["Phòng dự án", "Danh sách dự án"],
-  "ke-hoach": ["Dự án", "Hobi", "Kế hoạch"],
-  "phong-lam-viec": ["Dự án", "Hobi", "Phòng SEO"],
+  "ke-hoach": ["Dự án", "Dự án D · GEO", "Kế hoạch"],
+  "phong-lam-viec": ["Dự án", "Dự án D · GEO", "Phòng SEO"],
   "ho-so-du-an": ["Phòng dự án", "Thông tin hồ sơ dự án"],
   "quan-ly-du-an": ["Phòng dự án", "Quản lý dự án"],
   "bao-cao": ["Phòng dự án", "Báo cáo toàn công ty"],
@@ -82,10 +82,10 @@ export const BREADCRUMB: Record<string, string[]> = {
 };
 
 export const PROJECTS = [
-  { code: "DAKHIEN", name: "DAKHIEN · SEO", pic: "Hoàng Hải" },
-  { code: "DUGARCO", name: "DUGARCO — SEO", pic: "Lê Hiền" },
-  { code: "Hobi", name: "Hobi", pic: "Hương Giang" },
-  { code: "KGIN", name: "KGIN · SEO", pic: "Hoàng Hải" },
+  { code: "DA-A", name: "Dự án A · SEO", pic: "Người phụ trách A" },
+  { code: "DA-B", name: "Dự án B — SEO", pic: "Người phụ trách B" },
+  { code: "DA-C", name: "Dự án C · SEO", pic: "Người phụ trách A" },
+  { code: "DA-D", name: "Dự án D · GEO", pic: "Người phụ trách C" },
 ];
 
 export const AGENTS = [
@@ -151,14 +151,18 @@ export const AGENT_GROUPS = [
   },
 ];
 
+// Mã trạng thái phải trùng enum TrangThaiViec trong database.types.ts, nếu
+// không thì màn hình mẫu và màn hình thật nói hai thứ tiếng khác nhau. Bản cũ
+// dùng "ai", "cho", "dang-lam", "dung", "chua-lam" và thêm một trạng thái "tre"
+// không có trong CSDL — trễ là so hạn với hôm nay, không phải một trạng thái.
 export const TASK_STATUSES = [
   { id: "xong", label: "Xong", tone: "emerald" },
-  { id: "ai", label: "AI đang chạy", tone: "violet" },
-  { id: "cho", label: "Chờ người", tone: "amber" },
-  { id: "dang-lam", label: "Người đang làm", tone: "sky" },
-  { id: "dung", label: "Đang dừng", tone: "zinc" },
-  { id: "chua-lam", label: "Chưa làm", tone: "zinc" },
-  { id: "tre", label: "Trễ", tone: "red" },
+  { id: "ai_dang_chay", label: "AI đang chạy", tone: "violet" },
+  { id: "cho_nguoi", label: "Chờ người", tone: "amber" },
+  { id: "dang_lam", label: "Người đang làm", tone: "sky" },
+  { id: "dang_dung", label: "Đang dừng", tone: "zinc" },
+  { id: "chua_lam", label: "Chưa làm", tone: "zinc" },
+  { id: "huy", label: "Huỷ", tone: "zinc" },
 ] as const;
 
 export type Task = {
@@ -174,47 +178,47 @@ export type Task = {
 };
 
 export const TASKS: Task[] = [
-  { code: "KH07-24", name: "Công việc tuần này của Hobi: 14–18/12", group: "Offpage", owner: "Ngọc Anh", start: 14, end: 18, status: "cho" },
-  { code: "KH07-24.11", name: "Lên kế hoạch User Search", group: "Offpage", owner: "Ngọc Anh", start: 14, end: 18, status: "chua-lam", sub: true },
-  { code: "KH07-24.12", name: "Lên kế hoạch textlink báo", group: "Offpage", owner: "Ngọc Anh", start: 14, end: 18, status: "chua-lam", sub: true },
-  { code: "KH07-24.13", name: "Viết + đăng 2 bài lên web vệ tinh", group: "Offpage", owner: "Ngọc Anh", start: 14, end: 18, status: "chua-lam", sub: true },
-  { code: "KH07-24.1", name: "Share Quora + Reddit: 5 lượt", group: "Offpage", owner: "Ngọc Anh", start: 14, end: 18, status: "chua-lam", sub: true },
-  { code: "KH07-26", name: "Công việc Content tuần này: 14–18/12", group: "Content", owner: "Ngọc Anh", start: 14, end: 18, status: "cho" },
-  { code: "KH07-26.1", name: "Brief 15 bài", group: "Content", owner: "Ngọc Anh", start: 14, end: 18, status: "chua-lam", sub: true },
-  { code: "KH07-26.2", name: "Đăng 15 bài lên web", group: "Content", owner: "Ngọc Anh", start: 14, end: 18, status: "chua-lam", sub: true },
-  { code: "KH07-27", name: "Đăng bài Facebook (2 bài)", group: "Content", owner: "Hoàng Hải", start: 15, end: 16, status: "dang-lam" },
-  { code: "KH07-28", name: "Đăng bài social matrix, Pinterest + LinkedIn", group: "Offpage", owner: "Hoàng Hải", start: 15, end: 17, status: "dang-lam" },
-  { code: "KH07-29", name: "Thực thi social profile (10 profile)", group: "Offpage", owner: "Hoàng Hải", start: 15, end: 18, status: "dang-lam" },
-  { code: "KH07-19", name: "brief key: cải tạo nhà 1 tầng thành 2 tầng", group: "Chiến lược SEO", owner: "Ngọc Anh", start: 10, end: 10, status: "cho", flow: "/viet-brief" },
-  { code: "KH07-8", name: "Báo brief và bài mới được duyệt", group: "Chiến lược SEO", owner: "Ngọc Anh", start: 8, end: 8, status: "xong" },
-  { code: "KH07-25", name: "Hoàn tất công việc báo brief của Hobi", group: "Báo cáo", owner: "Ngọc Anh", start: 15, end: 15, status: "xong" },
-  { code: "KH07-7", name: "01 · Bài đăng mạng xã hội hằng tuần", group: "Chiến lược SEO", owner: "Ngọc Anh", start: 1, end: 8, status: "tre", flow: "/bai-mang-xa-hoi" },
+  { code: "KH07-24", name: "Công việc tuần này của Dự án D: 14–18/12", group: "Offpage", owner: "Người phụ trách D", start: 14, end: 18, status: "cho_nguoi" },
+  { code: "KH07-24.11", name: "Lên kế hoạch User Search", group: "Offpage", owner: "Người phụ trách D", start: 14, end: 18, status: "chua_lam", sub: true },
+  { code: "KH07-24.12", name: "Lên kế hoạch textlink báo", group: "Offpage", owner: "Người phụ trách D", start: 14, end: 18, status: "chua_lam", sub: true },
+  { code: "KH07-24.13", name: "Viết + đăng 2 bài lên web vệ tinh", group: "Offpage", owner: "Người phụ trách D", start: 14, end: 18, status: "chua_lam", sub: true },
+  { code: "KH07-24.1", name: "Share Quora + Reddit: 5 lượt", group: "Offpage", owner: "Người phụ trách D", start: 14, end: 18, status: "chua_lam", sub: true },
+  { code: "KH07-26", name: "Công việc Content tuần này: 14–18/12", group: "Content", owner: "Người phụ trách D", start: 14, end: 18, status: "cho_nguoi" },
+  { code: "KH07-26.1", name: "Brief 15 bài", group: "Content", owner: "Người phụ trách D", start: 14, end: 18, status: "chua_lam", sub: true },
+  { code: "KH07-26.2", name: "Đăng 15 bài lên web", group: "Content", owner: "Người phụ trách D", start: 14, end: 18, status: "chua_lam", sub: true },
+  { code: "KH07-27", name: "Đăng bài Facebook (2 bài)", group: "Content", owner: "Người phụ trách A", start: 15, end: 16, status: "dang_lam" },
+  { code: "KH07-28", name: "Đăng bài social matrix, Pinterest + LinkedIn", group: "Offpage", owner: "Người phụ trách A", start: 15, end: 17, status: "dang_lam" },
+  { code: "KH07-29", name: "Thực thi social profile (10 profile)", group: "Offpage", owner: "Người phụ trách A", start: 15, end: 18, status: "dang_lam" },
+  { code: "KH07-19", name: "brief key: cải tạo nhà 1 tầng thành 2 tầng", group: "Chiến lược SEO", owner: "Người phụ trách D", start: 10, end: 10, status: "cho_nguoi", flow: "/viet-brief" },
+  { code: "KH07-8", name: "Báo brief và bài mới được duyệt", group: "Chiến lược SEO", owner: "Người phụ trách D", start: 8, end: 8, status: "xong" },
+  { code: "KH07-25", name: "Hoàn tất công việc báo brief của Dự án D", group: "Báo cáo", owner: "Người phụ trách D", start: 15, end: 15, status: "xong" },
+  { code: "KH07-7", name: "01 · Bài đăng mạng xã hội hằng tuần", group: "Chiến lược SEO", owner: "Người phụ trách D", start: 1, end: 8, status: "chua_lam", flow: "/bai-mang-xa-hoi" },
 ];
 
 export const MY_TASKS = [
-  { name: "Đăng ký bộ social entity 100 cho nhóm bài SEO", due: "15/12", project: "DUGARCO — SEO" },
-  { name: "Audit backlink", due: "15/12", project: "DAKHIEN · SEO" },
-  { name: "Audit technical", due: "15/12", project: "DAKHIEN · SEO" },
-  { name: "Đăng bài Facebook (2 bài)", due: "16/12", project: "Hobi" },
-  { name: "Check technical", due: "16/12", project: "KGIN · SEO" },
-  { name: "Đăng bài social matrix, Pinterest + LinkedIn (4 bài)", due: "17/12", project: "Hobi" },
-  { name: "Audit content (5 bài)", due: "17/12", project: "DAKHIEN · SEO" },
-  { name: "Audit backlink", due: "17/12", project: "KGIN · SEO" },
-  { name: "Hỗ trợ bài viết vệ tinh (2 bài)", due: "18/12", project: "Hobi" },
-  { name: "Thực thi social profile (10 profile)", due: "18/12", project: "Hobi" },
+  { name: "Đăng ký bộ social entity 100 cho nhóm bài SEO", due: "15/12", project: "Dự án B — SEO" },
+  { name: "Audit backlink", due: "15/12", project: "Dự án A · SEO" },
+  { name: "Audit technical", due: "15/12", project: "Dự án A · SEO" },
+  { name: "Đăng bài Facebook (2 bài)", due: "16/12", project: "Dự án D · GEO" },
+  { name: "Check technical", due: "16/12", project: "Dự án C · SEO" },
+  { name: "Đăng bài social matrix, Pinterest + LinkedIn (4 bài)", due: "17/12", project: "Dự án D · GEO" },
+  { name: "Audit content (5 bài)", due: "17/12", project: "Dự án A · SEO" },
+  { name: "Audit backlink", due: "17/12", project: "Dự án C · SEO" },
+  { name: "Hỗ trợ bài viết vệ tinh (2 bài)", due: "18/12", project: "Dự án D · GEO" },
+  { name: "Thực thi social profile (10 profile)", due: "18/12", project: "Dự án D · GEO" },
 ];
 
 export const ROOMS = [
-  { name: "Content", project: "Hobi", open: 5, waiting: 3 },
-  { name: "Chiến lược SEO", project: "Hobi", open: 6, waiting: 3 },
-  { name: "Offpage", project: "DAKHIEN · SEO", open: 1, waiting: 1 },
-  { name: "Offpage", project: "Hobi", open: 6, waiting: 1 },
-  { name: "Offpage", project: "DUGARCO — SEO", open: 2, waiting: 1 },
-  { name: "Báo cáo", project: "Hobi", open: 1, waiting: 1 },
-  { name: "Chiến lược SEO", project: "DUGARCO — SEO", open: 4, waiting: 0 },
-  { name: "Content", project: "DUGARCO — SEO", open: 1, waiting: 0 },
-  { name: "Technical", project: "Hobi", open: 0, waiting: 0 },
-  { name: "Audit", project: "Hobi", open: 0, waiting: 0 },
+  { name: "Content", project: "Dự án D · GEO", open: 5, waiting: 3 },
+  { name: "Chiến lược SEO", project: "Dự án D · GEO", open: 6, waiting: 3 },
+  { name: "Offpage", project: "Dự án A · SEO", open: 1, waiting: 1 },
+  { name: "Offpage", project: "Dự án D · GEO", open: 6, waiting: 1 },
+  { name: "Offpage", project: "Dự án B — SEO", open: 2, waiting: 1 },
+  { name: "Báo cáo", project: "Dự án D · GEO", open: 1, waiting: 1 },
+  { name: "Chiến lược SEO", project: "Dự án B — SEO", open: 4, waiting: 0 },
+  { name: "Content", project: "Dự án B — SEO", open: 1, waiting: 0 },
+  { name: "Technical", project: "Dự án D · GEO", open: 0, waiting: 0 },
+  { name: "Audit", project: "Dự án D · GEO", open: 0, waiting: 0 },
 ];
 
 export const SESSIONS = [
@@ -222,9 +226,9 @@ export const SESSIONS = [
     id: "#495",
     title: "KẾ HOẠCH CÔNG VIỆC TUẦN — 4 DỰ ÁN SEO",
     status: "Chờ bạn",
-    project: "DAKHIEN · SEO",
+    project: "Dự án A · SEO",
     excerpt:
-      "Em đã dời cả 15 việc về tuần này. Việc T2 và T3 của Hobi, Dugarco, Dakhien dồn vào hôm nay, từ 15/12 đến 19/12.",
+      "Em đã dời cả 15 việc về tuần này. Việc T2 và T3 của Dự án D, Dugarco, Dakhien dồn vào hôm nay, từ 15/12 đến 19/12.",
     machine: "Máy agent VPS",
     time: "11:29 15/12/2026",
   },
@@ -232,7 +236,7 @@ export const SESSIONS = [
     id: "#500",
     title: "Tìm 5 site guest post (PR) + giá — 5 link",
     status: "Chờ bạn",
-    project: "DUGARCO — SEO",
+    project: "Dự án B — SEO",
     excerpt:
       "Tôi đã tìm được 5 site đăng bài khách ngành may mặc, nhưng việc mới xong khoảng 60%: chưa site nào công bố giá.",
     machine: "Máy agent VPS",
@@ -242,7 +246,7 @@ export const SESSIONS = [
     id: "#298",
     title: 't cần viết bài cho từ khóa chính "how hoodies are made"',
     status: "Chờ bạn",
-    project: "DUGARCO — SEO",
+    project: "Dự án B — SEO",
     excerpt:
       "Bản nháp bài «how hoodies are made» đã qua QC, 82/100. Em chưa làm bước tiếp theo vì nó đưa kết quả ra ngoài.",
     machine: "Máy agent VPS",
@@ -258,12 +262,12 @@ export const KPIS = [
 ];
 
 export const KPI_ROWS = [
-  { contract: "2301/2026/SEODO/DAKHIEN", project: "DAKHIEN duy trì", pic: "Hoàng Hải", type: "Duy trì", phase: "Cố định hằng tháng", warn: "Cần theo dõi", kpi: "Tối thiểu 30% bộ từ khoá cam kết đạt TOP 1-5", unit: "%", target: 80, actual: 31, progress: 39 },
-  { contract: "2301/2026/SEODO/DAKHIEN", project: "DAKHIEN duy trì", pic: "Hoàng Hải", type: "Duy trì", phase: "Cố định hằng tháng", warn: "Bình thường", kpi: "Tối thiểu 30% bộ từ khoá đạt TOP 1-10", unit: "%", target: 30, actual: 26, progress: 87 },
-  { contract: "2301/2026/SEODO/DAKHIEN", project: "DAKHIEN duy trì", pic: "Hoàng Hải", type: "Duy trì", phase: "Cố định hằng tháng", warn: "Cần theo dõi", kpi: "Organic traffic trung bình tháng", unit: "Traffic", target: 2000, actual: 260, progress: 13 },
-  { contract: "1010/2026/SEODO/MIXDIGITAL", project: "DUGARCO 2026", pic: "Lê Hiền", type: "Đẩy", phase: "GĐ2 · Giữa", warn: "Bình thường", kpi: "Organic traffic giai đoạn 2", unit: "Traffic", target: 1500, actual: 0, progress: 0 },
-  { contract: "1010/2026/SEODO/MIXDIGITAL", project: "DUGARCO 2026", pic: "Lê Hiền", type: "Đẩy", phase: "GĐ3 · Cuối", warn: "Bình thường", kpi: "Bộ từ khoá cam kết đạt TOP 1-10", unit: "%", target: 60, actual: 0, progress: 0 },
-  { contract: "0107/2026/SEODO/HOBI", project: "HOBI", pic: "Viết Trường", type: "Đẩy", phase: "GĐ3", warn: "Đạt", kpi: "Website đạt 20.000 organic traffics/tháng", unit: "Traffic", target: 20000, actual: 13600, progress: 68 },
+  { contract: "— chưa nhập số hợp đồng —", project: "DA-A duy trì", pic: "Người phụ trách A", type: "Duy trì", phase: "Cố định hằng tháng", warn: "Cần theo dõi", kpi: "Tối thiểu 30% bộ từ khoá cam kết đạt TOP 1-5", unit: "%", target: 80, actual: 31, progress: 39 },
+  { contract: "— chưa nhập số hợp đồng —", project: "DA-A duy trì", pic: "Người phụ trách A", type: "Duy trì", phase: "Cố định hằng tháng", warn: "Bình thường", kpi: "Tối thiểu 30% bộ từ khoá đạt TOP 1-10", unit: "%", target: 30, actual: 26, progress: 87 },
+  { contract: "— chưa nhập số hợp đồng —", project: "DA-A duy trì", pic: "Người phụ trách A", type: "Duy trì", phase: "Cố định hằng tháng", warn: "Cần theo dõi", kpi: "Organic traffic trung bình tháng", unit: "Traffic", target: 2000, actual: 260, progress: 13 },
+  { contract: "— chưa nhập số hợp đồng —", project: "DA-B 2026", pic: "Người phụ trách B", type: "Đẩy", phase: "GĐ2 · Giữa", warn: "Bình thường", kpi: "Organic traffic giai đoạn 2", unit: "Traffic", target: 1500, actual: 0, progress: 0 },
+  { contract: "— chưa nhập số hợp đồng —", project: "DA-B 2026", pic: "Người phụ trách B", type: "Đẩy", phase: "GĐ3 · Cuối", warn: "Bình thường", kpi: "Bộ từ khoá cam kết đạt TOP 1-10", unit: "%", target: 60, actual: 0, progress: 0 },
+  { contract: "— chưa nhập số hợp đồng —", project: "DA-D", pic: "Người phụ trách F", type: "Đẩy", phase: "GĐ3", warn: "Đạt", kpi: "Website đạt 20.000 organic traffics/tháng", unit: "Traffic", target: 20000, actual: 13600, progress: 68 },
 ];
 
 export const COMPASS = [
@@ -336,10 +340,10 @@ export const TEACH_QUEUE = [
 ];
 
 export const SETUP_PROJECTS = [
-  { code: "Hobi", name: "Hobi", percent: 44, missing: 16, ask: 2, approved: 0 },
-  { code: "DAKHIEN", name: "DAKHIEN · SEO", percent: 0, missing: 29, ask: 0, approved: 0 },
-  { code: "KGIN", name: "KGIN · SEO", percent: 0, missing: 29, ask: 0, approved: 0 },
-  { code: "DUGARCO", name: "DUGARCO — SEO", percent: 37, missing: 18, ask: 2, approved: 4 },
+  { code: "DA-D", name: "Dự án D · GEO", percent: 44, missing: 16, ask: 2, approved: 0 },
+  { code: "DA-A", name: "Dự án A · SEO", percent: 0, missing: 29, ask: 0, approved: 0 },
+  { code: "DA-C", name: "Dự án C · SEO", percent: 0, missing: 29, ask: 0, approved: 0 },
+  { code: "DA-B", name: "Dự án B — SEO", percent: 37, missing: 18, ask: 2, approved: 4 },
 ];
 
 export const GUIDES = [

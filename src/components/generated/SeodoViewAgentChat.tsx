@@ -14,7 +14,7 @@ export function AgentChatView() {
     if (!t) return;
     setThread((x) => [
       ...x,
-      { kind: "user", who: "Lâm Hoàng Hải", text: t, time: "hôm nay" },
+      { kind: "user", who: "Người dùng thử", text: t, time: "hôm nay" },
       {
         kind: "agent",
         model: "Sonnet 5.5",
@@ -31,7 +31,7 @@ export function AgentChatView() {
       <nav className="mb-2 flex flex-wrap items-center gap-1.5 text-[12.5px] text-zinc-500 dark:text-zinc-400">
         <span>ASK Group Workspace</span>
         <Icon name="chevron" className="h-3 w-3 text-zinc-300" />
-        <span className="text-zinc-700 dark:text-zinc-200">DAKHIEN · SEO</span>
+        <span className="text-zinc-700 dark:text-zinc-200">Dự án A · SEO</span>
         <Icon name="chevron" className="h-3 w-3 text-zinc-300" />
         <span className="text-zinc-700 dark:text-zinc-200">Offpage</span>
         <Badge tone="red">Giao việc</Badge>

@@ -17,6 +17,7 @@ import {
 } from "./SeodoViewsKnowledge";
 import { AgentChatView } from "./SeodoViewAgentChat";
 import { DashboardView } from "./SeodoViewDashboard";
+import { BangDemo } from "../TrangThai";
 import { useAuth } from "../../lib/auth";
 import { useViecCuaToi } from "../../hooks/useDuLieu";
 import { XepLichView } from "../XepLich";
@@ -267,10 +268,9 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
                 className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1 text-left text-[11.5px] text-zinc-500 transition hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
               >
                 <span className="relative flex h-2 w-2 shrink-0">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-zinc-400" />
                 </span>
-                {!collapsed && <span className="truncate">2 máy agent bật · 0 agent chạy</span>}
+                {!collapsed && <span className="truncate">Máy agent: chưa nối</span>}
               </button>
               <button
                 onClick={() => setSettingsOpen((o) => !o)}
@@ -362,7 +362,7 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
                   <div className="absolute right-0 top-11 z-20 w-80 rounded-2xl border border-zinc-200 bg-white p-2 shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
                     <div className="px-2 py-1.5 text-[12px] font-semibold text-zinc-500">Thông báo</div>
                     {[
-                      ["Thu Nguyệt giao bạn «II.1.1 Lên kế hoạch tối ưu onsite»", "hạn 21/12"],
+                      ["Người phụ trách E giao bạn «II.1.1 Lên kế hoạch tối ưu onsite»", "hạn 21/12"],
                       ["SUOFEIYA · mốc GĐ2 quá 81 ngày", "cần xử lý"],
                       ["2 chat đang chờ bạn trả lời", "hôm nay"],
                     ].map(([t, d]) => (
@@ -414,6 +414,10 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
 
           <main className={`min-h-0 flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 ${isChatRoute ? "py-4" : "py-6"}`}>
             <div className={`mx-auto flex w-full max-w-[1400px] flex-col ${isChatRoute ? "h-full" : ""}`}>
+              {/* Báo một lần ở đây cho MỌI màn. Trước đây chỉ Gantt và Kaizen AI
+                  có băng này, nên 14 màn còn lại hiện số liệu mẫu mà không nói
+                  gì — nhìn y như số thật. */}
+              {demo && <BangDemo />}
               {VIEWS[view] ?? VIEWS["trang-chu"]}
             </div>
           </main>

@@ -22,8 +22,8 @@ type Luot =
 const NHAN_BEN: Record<string, string> = { claude: 'Claude', openai: 'OpenAI' }
 
 const GOI_Y = [
-  'viết 3 bài cho Hobi trước thứ 6',
-  'audit technical cho KGIN, 8 giờ',
+  'viết 3 bài cho dự án A trước thứ 6',
+  'audit technical cho dự án B, 8 giờ',
   'xếp lại lịch tuần này',
   'tôi xin nghỉ thứ 5',
 ]
@@ -138,7 +138,7 @@ export function ChatAgentView() {
             }
           }}
           rows={2}
-          placeholder="Ví dụ: viết 3 bài cho Hobi trước thứ 6"
+          placeholder="Ví dụ: viết 3 bài cho dự án A trước thứ 6"
           className="w-full resize-none rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-[13.5px] outline-none transition focus:border-ask-400 focus:ring-2 focus:ring-ask-100 dark:border-zinc-700 dark:bg-zinc-900"
         />
         <div className="mt-2 flex items-center">

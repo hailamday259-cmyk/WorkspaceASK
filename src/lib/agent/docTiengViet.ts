@@ -224,7 +224,7 @@ export function docCau(cauGoc: string, homNay: Ngay): KetQuaHieu {
     return {
       yDinh: [{
         loai: 'khong_hieu',
-        ly_do: 'Chưa rõ bạn muốn tạo việc gì. Thử nói rõ việc và dự án, ví dụ "viết 3 bài cho Hobi trước thứ 6".',
+        ly_do: 'Chưa rõ bạn muốn tạo việc gì. Thử nói rõ việc và dự án, ví dụ "viết 3 bài cho dự án A trước thứ 6".',
       }],
       tomTat: 'Chưa hiểu yêu cầu.',
       nguon: 'luat',

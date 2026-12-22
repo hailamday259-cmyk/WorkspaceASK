@@ -251,7 +251,7 @@ export function TeachView() {
           <Icon name="chevron" className="h-3.5 w-3.5 text-zinc-400" />
           <Badge tone="violet">Agent Phản biện soát</Badge>
           <Icon name="chevron" className="h-3.5 w-3.5 text-zinc-400" />
-          <Badge tone="amber">Trưởng phòng / CEO duyệt</Badge>
+          <Badge tone="amber">Quản lý hoặc Quản trị duyệt</Badge>
           <Icon name="chevron" className="h-3.5 w-3.5 text-zinc-400" />
           <Badge tone="emerald">Skill công ty · Gói ngành · Lời dặn của khách</Badge>
         </div>
@@ -285,7 +285,7 @@ export function TeachView() {
               <span className="rounded-lg bg-zinc-100 px-2 py-1 font-mono text-[11px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
                 {t.target}
               </span>
-              <span className="ml-auto text-[12px] text-zinc-400">Trưởng phòng SEO hoặc CEO duyệt</span>
+              <span className="ml-auto text-[12px] text-zinc-400">Quản lý hoặc Quản trị duyệt</span>
             </div>
           </Card>
         ))}
@@ -378,11 +378,11 @@ export function CompassView() {
                     <p>
                       Nội dung mục này được đồng bộ nguyên văn từ kho GitHub. Mỗi mục gồm phần nội dung chính, khối
                       <b className="text-zinc-900 dark:text-zinc-50"> Lưu ý cho agent</b> (chỗ dữ liệu mâu thuẫn),
-                      <b className="text-zinc-900 dark:text-zinc-50"> Cần CEO</b> (quyết định còn thiếu) và
+                      <b className="text-zinc-900 dark:text-zinc-50"> Cần Quản trị</b> (quyết định còn thiếu) và
                       <b className="text-zinc-900 dark:text-zinc-50"> Trang nguồn</b>.
                     </p>
                     <div className="rounded-xl border border-gold-200 bg-gold-50/60 p-3.5 dark:border-gold-500/25 dark:bg-gold-500/10">
-                      <div className="mb-1 text-[12px] font-semibold text-gold-900 dark:text-gold-200">Cần CEO</div>
+                      <div className="mb-1 text-[12px] font-semibold text-gold-900 dark:text-gold-200">Cần Quản trị</div>
                       <p className="text-[13px] text-gold-900/80 dark:text-gold-200/80">
                         Chốt nội dung còn thiếu để agent dùng được mục này.
                       </p>
@@ -471,12 +471,12 @@ export function ProfileView() {
     <div>
       <PageHead
         title="Thông tin hồ sơ dự án"
-        sub="Phòng sản xuất điền 3 tầng của từng khách: tải hợp đồng để AI điền sẵn, điền phần còn thiếu, bấm Gửi duyệt. CEO bấm Đồng bộ lên GitHub. Không ghi mật khẩu, tài khoản đăng nhập hay khoá API."
+        sub="Phòng sản xuất điền 3 tầng của từng khách: tải hợp đồng để AI điền sẵn, điền phần còn thiếu, bấm Gửi duyệt. Quản trị bấm Đồng bộ lên GitHub. Không ghi mật khẩu, tài khoản đăng nhập hay khoá API."
       />
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
         <Stat label="Khách đã đồng bộ" value="0 / 4" />
         <Stat label="Mục La bàn có nội dung" value="19 / 44" />
-        <Stat label="Chờ CEO đồng bộ" value={0} />
+        <Stat label="Chờ Quản trị đồng bộ" value={0} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
@@ -572,13 +572,18 @@ export function ProfileView() {
 /* ------------------------------------------------------------ Máy agent */
 
 export function MachineView() {
-  const accounts = [
-    { tool: "Claude", list: ["nguoi-a@vi-du.vn · người được chọn", "nguoi-c@vi-du.vn · chỉ quản trị", "nguoi-d@vi-du.vn", "nguoi-b@vi-du.vn · mặc định"] },
-    { tool: "Codex", list: ["nguoi-d@vi-du.vn · mặc định"] },
+  // Trước đây chỗ này nằm cứng email thật của anh em trong công ty, kèm nhãn
+  // vai trò không có trong hệ thống ("chỉ quản trị", "người được chọn"). Email
+  // nằm trong mã nguồn là lộ ra cho bất cứ ai đọc được repo, nên đã bỏ hết.
+  // Màn này chưa nối vào đâu, nên để trống và nói rõ là chưa nối, thay vì bịa
+  // một danh sách khác.
+  const accounts: { tool: string; list: string[] }[] = [
+    { tool: "Claude", list: [] },
+    { tool: "Codex", list: [] },
     { tool: "OpenCode", list: [] },
     { tool: "Hermes", list: [] },
     { tool: "Devin", list: [] },
-    { tool: "Antigravity", list: ["nguoi-e@vi-du.vn · mặc định"] },
+    { tool: "Antigravity", list: [] },
   ];
 
   return (
@@ -587,45 +592,16 @@ export function MachineView() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <SectionTitle title="Máy agent VPS" right={<Badge tone="emerald">Đang bật</Badge>} />
-          <div className="space-y-1.5 text-[13px] text-zinc-600 dark:text-zinc-300">
-            <div className="flex items-center gap-2">
-              <Icon name="server" className="h-4 w-4 text-zinc-400" /> Máy hệ thống · không có chủ · dùng chung
-            </div>
-            <div className="flex items-center gap-2">
-              <Icon name="chat" className="h-4 w-4 text-zinc-400" /> 186 chat đang mở
-            </div>
-            <div className="flex items-center gap-2">
-              <Icon name="check" className="h-4 w-4 text-emerald-500" /> Sẵn sàng nhận việc · đã đăng nhập AI
-            </div>
-          </div>
-
-          <div className="mt-5">
-            <SectionTitle title="Hạn mức đã dùng" />
-            <div className="space-y-3">
-              <div>
-                <div className="mb-1 flex justify-between text-[12px] text-zinc-500 dark:text-zinc-400">
-                  <span>Claude · 5 giờ gần đây</span>
-                  <span className="tabular-nums">41%</span>
-                </div>
-                <Progress value={41} tone="amber" />
-              </div>
-              <div>
-                <div className="mb-1 flex justify-between text-[12px] text-zinc-500 dark:text-zinc-400">
-                  <span>Claude · tuần này</span>
-                  <span className="tabular-nums">26%</span>
-                </div>
-                <Progress value={26} tone="emerald" />
-              </div>
-              <div>
-                <div className="mb-1 flex justify-between text-[12px] text-zinc-500 dark:text-zinc-400">
-                  <span>Codex · 5 giờ gần đây</span>
-                  <span className="tabular-nums">5%</span>
-                </div>
-                <Progress value={5} tone="emerald" />
-              </div>
-            </div>
-          </div>
+          {/* Thẻ này từng hiện "Đang bật", "186 chat đang mở" và hạn mức
+              41% / 26% / 5% — toàn số bịa, cho một cái máy chưa hề tồn tại.
+              Số bịa trông như số thật thì tệ hơn là không có số: người đọc sẽ
+              tin rồi ra quyết định theo nó. Chưa nối thì nói là chưa nối. */}
+          <SectionTitle title="Máy agent VPS" right={<Badge tone="zinc">Chưa nối</Badge>} />
+          <p className="text-[13px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+            Chưa có máy agent nào được khai báo, nên phần mềm không biết máy có
+            đang bật không, đang mở bao nhiêu chat, hay còn bao nhiêu hạn mức.
+            Khi nào dựng máy và nối vào, các số ấy sẽ lấy từ chính máy đó.
+          </p>
         </Card>
 
         <Card>
@@ -656,7 +632,7 @@ export function MachineView() {
           </ul>
           <p className="mt-4 rounded-xl bg-zinc-50 px-3.5 py-3 text-[12px] leading-relaxed text-zinc-500 dark:bg-zinc-800/60 dark:text-zinc-400">
             Nhiều tài khoản cùng loại = nhiều hạn mức: tài khoản đang chạy một chat hết hạn mức thì chat ấy tự chuyển
-            sang tài khoản còn hạn mức trên cùng máy và làm tiếp. Chỉ Trưởng phòng và CEO được đăng nhập, đăng xuất hay
+            sang tài khoản còn hạn mức trên cùng máy và làm tiếp. Chỉ Quản lý và Quản trị được đăng nhập, đăng xuất hay
             cài agent trên máy ảo.
           </p>
         </Card>
@@ -729,7 +705,7 @@ export function KaizenView() {
     <div>
       <PageHead
         title="Kaizen"
-        sub="Thấy chỗ nào trong phần mềm chưa ổn, bị lỗi, khó dùng: ghi lại ở đây, kèm ảnh chụp màn hình hoặc video. Góp ý gửi thẳng cho CEO."
+        sub="Thấy chỗ nào trong phần mềm chưa ổn, bị lỗi, khó dùng: ghi lại ở đây, kèm ảnh chụp màn hình hoặc video. Góp ý gửi thẳng cho Quản trị."
       />
       <Card className="mb-5">
         <div className="grid gap-3 sm:grid-cols-[1fr_200px_140px]">
@@ -778,7 +754,7 @@ export function KaizenView() {
             disabled={!title.trim()}
             className="ml-auto rounded-lg bg-ask-600 px-3.5 py-2 text-[13px] font-medium text-white transition enabled:hover:bg-ask-700 disabled:opacity-40"
           >
-            Gửi cho CEO
+            Gửi cho Quản trị
           </button>
         </div>
       </Card>

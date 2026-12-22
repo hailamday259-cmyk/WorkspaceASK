@@ -29,10 +29,10 @@ const STATUS_LABEL: Record<string, string> = Object.fromEntries(TASK_STATUSES.ma
 /* ------------------------------------------------------ Danh sách dự án */
 
 const ROWS = [
-  { health: "Ổn · 120", name: "Hobi", code: "kh0007", kind: "Đẩy", pic: "Hương Giang", month: "11/15", kpi: "KPI 4.1 · TOP 1-2 bộ từ khoá thương hiệu", kpiPct: 100, done: 3, total: 25, late: 9, approve: 2, report: "28/12/2026" },
-  { health: "Ổn · 104", name: "DUGARCO", code: "kh0085", kind: "Đẩy", pic: "Lê Hiền", month: "6/12", kpi: "GĐ2 · Organic traffic", kpiPct: 48, done: 7, total: 31, late: 2, approve: 1, report: "30/12/2026" },
-  { health: "Rủi ro · 88", name: "DAKHIEN", code: "kh0055", kind: "Duy trì", pic: "Hoàng Hải", month: "11/12", kpi: "TOP 1-5 bộ từ khoá cam kết", kpiPct: 87, done: 4, total: 12, late: 3, approve: 0, report: "23/12/2026" },
-  { health: "Ổn · 96", name: "KGIN", code: "kh0075", kind: "Duy trì", pic: "Hoàng Hải", month: "9/12", kpi: "TOP 1-7 bộ từ khoá cam kết", kpiPct: 85, done: 5, total: 14, late: 1, approve: 1, report: "24/12/2026" },
+  { health: "Ổn · 120", name: "Dự án D · GEO", code: "kh0007", kind: "Đẩy", pic: "Người phụ trách C", month: "11/15", kpi: "KPI 4.1 · TOP 1-2 bộ từ khoá thương hiệu", kpiPct: 100, done: 3, total: 25, late: 9, approve: 2, report: "28/12/2026" },
+  { health: "Ổn · 104", name: "DA-B", code: "kh0085", kind: "Đẩy", pic: "Người phụ trách B", month: "6/12", kpi: "GĐ2 · Organic traffic", kpiPct: 48, done: 7, total: 31, late: 2, approve: 1, report: "30/12/2026" },
+  { health: "Rủi ro · 88", name: "DA-A", code: "kh0055", kind: "Duy trì", pic: "Người phụ trách A", month: "11/12", kpi: "TOP 1-5 bộ từ khoá cam kết", kpiPct: 87, done: 4, total: 12, late: 3, approve: 0, report: "23/12/2026" },
+  { health: "Ổn · 96", name: "DA-C", code: "kh0075", kind: "Duy trì", pic: "Người phụ trách A", month: "9/12", kpi: "TOP 1-7 bộ từ khoá cam kết", kpiPct: 85, done: 5, total: 14, late: 1, approve: 1, report: "24/12/2026" },
 ];
 
 type DongDuAn = typeof ROWS[number];
@@ -277,7 +277,7 @@ export function PlanView() {
       </Card>
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Select value={owner} onChange={setOwner} options={["Mọi người", "Ngọc Anh", "Hoàng Hải", "Lê Hiền", "Chưa giao"]} />
+        <Select value={owner} onChange={setOwner} options={["Mọi người", "Người phụ trách D", "Người phụ trách A", "Người phụ trách B", "Chưa giao"]} />
         <Select
           value={status}
           onChange={setStatus}
@@ -468,11 +468,11 @@ export function RoomView() {
   const counts: Record<string, number> = { "Chiến lược SEO": 6, Content: 5, Offpage: 6, "Báo cáo": 1 };
 
   const items = [
-    { code: "KH07-7", name: "01 · Bài đăng mạng xã hội hằng tuần", meta: "Trong kế hoạch, chưa giao · Ngọc Anh · hạn 08/12", state: "Cần làm", tone: "zinc" },
-    { code: "KH07-26.1", name: "Brief 15 bài (tuần 14–18/12)", meta: "Trong kế hoạch, chưa giao · Ngọc Anh · hạn 18/12", state: "Cần làm", tone: "zinc" },
-    { code: "KH07-26.2", name: "Đăng 15 bài lên web (tuần 14–18/12)", meta: "Trong kế hoạch, chưa giao · Ngọc Anh · hạn 18/12", state: "Cần làm", tone: "zinc" },
-    { code: "KH07-19", name: "brief key: cải tạo nhà 1 tầng thành 2 tầng", meta: "Claude · Ngọc Anh · 18 bình luận · Opus 5.5 · hạn 10/12", state: "Agent hỏi lại", tone: "amber" },
-    { code: "KH07-8", name: "Báo brief và bài mới được duyệt", meta: "Claude · Ngọc Anh · 10 bình luận · Opus 5.5 · hạn 08/12", state: "Agent hỏi lại", tone: "amber" },
+    { code: "KH07-7", name: "01 · Bài đăng mạng xã hội hằng tuần", meta: "Trong kế hoạch, chưa giao · Người phụ trách D · hạn 08/12", state: "Cần làm", tone: "zinc" },
+    { code: "KH07-26.1", name: "Brief 15 bài (tuần 14–18/12)", meta: "Trong kế hoạch, chưa giao · Người phụ trách D · hạn 18/12", state: "Cần làm", tone: "zinc" },
+    { code: "KH07-26.2", name: "Đăng 15 bài lên web (tuần 14–18/12)", meta: "Trong kế hoạch, chưa giao · Người phụ trách D · hạn 18/12", state: "Cần làm", tone: "zinc" },
+    { code: "KH07-19", name: "brief key: cải tạo nhà 1 tầng thành 2 tầng", meta: "Claude · Người phụ trách D · 18 bình luận · Opus 5.5 · hạn 10/12", state: "Agent hỏi lại", tone: "amber" },
+    { code: "KH07-8", name: "Báo brief và bài mới được duyệt", meta: "Claude · Người phụ trách D · 10 bình luận · Opus 5.5 · hạn 08/12", state: "Agent hỏi lại", tone: "amber" },
     { code: "KH07-3", name: "Đăng bài lên website", meta: "Claude · Thái Doãn Kiên · 2 bình luận · hạn 04/11", state: "Chờ duyệt", tone: "violet" },
   ];
 
@@ -619,7 +619,7 @@ export function KpiView() {
             <tr>
               <Th>STT</Th>
               <Th>Số hợp đồng</Th>
-              <Th>PIC</Th>
+              <Th>Người phụ trách</Th>
               <Th>Loại</Th>
               <Th>Giai đoạn</Th>
               <Th>Cảnh báo</Th>
@@ -672,18 +672,18 @@ export function KpiView() {
 export function ReportView() {
   const marks: Record<number, { name: string; tone: string }[]> = {
     1: [{ name: "SUOFEIYA", tone: "red" }],
-    23: [{ name: "DAKHIEN duy trì", tone: "zinc" }],
+    23: [{ name: "DA-A duy trì", tone: "zinc" }],
     24: [
-      { name: "KGIN 2026 duy trì", tone: "zinc" },
-      { name: "KGIN · GĐ3", tone: "violet" },
+      { name: "DA-C 2026 duy trì", tone: "zinc" },
+      { name: "DA-C · GĐ3", tone: "violet" },
     ],
     28: [
-      { name: "HOBI", tone: "zinc" },
-      { name: "HOBI (GEO)", tone: "zinc" },
+      { name: "DA-D", tone: "zinc" },
+      { name: "Dự án D (GEO)", tone: "zinc" },
     ],
     30: [
-      { name: "DUGARCO (WEBSITE)", tone: "zinc" },
-      { name: "DUGARCO 2026", tone: "zinc" },
+      { name: "DA-B (WEBSITE)", tone: "zinc" },
+      { name: "DA-B 2026", tone: "zinc" },
     ],
   };
   const offset = 1; // 01/12/2026 rơi vào thứ 3
@@ -749,7 +749,7 @@ export function ReportView() {
           <Icon name="alert" className="h-4 w-4 shrink-0 text-ember-600 dark:text-ember-400" />
           <div className="min-w-0 flex-1">
             <div className="text-[13px] font-medium text-zinc-900 dark:text-zinc-50">SUOFEIYA</div>
-            <div className="text-[12px] text-zinc-500 dark:text-zinc-400">Hoàng Hải · hạn 01/12</div>
+            <div className="text-[12px] text-zinc-500 dark:text-zinc-400">Người phụ trách A · hạn 01/12</div>
           </div>
           <button className="rounded-lg border border-ask-200 px-2.5 py-1.5 text-[12px] font-medium text-ask-700 dark:border-ask-500/30 dark:text-ask-300">
             Xem ngày
@@ -775,12 +775,12 @@ export function ProjectHeader({ active }: { active: string }) {
     <div className="mb-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 sm:text-2xl">Hobi</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 sm:text-2xl">Dự án D</h1>
           <p className="mt-1 text-[13px] text-zinc-500 dark:text-zinc-400">
             Mã khách <span className="font-mono text-ask-600 dark:text-ask-400">kh0007</span> · Kho seodo-khach-kh0007
           </p>
           <p className="text-[13px] text-zinc-500 dark:text-zinc-400">
-            Sàn gỗ · Phụ trách: <span className="font-medium text-zinc-700 dark:text-zinc-200">Hương Giang</span> · Đầu mối: (Bà) Trần Thị Thảo
+            Sàn gỗ · Phụ trách: <span className="font-medium text-zinc-700 dark:text-zinc-200">Người phụ trách C</span> · Đầu mối: (Bà) Trần Thị Thảo
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

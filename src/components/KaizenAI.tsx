@@ -12,7 +12,7 @@ import { useAuth, quyen } from '../lib/auth'
 import { useQuery } from '../hooks/useQuery'
 import * as Q from '../lib/queries'
 import type { BaiHoc } from '../lib/database.types'
-import { DangTai, Loi, BangDemo } from './TrangThai'
+import { DangTai, Loi } from './TrangThai'
 
 const NHAN_QUET: Record<string, string> = {
   dang_chay: 'Đang chạy', xong: 'Xong', loi: 'Hỏng', bo_qua: 'Bỏ qua',
@@ -85,7 +85,6 @@ export function KaizenAIView() {
   if (demo) {
     return (
       <div>
-        <BangDemo />
         <p className="text-[13px] text-zinc-600 dark:text-zinc-300">
           Kaizen AI cần dữ liệu thật từ Supabase.
         </p>

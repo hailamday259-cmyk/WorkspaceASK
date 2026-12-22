@@ -20,7 +20,7 @@ const Ctx = createContext<AuthState | null>(null)
 const NGUOI_DEMO: Nguoi = {
   id: '00000000-0000-0000-0000-000000000000',
   email: 'demo@askgroup.vn',
-  ho_ten: 'Lâm Hoàng Hải',
+  ho_ten: 'Người dùng thử',
   vai_tro: 'quan_tri',
   quy_gio_ngay: 6,
   dang_lam_viec: true,
