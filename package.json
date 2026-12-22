@@ -8,7 +8,10 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --noEmit",
     "preview": "vite preview",
-    "test:scheduler": "esbuild src/lib/__tests__/scheduler.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/sched.mjs && node node_modules/.tmp/sched.mjs"
+    "test:scheduler": "esbuild src/lib/__tests__/scheduler.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/sched.mjs && node node_modules/.tmp/sched.mjs",
+    "test:agent": "esbuild src/lib/__tests__/docTiengViet.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/agent.mjs && node node_modules/.tmp/agent.mjs",
+    "test": "npm run test:scheduler && npm run test:agent",
+    "sync:agent": "node scripts/sync-agent-schema.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",

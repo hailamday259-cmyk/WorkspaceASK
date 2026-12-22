@@ -1,0 +1,212 @@
+/** Kiểm parser tiếng Việt. Chạy: npm run test:agent */
+
+import { docCau, docNgay } from '../agent/docTiengViet'
+import { kiemYDinh } from '../agent/yDinh'
+import type { YDinhTaoViec } from '../agent/yDinh'
+
+let pass = 0, fail = 0
+const loi: string[] = []
+function test(ten: string, fn: () => void) {
+  try { fn(); pass++; console.log(`  PASS  ${ten}`) }
+  catch (e) {
+    fail++
+    const m = e instanceof Error ? e.message : String(e)
+    loi.push(`${ten}: ${m}`)
+    console.log(`  FAIL  ${ten}\n        ${m}`)
+  }
+}
+function bang<T>(thuc: T, mong: T, gc = '') {
+  const a = JSON.stringify(thuc), b = JSON.stringify(mong)
+  if (a !== b) throw new Error(`${gc} — nhận ${a}, mong ${b}`)
+}
+function dung(dk: boolean, gc: string) { if (!dk) throw new Error(gc) }
+
+// 2026-12-21 là thứ Hai.
+const T2 = '2026-12-21'
+const viec = (cau: string, homNay = T2) => {
+  const r = docCau(cau, homNay)
+  return r.yDinh[0] as YDinhTaoViec
+}
+
+console.log('\n=== 1. Đọc ngày ===')
+
+test('hôm nay', () => bang(docNgay('làm hôm nay', T2), T2))
+test('ngày mai', () => bang(docNgay('xong ngày mai', T2), '2026-12-22'))
+test('ngày dd/mm', () => bang(docNgay('trước 25/12', T2), '2026-12-25'))
+test('ngày dd/mm/yyyy', () => bang(docNgay('hạn 05/01/2027', T2), '2027-01-05'))
+test('ngày đã qua trong năm thì hiểu là năm sau', () =>
+  bang(docNgay('trước 05/01', T2), '2027-01-05'))
+test('thứ 6 tuần này', () => bang(docNgay('trước thứ 6', T2), '2026-12-25'))
+test('thứ 2 khi hôm nay là thứ 2 = thứ 2 tới', () =>
+  bang(docNgay('thứ 2', T2), '2026-12-28'))
+test('chủ nhật', () => bang(docNgay('chủ nhật', T2), '2026-12-27'))
+test('thứ 4 tuần sau', () => bang(docNgay('thứ 4 tuần sau', T2), '2026-12-30'))
+test('cuối tuần này = thứ Sáu', () => bang(docNgay('cuối tuần này', T2), '2026-12-25'))
+test('tuần sau (không nói thứ) = hết thứ Sáu tuần sau', () =>
+  bang(docNgay('tuần sau', T2), '2027-01-01'))
+test('cuối tháng', () => bang(docNgay('cuối tháng', T2), '2026-12-31'))
+test('không có mốc nào thì trả null, KHÔNG đoán bừa', () =>
+  bang(docNgay('viết bài cho Hobi', T2), null))
+test('ngày vô lý 45/13 bị bỏ qua', () =>
+  bang(docNgay('ngày 45/13', T2), null))
+test('đọc ngày không phụ thuộc dấu tiếng Việt', () =>
+  bang(docNgay('truoc thu 6', T2), '2026-12-25'))
+
+console.log('\n=== 2. Giao việc ===')
+
+test('câu cơ bản: việc + dự án + hạn', () => {
+  const v = viec('viết 3 bài cho Hobi trước thứ 6')
+  bang(v.loai, 'tao_viec')
+  bang(v.so_luong, 3)
+  bang(v.du_an, 'Hobi')
+  bang(v.han, '2026-12-25')
+  dung(v.ten.toLowerCase().includes('viết'), `tên việc lạ: ${v.ten}`)
+})
+
+test('số lượng viết bằng chữ', () => bang(viec('viết năm bài cho Hobi').so_luong, 5))
+test('không nói số lượng thì là 1', () => bang(viec('audit technical cho KGIN').so_luong, 1))
+test('số lượng vô lý bị chặn', () => bang(viec('viết 999 bài cho Hobi').so_luong, 1))
+
+test('giờ nói thẳng được nhận', () => {
+  bang(viec('viết bài cho Hobi mất 4 giờ').gio_uoc, 4)
+  bang(viec('audit cho KGIN 8h').gio_uoc, 8)
+})
+test('không nói giờ thì để null, KHÔNG bịa', () =>
+  bang(viec('viết bài cho Hobi').gio_uoc, null))
+
+test('"gấp" thành ưu tiên 1', () => bang(viec('viết bài gấp cho Hobi').uu_tien, 1))
+test('"không gấp" thành ưu tiên 5', () => bang(viec('viết bài cho Hobi, không gấp').uu_tien, 5))
+test('không nói độ gấp thì null', () => bang(viec('viết bài cho Hobi').uu_tien, null))
+
+test('tên dự án không nuốt cả câu phía sau', () => {
+  const v = viec('viết bài cho Hobi trước ngày mai')
+  bang(v.du_an, 'Hobi')
+})
+test('không nói dự án thì null', () => bang(viec('viết 2 bài').du_an, null))
+test('"cho tôi" không bị nhận nhầm là dự án', () =>
+  bang(viec('viết bài cho tôi').du_an, null))
+
+test('tên việc bỏ được phần thời gian và số lượng', () => {
+  const v = viec('viết 3 bài cho Hobi trước 25/12')
+  dung(!/25\/12/.test(v.ten), `tên còn ngày: ${v.ten}`)
+  dung(!/\b3\b/.test(v.ten), `tên còn số lượng: ${v.ten}`)
+  dung(!/hobi/i.test(v.ten), `tên còn tên dự án: ${v.ten}`)
+})
+
+console.log('\n=== 3. Xếp lại lịch ===')
+
+test('"xếp lại lịch" ra đúng ý định', () => {
+  const r = docCau('xếp lại lịch cho tôi', T2)
+  bang(r.yDinh[0].loai, 'xep_lai_lich')
+})
+test('"lên lịch tuần này" cũng vậy', () =>
+  bang(docCau('lên lịch tuần này', T2).yDinh[0].loai, 'xep_lai_lich'))
+test('xếp lại cho một dự án', () => {
+  const r = docCau('xếp lại lịch dự án Hobi', T2)
+  const y = r.yDinh[0] as { loai: string; du_an?: string | null }
+  bang(y.loai, 'xep_lai_lich')
+  bang(y.du_an, 'Hobi')
+})
+
+console.log('\n=== 4. Báo nghỉ ===')
+
+test('báo nghỉ có ngày', () => {
+  const r = docCau('tôi xin nghỉ thứ 5', T2)
+  const y = r.yDinh[0] as { loai: string; tu_ngay?: string }
+  bang(y.loai, 'bao_nghi')
+  bang(y.tu_ngay, '2026-12-24')
+})
+test('báo nghỉ không có ngày thì hỏi lại, không đoán', () => {
+  const r = docCau('tôi xin nghỉ', T2)
+  bang(r.yDinh[0].loai, 'khong_hieu')
+})
+
+console.log('\n=== 5. Thà không hiểu còn hơn đoán sai ===')
+
+test('câu rỗng', () => bang(docCau('   ', T2).yDinh[0].loai, 'khong_hieu'))
+test('câu tán gẫu không thành việc', () => {
+  for (const cau of ['hello', 'bạn khoẻ không', 'ok', 'cảm ơn nhé', 'thời tiết hôm nay thế nào']) {
+    bang(docCau(cau, T2).yDinh[0].loai, 'khong_hieu', `"${cau}" phải là khong_hieu`)
+  }
+})
+test('khong_hieu luôn kèm lý do đọc được', () => {
+  const r = docCau('abcxyz', T2)
+  const y = r.yDinh[0] as { loai: string; ly_do?: string }
+  dung(!!y.ly_do && y.ly_do.length > 8, 'lý do phải nói được điều gì')
+})
+
+console.log('\n=== 6. Kết quả ổn định ===')
+
+test('chạy hai lần cho kết quả giống hệt', () => {
+  const a = docCau('viết 3 bài cho Hobi trước thứ 6', T2)
+  const b = docCau('viết 3 bài cho Hobi trước thứ 6', T2)
+  bang(JSON.stringify(a), JSON.stringify(b))
+})
+test('tóm tắt nói lại để xác nhận, không nói đã làm xong', () => {
+  const r = docCau('viết 3 bài cho Hobi trước thứ 6', T2)
+  dung(!/đã (tạo|xong|làm)/i.test(r.tomTat), `tóm tắt hứa hẹn: ${r.tomTat}`)
+  dung(r.tomTat.length > 5, 'tóm tắt quá ngắn')
+})
+test('luôn đánh dấu nguồn là luật', () =>
+  bang(docCau('viết bài cho Hobi', T2).nguon, 'luat'))
+
+console.log('\n=== 7. Kiểm dữ liệu LLM trả về ===')
+
+const y1 = (tho: unknown[]) => kiemYDinh(tho)[0] as Record<string, unknown>
+const tv = (them: Record<string, unknown>) => [{ loai: 'tao_viec', ten: 'X', ...them }]
+
+test('số lượng âm về 1', () => bang(y1(tv({ so_luong: -5 })).so_luong, 1))
+test('số lượng 0 về 1', () => bang(y1(tv({ so_luong: 0 })).so_luong, 1))
+test('số lượng khổng lồ bị kẹp xuống 50', () =>
+  bang(y1(tv({ so_luong: 9999 })).so_luong, 50))
+test('số lượng lẻ bị làm tròn xuống', () => bang(y1(tv({ so_luong: 3.7 })).so_luong, 3))
+
+test('giờ âm thành null chứ không âm', () => bang(y1(tv({ gio_uoc: -3 })).gio_uoc, null))
+test('giờ vô lý bị kẹp', () => bang(y1(tv({ gio_uoc: 1e9 })).gio_uoc, 200))
+
+test('ưu tiên ngoài 1-5 bị bỏ', () => {
+  bang(y1(tv({ uu_tien: 99 })).uu_tien, null)
+  bang(y1(tv({ uu_tien: 0 })).uu_tien, null)
+  bang(y1(tv({ uu_tien: 2 })).uu_tien, 2)
+})
+
+test('ngày không đúng khuôn bị bỏ, KHÔNG đoán', () => {
+  bang(y1(tv({ han: 'thứ hai' })).han, null)
+  bang(y1(tv({ han: '2026-13-45' })).han, '2026-13-45', 'khuôn đúng thì giữ, DB sẽ từ chối')
+  bang(y1(tv({ han: '2026-12-25' })).han, '2026-12-25')
+})
+
+test('tên việc rỗng thành khong_hieu chứ không tạo việc trắng', () => {
+  const r = kiemYDinh([{ loai: 'tao_viec', ten: '   ' }])
+  bang(r[0].loai, 'khong_hieu')
+})
+
+test('loại ý định lạ bị bỏ hẳn', () => {
+  bang(kiemYDinh([{ loai: 'xoa_het_du_lieu' }]).length, 0)
+  bang(kiemYDinh([{ loai: 'bay_gio_an_trua', ten: 'X' }]).length, 0)
+})
+
+test('đầu vào không phải mảng không làm vỡ', () => {
+  bang(kiemYDinh(null).length, 0)
+  bang(kiemYDinh('rác').length, 0)
+  bang(kiemYDinh({ loai: 'tao_viec' }).length, 0)
+  bang(kiemYDinh([null, undefined, 42, 'x']).length, 0)
+})
+
+test('báo nghỉ ngày ngược bị đảo lại thay vì từ chối', () => {
+  const r = kiemYDinh([{ loai: 'bao_nghi', tu_ngay: '2026-12-30', den_ngay: '2026-12-25' }])
+  const y = r[0] as { tu_ngay: string; den_ngay: string }
+  bang(y.tu_ngay, '2026-12-25')
+  bang(y.den_ngay, '2026-12-30')
+})
+
+test('báo nghỉ thiếu ngày thành khong_hieu', () =>
+  bang(kiemYDinh([{ loai: 'bao_nghi', tu_ngay: 'mai' }])[0].loai, 'khong_hieu'))
+
+test('chỉ có tu_ngay thì den_ngay bằng tu_ngay', () => {
+  const y = kiemYDinh([{ loai: 'bao_nghi', tu_ngay: '2026-12-25' }])[0] as { den_ngay: string }
+  bang(y.den_ngay, '2026-12-25')
+})
+
+console.log(`\n===== ${pass} pass / ${fail} fail =====`)
+if (fail) { console.log('\nLỗi:'); loi.forEach(l => console.log(' - ' + l)); process.exit(1) }

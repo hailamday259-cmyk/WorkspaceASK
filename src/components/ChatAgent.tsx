@@ -1,0 +1,256 @@
+/**
+ * Chat với agent, nối dữ liệu thật.
+ *
+ * Luồng một lượt: gõ câu → hiểu → dựng việc và chạy thử lịch → NGƯỜI XÁC
+ * NHẬN → ghi việc và gửi đề xuất → quản lý duyệt thì lịch mới đổi.
+ *
+ * Hai chốt chặn, cố ý: agent không tự ghi khi chưa ai gật, và việc có ghi rồi
+ * thì lịch vẫn phải qua người duyệt.
+ */
+
+import { useEffect, useRef, useState } from 'react'
+import { useAuth } from '../lib/auth'
+import { chayYDinh, ganVaoLich, hieuCau, type KetQuaChay } from '../lib/agent/chay'
+import { NHAN_CANH_BAO } from '../lib/lapLich'
+import { nhanNgay } from '../lib/ngay'
+import { Icon } from './generated/seodoUi'
+
+type Luot =
+  | { ai: 'nguoi'; chu: string }
+  | { ai: 'agent'; chu: string; kq?: KetQuaChay; xong?: string; loi?: boolean }
+
+const GOI_Y = [
+  'viết 3 bài cho Hobi trước thứ 6',
+  'audit technical cho KGIN, 8 giờ',
+  'xếp lại lịch tuần này',
+  'tôi xin nghỉ thứ 5',
+]
+
+export function ChatAgentView() {
+  const { toi } = useAuth()
+  const [luot, setLuot] = useState<Luot[]>([])
+  const [nhap, setNhap] = useState('')
+  const [dangChay, setDangChay] = useState(false)
+  const [dangGhi, setDangGhi] = useState<number | null>(null)
+  const cuoi = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    cuoi.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [luot, dangChay])
+
+  async function gui(cauVao?: string) {
+    const cau = (cauVao ?? nhap).trim()
+    if (!cau || !toi || dangChay) return
+    setNhap('')
+    setLuot((x) => [...x, { ai: 'nguoi', chu: cau }])
+    setDangChay(true)
+    try {
+      const hieu = await hieuCau(cau)
+      const kq = await chayYDinh(hieu, toi.id)
+      setLuot((x) => [...x, { ai: 'agent', chu: kq.tomTat, kq }])
+    } catch (e) {
+      setLuot((x) => [
+        ...x,
+        { ai: 'agent', chu: e instanceof Error ? e.message : 'Có lỗi xảy ra.', loi: true },
+      ])
+    } finally {
+      setDangChay(false)
+    }
+  }
+
+  async function xacNhan(i: number) {
+    const l = luot[i]
+    if (l.ai !== 'agent' || !l.kq || !toi) return
+    setDangGhi(i)
+    try {
+      const bao = await ganVaoLich(l.kq, toi.id)
+      setLuot((x) => x.map((y, j) => (j === i ? { ...y, xong: bao } : y)))
+    } catch (e) {
+      setLuot((x) => [
+        ...x,
+        { ai: 'agent', chu: e instanceof Error ? e.message : 'Ghi không thành công.', loi: true },
+      ])
+    } finally {
+      setDangGhi(null)
+    }
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pb-4">
+        {luot.length === 0 && (
+          <div className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
+            <h2 className="text-[15px] font-semibold">Nói việc cần làm, bằng tiếng Việt bình thường</h2>
+            <p className="mt-1.5 text-[13px] text-zinc-600 dark:text-zinc-300">
+              Agent hiểu câu, dựng việc, chạy thử lịch rồi đưa bạn xem. Không có gì
+              được ghi khi bạn chưa bấm xác nhận, và lịch chỉ đổi sau khi quản lý duyệt.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {GOI_Y.map((g) => (
+                <button
+                  key={g}
+                  onClick={() => void gui(g)}
+                  className="rounded-full border border-zinc-200 px-3 py-1.5 text-[12.5px] text-zinc-600 transition hover:border-ask-400 hover:text-ask-700 dark:border-zinc-700 dark:text-zinc-300"
+                >
+                  {g}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {luot.map((l, i) =>
+          l.ai === 'nguoi' ? (
+            <div key={i} className="flex justify-end">
+              <div className="max-w-[80%] rounded-2xl rounded-br-sm bg-ask-600 px-4 py-2.5 text-[13.5px] text-white">
+                {l.chu}
+              </div>
+            </div>
+          ) : (
+            <TraLoi
+              key={i}
+              luot={l}
+              dangGhi={dangGhi === i}
+              xacNhan={() => void xacNhan(i)}
+            />
+          ),
+        )}
+
+        {dangChay && (
+          <div className="flex items-center gap-2 text-[13px] text-zinc-500">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-ask-500" />
+            Đang đọc câu và chạy thử lịch…
+          </div>
+        )}
+        <div ref={cuoi} />
+      </div>
+
+      <footer className="border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <textarea
+          value={nhap}
+          onChange={(e) => setNhap(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault()
+              void gui()
+            }
+          }}
+          rows={2}
+          placeholder="Ví dụ: viết 3 bài cho Hobi trước thứ 6"
+          className="w-full resize-none rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-[13.5px] outline-none transition focus:border-ask-400 focus:ring-2 focus:ring-ask-100 dark:border-zinc-700 dark:bg-zinc-900"
+        />
+        <div className="mt-2 flex items-center">
+          <p className="text-[11.5px] text-zinc-400">
+            Agent không tự ghi gì. Bạn xác nhận, rồi quản lý duyệt.
+          </p>
+          <button
+            onClick={() => void gui()}
+            disabled={!nhap.trim() || dangChay}
+            className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-ask-600 px-3.5 py-2 text-[13px] font-medium text-white transition enabled:hover:bg-ask-700 disabled:opacity-40"
+          >
+            <Icon name="send" className="h-3.5 w-3.5" /> Gửi
+          </button>
+        </div>
+      </footer>
+    </div>
+  )
+}
+
+function TraLoi({
+  luot,
+  dangGhi,
+  xacNhan,
+}: {
+  luot: Extract<Luot, { ai: 'agent' }>
+  dangGhi: boolean
+  xacNhan: () => void
+}) {
+  const kq = luot.kq
+  return (
+    <div className="max-w-[90%] space-y-3">
+      <div
+        className={`rounded-2xl rounded-bl-sm border px-4 py-3 text-[13.5px] ${
+          luot.loi
+            ? 'border-ember-200 bg-ember-50 text-ember-900 dark:border-ember-900 dark:bg-ember-950/40 dark:text-ember-200'
+            : 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900'
+        }`}
+      >
+        <p>{luot.chu}</p>
+
+        {kq && (
+          <p className="mt-1.5 text-[11.5px] text-zinc-400">
+            {kq.nguon === 'llm' ? 'Hiểu bằng Claude' : 'Hiểu bằng bộ luật'}
+          </p>
+        )}
+
+        {kq?.canhBao && (
+          <p className="mt-2 rounded-lg bg-gold-50 px-3 py-2 text-[12px] text-gold-900 dark:bg-gold-950/30 dark:text-gold-200">
+            {kq.canhBao}
+          </p>
+        )}
+
+        {kq?.hoiLai.map((h, i) => (
+          <p
+            key={i}
+            className="mt-2 rounded-lg bg-zinc-50 px-3 py-2 text-[12.5px] text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+          >
+            {h}
+          </p>
+        ))}
+      </div>
+
+      {kq && (kq.viecMoi.length > 0 || kq.baoNghi.length > 0 || kq.lichThu) && (
+        <div className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+          {kq.viecMoi.length > 0 && (
+            <>
+              <h3 className="text-[12.5px] font-semibold text-zinc-700 dark:text-zinc-200">
+                Việc sẽ tạo ({kq.viecMoi.length})
+              </h3>
+              <ul className="mt-2 space-y-1">
+                {kq.viecMoi.map((v, i) => (
+                  <li key={i} className="flex items-baseline gap-2 text-[12.5px]">
+                    <span>{v.ten}</span>
+                    <span className="text-zinc-400">{v.gio_uoc}h</span>
+                    {v.han && <span className="text-zinc-400">hạn {nhanNgay(v.han)}</span>}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          {kq.baoNghi.map((n, i) => (
+            <p key={i} className="text-[12.5px]">
+              Ghi nghỉ {nhanNgay(n.tu_ngay)}
+              {n.den_ngay !== n.tu_ngay && ` → ${nhanNgay(n.den_ngay)}`}
+            </p>
+          ))}
+
+          {kq.lichThu && kq.lichThu.canhBao.length > 0 && (
+            <ul className="mt-3 space-y-1 rounded-xl bg-gold-50 p-3 dark:bg-gold-950/30">
+              {kq.lichThu.canhBao.slice(0, 5).map((c, i) => (
+                <li key={i} className="text-[12px] text-gold-900 dark:text-gold-200">
+                  <span className="font-medium">{NHAN_CANH_BAO[c.loai] ?? c.loai}:</span>{' '}
+                  {c.thong_diep}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {luot.xong ? (
+            <p className="mt-3 rounded-lg bg-ask-50 px-3 py-2 text-[12.5px] text-ask-800 dark:bg-ask-950 dark:text-ask-200">
+              {luot.xong}
+            </p>
+          ) : (
+            <button
+              onClick={xacNhan}
+              disabled={dangGhi}
+              className="mt-3 rounded-lg bg-ask-600 px-3.5 py-2 text-[13px] font-medium text-white transition hover:bg-ask-700 disabled:opacity-50"
+            >
+              {dangGhi ? 'Đang ghi…' : 'Xác nhận và gửi duyệt'}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

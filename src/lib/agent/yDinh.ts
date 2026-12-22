@@ -1,0 +1,219 @@
+/**
+ * Ý định — thứ mà một câu chat được dịch ra trước khi hệ thống làm gì đó.
+ *
+ * Cùng một hình dạng dùng cho hai đường hiểu câu:
+ *   - docTiengViet.ts: luật thuần, chạy ngay, không tốn tiền, không cần mạng
+ *   - Edge Function agent: gọi Claude khi câu phức tạp hơn luật
+ *
+ * Nhờ dùng chung hình dạng, phần sau (dựng việc → xếp lịch → đề xuất) không
+ * cần biết câu được hiểu bằng cách nào, và test được mà không cần LLM.
+ */
+
+import type { Ngay } from '../ngay'
+
+export type LoaiYDinh = 'tao_viec' | 'xep_lai_lich' | 'bao_nghi' | 'khong_hieu'
+
+export interface YDinhTaoViec {
+  loai: 'tao_viec'
+  ten: string
+  /** Tạo mấy việc giống nhau. "viết 5 bài" → 5. */
+  so_luong: number
+  /** Tên hoặc mã dự án như người dùng nói; khớp với DB sau. */
+  du_an?: string | null
+  /** Tên người như người dùng nói; null = để bộ xếp lịch tự chọn. */
+  nguoi?: string | null
+  han?: Ngay | null
+  som_nhat?: Ngay | null
+  /** Giờ cho MỘT việc. null = tra định mức, không có thì báo thiếu. */
+  gio_uoc?: number | null
+  uu_tien?: number | null
+}
+
+export interface YDinhXepLai {
+  loai: 'xep_lai_lich'
+  du_an?: string | null
+}
+
+export interface YDinhBaoNghi {
+  loai: 'bao_nghi'
+  tu_ngay: Ngay
+  den_ngay: Ngay
+  ly_do?: string | null
+  /** null = người đang chat. */
+  nguoi?: string | null
+}
+
+export interface YDinhKhongHieu {
+  loai: 'khong_hieu'
+  ly_do: string
+}
+
+export type YDinh = YDinhTaoViec | YDinhXepLai | YDinhBaoNghi | YDinhKhongHieu
+
+export interface KetQuaHieu {
+  yDinh: YDinh[]
+  /** Nói lại bằng lời cho người dùng xác nhận trước khi làm. */
+  tomTat: string
+  /** 'luat' = parser thuần, 'llm' = Claude qua Edge Function. */
+  nguon: 'luat' | 'llm'
+}
+
+/* ------------------------------------------------- lược đồ cho Claude */
+/* DUNG-CHUNG-BAT-DAU — phần giữa hai mốc này được sao sang
+   supabase/functions/_shared/yDinh.ts bằng `npm run sync:agent`.
+   Edge Function chạy trên Deno nên không nhập được từ src/, và lược đồ phải
+   giống hệt hai bên, nếu không Claude trả về một hình dạng mà app không đọc. */
+
+/**
+ * JSON Schema cho structured output. Để riêng ở đây, cạnh kiểu TypeScript,
+ * để hai thứ không trôi xa nhau — Edge Function nhập chính file này.
+ */
+export const LUOC_DO_YDINH = {
+  type: 'object',
+  properties: {
+    tom_tat: {
+      type: 'string',
+      description:
+        'Một câu tiếng Việt nói lại điều người dùng muốn, để họ xác nhận. ' +
+        'Không hứa hẹn, không nói đã làm xong.',
+    },
+    y_dinh: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          loai: {
+            type: 'string',
+            enum: ['tao_viec', 'xep_lai_lich', 'bao_nghi', 'khong_hieu'],
+          },
+          ten: { type: ['string', 'null'], description: 'Tên việc, với tao_viec' },
+          so_luong: { type: ['integer', 'null'], description: 'Số việc giống nhau, mặc định 1' },
+          du_an: { type: ['string', 'null'], description: 'Tên hoặc mã dự án như người dùng nói' },
+          nguoi: { type: ['string', 'null'], description: 'Tên người; null nếu không nói rõ' },
+          han: { type: ['string', 'null'], description: 'Hạn, dạng YYYY-MM-DD' },
+          som_nhat: { type: ['string', 'null'], description: 'Không bắt đầu trước ngày này, YYYY-MM-DD' },
+          gio_uoc: { type: ['number', 'null'], description: 'Giờ cho MỘT việc; null nếu người dùng không nói' },
+          uu_tien: { type: ['integer', 'null'], description: '1 gấp nhất đến 5 thong thả' },
+          tu_ngay: { type: ['string', 'null'], description: 'Với bao_nghi, YYYY-MM-DD' },
+          den_ngay: { type: ['string', 'null'], description: 'Với bao_nghi, YYYY-MM-DD' },
+          ly_do: { type: ['string', 'null'] },
+        },
+        required: [
+          'loai', 'ten', 'so_luong', 'du_an', 'nguoi', 'han', 'som_nhat',
+          'gio_uoc', 'uu_tien', 'tu_ngay', 'den_ngay', 'ly_do',
+        ],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['tom_tat', 'y_dinh'],
+  additionalProperties: false,
+} as const
+
+export const LOI_HE_THONG = `Bạn dịch câu tiếng Việt của nhân viên một công ty SEO thành ý định có cấu trúc.
+Bạn KHÔNG xếp lịch và KHÔNG hứa hẹn gì — có một bộ xếp lịch riêng lo việc đó,
+và mọi thay đổi còn phải qua người duyệt.
+
+Quy tắc:
+- Chỉ ghi lại điều người dùng NÓI. Không bịa thêm giờ, hạn, người làm hay dự án.
+- Không biết giờ thì để gio_uoc null; hệ thống sẽ tra định mức.
+- Ngày luôn viết dạng YYYY-MM-DD, tính theo ngày hôm nay được cho trong câu hỏi.
+- "tuần sau" nghĩa là thứ Hai đến Chủ nhật của tuần kế tiếp.
+- Câu mơ hồ hoặc nằm ngoài bốn loại trên thì trả về khong_hieu kèm lý do ngắn,
+  đừng đoán bừa.
+- tom_tat viết như đang nói lại để người dùng gật đầu, ví dụ
+  "Tạo 5 việc viết bài cho Hobi, hạn 25/12" — không viết "đã tạo xong".`
+
+/* DUNG-CHUNG-KET-THUC */
+
+/** Dạng thô Claude trả về, trước khi kiểm. */
+interface YDinhTho {
+  loai?: unknown
+  ten?: unknown
+  so_luong?: unknown
+  du_an?: unknown
+  nguoi?: unknown
+  han?: unknown
+  som_nhat?: unknown
+  gio_uoc?: unknown
+  uu_tien?: unknown
+  tu_ngay?: unknown
+  den_ngay?: unknown
+  ly_do?: unknown
+}
+
+const NGAY_RE = /^\d{4}-\d{2}-\d{2}$/
+
+const chuoi = (v: unknown): string | null =>
+  typeof v === 'string' && v.trim() ? v.trim() : null
+const ngay = (v: unknown): Ngay | null =>
+  typeof v === 'string' && NGAY_RE.test(v) ? v : null
+const so = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isFinite(v) ? v : null
+
+/**
+ * Kiểm và làm sạch thứ Claude trả về.
+ *
+ * Structured output bảo đảm JSON đúng lược đồ, KHÔNG bảo đảm nội dung đúng:
+ * ngày có thể là "thứ hai", số lượng có thể là -3, tên việc có thể rỗng.
+ * Mọi thứ không dùng được bị loại ở đây, không để trôi xuống bộ xếp lịch.
+ */
+export function kiemYDinh(tho: unknown): YDinh[] {
+  if (!Array.isArray(tho)) return []
+  const ra: YDinh[] = []
+
+  for (const o of tho as YDinhTho[]) {
+    if (!o || typeof o !== 'object') continue
+    switch (o.loai) {
+      case 'tao_viec': {
+        const ten = chuoi(o.ten)
+        if (!ten) {
+          ra.push({ loai: 'khong_hieu', ly_do: 'Có việc cần tạo nhưng không rõ tên việc.' })
+          break
+        }
+        const sl = so(o.so_luong)
+        const g = so(o.gio_uoc)
+        const ut = so(o.uu_tien)
+        ra.push({
+          loai: 'tao_viec',
+          ten,
+          // Số lượng vô lý thì về 1, và chặn trần để một câu không đẻ ra 500 việc.
+          so_luong: sl && sl >= 1 ? Math.min(Math.floor(sl), 50) : 1,
+          du_an: chuoi(o.du_an),
+          nguoi: chuoi(o.nguoi),
+          han: ngay(o.han),
+          som_nhat: ngay(o.som_nhat),
+          gio_uoc: g && g > 0 ? Math.min(g, 200) : null,
+          uu_tien: ut && ut >= 1 && ut <= 5 ? Math.round(ut) : null,
+        })
+        break
+      }
+      case 'xep_lai_lich':
+        ra.push({ loai: 'xep_lai_lich', du_an: chuoi(o.du_an) })
+        break
+      case 'bao_nghi': {
+        const tu = ngay(o.tu_ngay)
+        const den = ngay(o.den_ngay) ?? tu
+        if (!tu || !den) {
+          ra.push({ loai: 'khong_hieu', ly_do: 'Có báo nghỉ nhưng không rõ ngày nào.' })
+          break
+        }
+        // Người dùng nói ngược thì đảo lại, đừng bắt họ gõ lại.
+        ra.push({
+          loai: 'bao_nghi',
+          tu_ngay: tu <= den ? tu : den,
+          den_ngay: tu <= den ? den : tu,
+          ly_do: chuoi(o.ly_do),
+          nguoi: chuoi(o.nguoi),
+        })
+        break
+      }
+      case 'khong_hieu':
+        ra.push({ loai: 'khong_hieu', ly_do: chuoi(o.ly_do) ?? 'Không hiểu yêu cầu.' })
+        break
+      default:
+        break
+    }
+  }
+  return ra
+}

@@ -1,0 +1,308 @@
+/**
+ * Điều phối agent: câu chat → ý định → việc → bộ xếp lịch → đề xuất chờ duyệt.
+ *
+ * Không bước nào ghi thẳng vào bảng viec. Agent dừng ở đề xuất; người duyệt
+ * quyết định. Đây là điểm mấu chốt của cả thiết kế: một câu gõ vội lúc 11 giờ
+ * đêm không được phép đảo lịch của cả phòng.
+ */
+
+import { db, coSupabase } from '../supabase'
+import type { Nguoi, DuAn, Viec } from '../database.types'
+import { docCau } from './docTiengViet'
+import { kiemYDinh, type KetQuaHieu, type YDinhTaoViec } from './yDinh'
+import { lapLich, taoDeXuatTuLich, type KetQuaLap } from '../lapLich'
+import { xepLich, type ViecCanXep } from '../scheduler'
+import type { Ngay } from '../ngay'
+
+const homNay = (): Ngay => new Date().toISOString().slice(0, 10)
+
+/* ------------------------------------------------------------- hiểu câu */
+
+/**
+ * Hiểu câu: thử Edge Function (Claude) trước, lui về parser luật nếu không
+ * gọi được. Lui về chứ KHÔNG im lặng bỏ qua — kết quả luôn ghi rõ nguồn, và
+ * giao diện hiện cho người dùng biết câu được hiểu bằng cách nào.
+ */
+export async function hieuCau(cau: string): Promise<KetQuaHieu & { canhBao?: string }> {
+  const nay = homNay()
+  const duPhong = () => docCau(cau, nay)
+
+  if (!coSupabase) return duPhong()
+
+  try {
+    const s = db()
+    const { data, error } = await s.functions.invoke('agent', {
+      body: { cau, hom_nay: nay },
+    })
+    if (error) throw error
+
+    const d = data as { tom_tat?: string; y_dinh?: unknown }
+    const yDinh = kiemYDinh(d.y_dinh)
+    if (!yDinh.length) {
+      return { ...duPhong(), canhBao: 'Claude không hiểu được câu, đã dùng luật thay.' }
+    }
+    return {
+      yDinh,
+      tomTat: d.tom_tat?.trim() || 'Đã hiểu yêu cầu.',
+      nguon: 'llm',
+    }
+  } catch {
+    // Chưa cấu hình khoá, mất mạng, hết hạn mức — đều lui về luật, và nói rõ.
+    return {
+      ...duPhong(),
+      canhBao: 'Chưa gọi được Claude nên câu được đọc bằng bộ luật, chỉ hiểu các mẫu thường gặp.',
+    }
+  }
+}
+
+/* ------------------------------------------------------- khớp tên với DB */
+
+const chuan = (s: string) =>
+  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
+    .toLowerCase().replace(/\s+/g, ' ').trim()
+
+/** Khớp tên người dùng gõ với bản ghi thật. Không chắc thì trả null. */
+function khop<T extends { id: string }>(
+  ten: string | null | undefined,
+  ds: T[],
+  lay: (x: T) => string[],
+): T | null {
+  if (!ten) return null
+  const t = chuan(ten)
+  if (!t) return null
+  const diem = ds
+    .map((x) => {
+      const cac = lay(x).map(chuan).filter(Boolean)
+      if (cac.includes(t)) return { x, d: 3 }
+      if (cac.some((c) => c.startsWith(t) || t.startsWith(c))) return { x, d: 2 }
+      if (cac.some((c) => c.includes(t) || t.includes(c))) return { x, d: 1 }
+      return { x, d: 0 }
+    })
+    .filter((r) => r.d > 0)
+    .sort((a, b) => b.d - a.d)
+  if (!diem.length) return null
+  // Hai bản ghi khớp ngang nhau thì không đoán — để người dùng nói rõ hơn.
+  if (diem.length > 1 && diem[0].d === diem[1].d) return null
+  return diem[0].x
+}
+
+/* -------------------------------------------------------------- kết quả */
+
+export interface ViecMoiTuChat {
+  ten: string
+  du_an_id: string | null
+  nguoi_lam_id: string | null
+  gio_uoc: number
+  han: Ngay | null
+  uu_tien: number
+}
+
+export interface KetQuaChay {
+  tomTat: string
+  nguon: 'luat' | 'llm'
+  canhBao?: string
+  /** Câu hỏi lại người dùng khi thiếu dữ kiện; có cái này thì chưa làm gì cả. */
+  hoiLai: string[]
+  /** Việc sẽ được tạo, chờ người xác nhận. Chưa ghi vào DB. */
+  viecMoi: ViecMoiTuChat[]
+  /** Có cần xếp lại lịch sau khi tạo việc không. */
+  xepLai: boolean
+  /** Ngày nghỉ sẽ ghi, nếu người dùng báo nghỉ. */
+  baoNghi: { tu_ngay: Ngay; den_ngay: Ngay; ly_do: string | null }[]
+  /** Lịch thử, để người dùng xem trước khi gửi duyệt. */
+  lichThu?: KetQuaLap
+}
+
+/**
+ * Dựng việc từ ý định, khớp với dữ liệu thật, rồi chạy thử bộ xếp lịch.
+ * Chưa ghi gì vào DB — tất cả còn trong trình duyệt.
+ */
+export async function chayYDinh(
+  hieu: KetQuaHieu & { canhBao?: string },
+  toiId: string,
+): Promise<KetQuaChay> {
+  const kq: KetQuaChay = {
+    tomTat: hieu.tomTat,
+    nguon: hieu.nguon,
+    canhBao: hieu.canhBao,
+    hoiLai: [],
+    viecMoi: [],
+    xepLai: false,
+    baoNghi: [],
+  }
+
+  const khongHieu = hieu.yDinh.filter((y) => y.loai === 'khong_hieu')
+  for (const y of khongHieu) kq.hoiLai.push(y.ly_do)
+
+  const taoViec = hieu.yDinh.filter((y): y is YDinhTaoViec => y.loai === 'tao_viec')
+  const coXepLai = hieu.yDinh.some((y) => y.loai === 'xep_lai_lich')
+  const nghi = hieu.yDinh.filter((y) => y.loai === 'bao_nghi')
+
+  for (const y of nghi) {
+    kq.baoNghi.push({ tu_ngay: y.tu_ngay, den_ngay: y.den_ngay, ly_do: y.ly_do ?? null })
+  }
+
+  if (!taoViec.length && !coXepLai && !nghi.length) return kq
+  if (!coSupabase) {
+    kq.hoiLai.push('Chưa nối Supabase nên không tra được dự án, định mức và quỹ giờ.')
+    return kq
+  }
+
+  const s = db()
+  const [rNguoi, rDuAn, rDinhMuc] = await Promise.all([
+    s.from('nguoi').select('*').eq('dang_lam_viec', true),
+    s.from('du_an').select('*').eq('dang_chay', true),
+    s.from('dinh_muc_viec').select('*'),
+  ])
+  const dsNguoi = (rNguoi.data ?? []) as Nguoi[]
+  const dsDuAn = (rDuAn.data ?? []) as DuAn[]
+  const dsDinhMuc = rDinhMuc.data ?? []
+
+  for (const y of taoViec) {
+    const duAn = khop(y.du_an, dsDuAn, (d) => [d.ten, d.ma])
+    if (y.du_an && !duAn) {
+      kq.hoiLai.push(
+        `Không tìm thấy dự án «${y.du_an}». Dự án đang chạy: ${
+          dsDuAn.map((d) => d.ten).join(', ') || 'chưa có dự án nào'
+        }.`,
+      )
+      continue
+    }
+
+    const nguoi = khop(y.nguoi, dsNguoi, (n) => [n.ho_ten, n.email.split('@')[0]])
+    if (y.nguoi && !nguoi) {
+      kq.hoiLai.push(`Không rõ «${y.nguoi}» là ai, hoặc có nhiều người trùng tên.`)
+      continue
+    }
+
+    // Giờ: người dùng nói → định mức theo tên việc → chịu, hỏi lại.
+    let gio = y.gio_uoc ?? 0
+    if (!gio) {
+      const dm = khop(y.ten, dsDinhMuc as { id: string; ten: string; ma: string }[],
+        (d) => [d.ten, d.ma])
+      if (dm) gio = Number((dm as unknown as { gio_uoc: number }).gio_uoc)
+    }
+    if (!gio) {
+      kq.hoiLai.push(
+        `Chưa biết «${y.ten}» mất bao nhiêu giờ. Nói rõ số giờ, ` +
+        `hoặc thêm loại việc này vào bảng định mức.`,
+      )
+      continue
+    }
+
+    for (let i = 0; i < y.so_luong; i++) {
+      kq.viecMoi.push({
+        ten: y.so_luong > 1 ? `${y.ten} (${i + 1}/${y.so_luong})` : y.ten,
+        du_an_id: duAn?.id ?? null,
+        nguoi_lam_id: nguoi?.id ?? null,
+        gio_uoc: gio,
+        han: y.han ?? null,
+        uu_tien: y.uu_tien ?? 3,
+      })
+    }
+  }
+
+  kq.xepLai = coXepLai || kq.viecMoi.length > 0
+
+  // Chạy thử lịch để người dùng thấy trước hậu quả, kể cả cảnh báo quá tải.
+  if (kq.xepLai) {
+    try {
+      const nen = await lapLich({})
+      if (kq.viecMoi.length) {
+        // Việc mới chưa có trong DB nên không nằm trong lapLich; ghép vào đây
+        // bằng cách chạy lại bộ xếp lịch với cả hai nhóm.
+        const them: ViecCanXep[] = kq.viecMoi.map((v, i) => ({
+          khoa: `moi-${i}`,
+          ten: v.ten,
+          gio_uoc: v.gio_uoc,
+          nguoi_lam_id: v.nguoi_lam_id ?? toiId,
+          uu_tien: v.uu_tien,
+          han_mong_muon: v.han,
+          du_an_id: v.du_an_id,
+        }))
+        const cu: ViecCanXep[] = nen.viec
+          .filter((x) => !x.treo)
+          .map((x) => ({
+            khoa: x.khoa,
+            ten: x.ten,
+            gio_uoc: x.gio_uoc,
+            nguoi_lam_id: x.nguoi_lam_id,
+            uu_tien: x.uu_tien,
+            han_mong_muon: x.han,
+            du_an_id: x.du_an_id,
+          }))
+        const gop = xepLich([...cu, ...them], {
+          batDau: homNay(),
+          nguoi: dsNguoi
+            .filter((n) => n.vai_tro !== 'chi_xem')
+            .map((n) => ({ id: n.id, ho_ten: n.ho_ten, quy_gio_ngay: Number(n.quy_gio_ngay) })),
+        })
+        kq.lichThu = { ...gop, tenNguoi: nen.tenNguoi, tenDuAn: nen.tenDuAn }
+      } else {
+        kq.lichThu = nen
+      }
+    } catch (e) {
+      kq.hoiLai.push(e instanceof Error ? e.message : 'Không chạy thử được lịch.')
+    }
+  }
+
+  return kq
+}
+
+/**
+ * Người dùng gật đầu: ghi việc mới, ghi ngày nghỉ, rồi gửi lịch đi duyệt.
+ * Việc mới tạo ở trạng thái chưa có lịch; lịch chỉ thành thật sau khi duyệt.
+ */
+export async function ganVaoLich(kq: KetQuaChay, toiId: string): Promise<string> {
+  const s = db()
+  const bao: string[] = []
+
+  if (kq.baoNghi.length) {
+    const dong = kq.baoNghi.flatMap((n) => {
+      const ra: { ngay: Ngay; nguoi_id: string; ly_do: string | null }[] = []
+      for (let d = n.tu_ngay; d <= n.den_ngay; ) {
+        ra.push({ ngay: d, nguoi_id: toiId, ly_do: n.ly_do })
+        const t = new Date(d + 'T00:00:00Z')
+        t.setUTCDate(t.getUTCDate() + 1)
+        d = t.toISOString().slice(0, 10)
+      }
+      return ra
+    })
+    const { error } = await s.from('ngay_nghi').upsert(dong, { onConflict: 'ngay,nguoi_id' })
+    if (error) throw new Error(`Không ghi được ngày nghỉ: ${error.message}`)
+    bao.push(`Đã ghi ${dong.length} ngày nghỉ.`)
+  }
+
+  if (kq.viecMoi.length) {
+    const { data, error } = await s.from('viec').insert(
+      kq.viecMoi.map((v) => ({
+        ten: v.ten,
+        du_an_id: v.du_an_id,
+        nguoi_lam_id: v.nguoi_lam_id ?? toiId,
+        nguoi_tao_id: toiId,
+        gio_uoc: v.gio_uoc,
+        han: v.han,
+        uu_tien: v.uu_tien,
+        tu_agent: true,
+      })),
+    ).select()
+    if (error) throw new Error(`Không tạo được việc: ${error.message}`)
+    bao.push(`Đã tạo ${(data ?? []).length} việc.`)
+  }
+
+  if (kq.xepLai) {
+    const moi = await lapLich({})
+    const { data: hienTai } = await s.from('viec').select('*')
+    const dx = await taoDeXuatTuLich(
+      moi, toiId, kq.tomTat, (hienTai ?? []) as Viec[],
+    )
+    const so = (dx.viec_de_xuat ?? []).length
+    bao.push(
+      so
+        ? `Đã gửi đề xuất ${so} việc đổi lịch, chờ quản lý duyệt.`
+        : 'Lịch không đổi nên không gửi đề xuất nào.',
+    )
+  }
+
+  return bao.join(' ')
+}

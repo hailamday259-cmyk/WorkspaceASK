@@ -101,6 +101,7 @@ Không dependency UI ngoài `react`. Icon vẽ bằng SVG inline.
 | Danh sách dự án | bảng `du_an` + `viec`, tự đếm tiến độ / trễ / chờ duyệt |
 | Badge sidebar | đếm việc thật đang chờ |
 | Xếp lịch | chạy bộ xếp lịch, xem kết quả, gửi duyệt, duyệt |
+| Chat | hiểu câu, dựng việc, chạy thử lịch, gửi duyệt |
 | Thanh trên cùng | tên và vai trò lấy từ bảng `nguoi` |
 
 Các màn còn lại (La bàn, Hướng dẫn, Kaizen, Kho skill, Máy agent, Phòng làm
@@ -151,6 +152,50 @@ chặn ở đúng chỗ đó. Lý do: một thuật toán xếp sai vào giữa 
 việc của cả phòng.
 
 Duyệt là **cập nhật** việc đã có, không tạo việc mới. Duyệt lần hai bị chặn.
+
+## Chat AI Agent
+
+Nói việc cần làm bằng tiếng Việt bình thường; agent hiểu câu, dựng việc, chạy
+thử lịch rồi đưa xem. **Không ghi gì khi chưa bấm xác nhận**, và lịch vẫn phải
+qua người duyệt.
+
+Hai chặng, tách hẳn nhau:
+
+| | Hiểu câu | Xếp lịch |
+|---|---|---|
+| Ai làm | Claude, hoặc bộ luật | code thuần |
+| Vì sao | câu người nói rất đa dạng | ràng buộc phải kiểm chứng được |
+| Hỏng thì sao | lui về bộ luật | không có, đã test 30 ca |
+
+Mô hình ngôn ngữ hiểu câu giỏi nhưng tính ràng buộc tệ. Nên nó chỉ được phép
+dịch câu thành dữ liệu; mọi quyết định "xếp vào ô nào" là code thường.
+
+### Đường lui khi chưa có khoá API
+
+Thiếu `ANTHROPIC_API_KEY` thì Edge Function trả 503 và app **lui về bộ luật**
+trong `src/lib/agent/docTiengViet.ts` — hiểu được câu giao việc, xếp lại lịch
+và báo nghỉ hay gặp, và nói rõ với người dùng rằng câu được đọc bằng luật.
+Không im lặng hỏng, không giả vờ hiểu.
+
+### Không tin dữ liệu LLM trả về
+
+`kiemYDinh()` lọc lại mọi thứ Claude trả: số lượng âm về 1, 9999 kẹp xuống 50,
+giờ âm thành null, ưu tiên 99 bị bỏ, ngày sai khuôn bị bỏ chứ không đoán, tên
+việc rỗng thành câu hỏi lại, loại ý định lạ bị bỏ hẳn. Có test chạy với dữ liệu
+rác cố ý.
+
+```
+src/lib/agent/yDinh.ts         hình dạng ý định + lược đồ cho Claude + lớp kiểm
+src/lib/agent/docTiengViet.ts  đọc câu bằng luật, không cần mạng
+src/lib/agent/chay.ts          điều phối: câu → việc → lịch thử → đề xuất
+supabase/functions/agent/      gọi Claude; khoá API chỉ nằm ở đây
+```
+
+```bash
+npm test   # 30 phép thử bộ xếp lịch + 53 phép thử agent
+```
+
+Triển khai Edge Function và chi phí: xem `supabase/functions/README.md`.
 
 ## Tầng dữ liệu
 

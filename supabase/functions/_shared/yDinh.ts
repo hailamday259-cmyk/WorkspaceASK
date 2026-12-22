@@ -1,0 +1,62 @@
+// SINH TỰ ĐỘNG từ src/lib/agent/yDinh.ts — đừng sửa tay.
+// Chạy lại: npm run sync:agent
+
+/**
+ * JSON Schema cho structured output. Để riêng ở đây, cạnh kiểu TypeScript,
+ * để hai thứ không trôi xa nhau — Edge Function nhập chính file này.
+ */
+export const LUOC_DO_YDINH = {
+  type: 'object',
+  properties: {
+    tom_tat: {
+      type: 'string',
+      description:
+        'Một câu tiếng Việt nói lại điều người dùng muốn, để họ xác nhận. ' +
+        'Không hứa hẹn, không nói đã làm xong.',
+    },
+    y_dinh: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          loai: {
+            type: 'string',
+            enum: ['tao_viec', 'xep_lai_lich', 'bao_nghi', 'khong_hieu'],
+          },
+          ten: { type: ['string', 'null'], description: 'Tên việc, với tao_viec' },
+          so_luong: { type: ['integer', 'null'], description: 'Số việc giống nhau, mặc định 1' },
+          du_an: { type: ['string', 'null'], description: 'Tên hoặc mã dự án như người dùng nói' },
+          nguoi: { type: ['string', 'null'], description: 'Tên người; null nếu không nói rõ' },
+          han: { type: ['string', 'null'], description: 'Hạn, dạng YYYY-MM-DD' },
+          som_nhat: { type: ['string', 'null'], description: 'Không bắt đầu trước ngày này, YYYY-MM-DD' },
+          gio_uoc: { type: ['number', 'null'], description: 'Giờ cho MỘT việc; null nếu người dùng không nói' },
+          uu_tien: { type: ['integer', 'null'], description: '1 gấp nhất đến 5 thong thả' },
+          tu_ngay: { type: ['string', 'null'], description: 'Với bao_nghi, YYYY-MM-DD' },
+          den_ngay: { type: ['string', 'null'], description: 'Với bao_nghi, YYYY-MM-DD' },
+          ly_do: { type: ['string', 'null'] },
+        },
+        required: [
+          'loai', 'ten', 'so_luong', 'du_an', 'nguoi', 'han', 'som_nhat',
+          'gio_uoc', 'uu_tien', 'tu_ngay', 'den_ngay', 'ly_do',
+        ],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['tom_tat', 'y_dinh'],
+  additionalProperties: false,
+} as const
+
+export const LOI_HE_THONG = `Bạn dịch câu tiếng Việt của nhân viên một công ty SEO thành ý định có cấu trúc.
+Bạn KHÔNG xếp lịch và KHÔNG hứa hẹn gì — có một bộ xếp lịch riêng lo việc đó,
+và mọi thay đổi còn phải qua người duyệt.
+
+Quy tắc:
+- Chỉ ghi lại điều người dùng NÓI. Không bịa thêm giờ, hạn, người làm hay dự án.
+- Không biết giờ thì để gio_uoc null; hệ thống sẽ tra định mức.
+- Ngày luôn viết dạng YYYY-MM-DD, tính theo ngày hôm nay được cho trong câu hỏi.
+- "tuần sau" nghĩa là thứ Hai đến Chủ nhật của tuần kế tiếp.
+- Câu mơ hồ hoặc nằm ngoài bốn loại trên thì trả về khong_hieu kèm lý do ngắn,
+  đừng đoán bừa.
+- tom_tat viết như đang nói lại để người dùng gật đầu, ví dụ
+  "Tạo 5 việc viết bài cho Hobi, hạn 25/12" — không viết "đã tạo xong".`

@@ -20,6 +20,7 @@ import { DashboardView } from "./SeodoViewDashboard";
 import { useAuth } from "../../lib/auth";
 import { useViecCuaToi } from "../../hooks/useDuLieu";
 import { XepLichView } from "../XepLich";
+import { ChatAgentView } from "../ChatAgent";
 
 const ICON: Record<string, string> = {
   ...NAV_ICON,
@@ -94,8 +95,8 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
   const VIEWS: Record<string, React.ReactNode> = {
     "trang-chu": <HomeView go={go} explain={explain} onToggleExplain={() => setExplain((e) => !e)} />,
     chat: <ChatView />,
-    "chat-495": <AgentChatView />,
-    "chat-298": <AgentChatView />,
+    "chat-495": demo ? <AgentChatView /> : <ChatAgentView />,
+    "chat-298": demo ? <AgentChatView /> : <ChatAgentView />,
     "viec-cua-toi": <MyTasksView />,
     "du-an": <ProjectListView go={go} />,
     "bang-viec": <PlanView />,
