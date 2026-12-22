@@ -1,8 +1,27 @@
 import { db } from './supabase'
 import { dungLoiNhac } from './loiNhac'
 import type {
-  DeXuatLich, DinhMucViec, DuAn, Kpi, KpiThucTe,
-  Nguoi, ThanhVienDuAn, TrangThaiViec, Viec, ViecDeXuat, YeuCauHoTro, LatViec, NgayNghi, ChuanSkill, BaiHoc, LanQuet, CaiDat, KetQuaModel, DanhGiaKaizen } from './database.types'
+  BaiHoc,
+  CaiDat,
+  ChuanSkill,
+  DanhGiaKaizen,
+  DeXuatLich,
+  DinhMucViec,
+  DuAn,
+  KetQuaModel,
+  Kpi,
+  KpiThucTe,
+  LanQuet,
+  LatViec,
+  NgayNghi,
+  Nguoi,
+  PhienChat,
+  ThanhVienDuAn,
+  TrangThaiViec,
+  Viec,
+  ViecDeXuat,
+  YeuCauHoTro,
+} from './database.types'
 
 /* ----------------------------------------------------------- đọc */
 
@@ -393,4 +412,44 @@ export async function giaoChoAI(
   }
   if ((data as { loi?: string })?.loi) throw new Error((data as { loi: string }).loi)
   return data as KetQuaChayViec
+}
+
+/* ------------------------------------------------- Phiên chat và nhật ký */
+
+export async function layPhienChat(gioiHan = 30): Promise<PhienChat[]> {
+  const { data, error } = await db()
+    .from('phien_chat').select('*').order('sua_luc', { ascending: false }).limit(gioiHan)
+  if (error) throw error
+  return data ?? []
+}
+
+export interface PhienCoDem extends PhienChat {
+  tin_nhan: { count: number }[]
+}
+
+/** Phiên chat kèm số tin nhắn, để màn Phòng làm việc khỏi gọi n+1 lần. */
+export async function layPhienKemDem(gioiHan = 30): Promise<PhienCoDem[]> {
+  const { data, error } = await db()
+    .from('phien_chat').select('*, tin_nhan(count)')
+    .order('sua_luc', { ascending: false }).limit(gioiHan)
+  if (error) throw error
+  return (data ?? []) as PhienCoDem[]
+}
+
+export interface DongNhatKy {
+  id: number
+  bang: string
+  viec_lam: string
+  ban_ghi_id: string | null
+  nguoi_id: string | null
+  boi_agent: boolean
+  tao_luc: string
+}
+
+export async function layNhatKy(gioiHan = 50): Promise<DongNhatKy[]> {
+  const { data, error } = await db()
+    .from('nhat_ky').select('id,bang,viec_lam,ban_ghi_id,nguoi_id,boi_agent,tao_luc')
+    .order('tao_luc', { ascending: false }).limit(gioiHan)
+  if (error) throw error
+  return (data ?? []) as DongNhatKy[]
 }

@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { Badge, Card, Empty, Icon, PageHead, Progress, SectionTitle, Select, Stat, Tabs } from "./seodoUi";
 import { MY_TASKS, SESSIONS } from "./seodoData";
 import { useAuth } from "../../lib/auth";
-import { useDuAn, useViecCuaToi } from "../../hooks/useDuLieu";
+import { useDinhMuc, useDuAn, usePhienChat, useViec, useViecCuaToi } from "../../hooks/useDuLieu";
+import { demViec, phongTheoNhom } from "../../lib/ganDuLieu";
 import { DangTai, Loi } from "../TrangThai";
 import { NopBai } from "../NopBai";
 import * as Q from "../../lib/queries";
@@ -27,6 +28,25 @@ export function HomeView({
   const [model, setModel] = useState("Model mặc định");
   const [agent, setAgent] = useState("Agent tự chọn");
   const [sent, setSent] = useState<string[]>([]);
+
+  // Bốn ô thống kê và danh sách phòng trước đây là hằng số chép tay (0, 2, 0,
+  // 0) — nhìn như số thật. Giờ đếm từ bảng việc.
+  const { demo, toi } = useAuth();
+  const rViec = useViec();
+  const rDuAn = useDuAn();
+  const rDinhMuc = useDinhMuc();
+  const homNay = new Date().toISOString().slice(0, 10);
+  const viecThat = rViec.duLieu ?? [];
+  const dem = demViec(viecThat, homNay);
+  const phong = demo
+    ? HOME_ROOMS
+    : phongTheoNhom(viecThat, rDuAn.duLieu ?? [], rDinhMuc.duLieu ?? []);
+  const xongHomNay = viecThat.filter(
+    (v) => v.trang_thai === "xong" && (v.xong_luc ?? "").slice(0, 10) === homNay,
+  ).length;
+  const choToiDuyet = viecThat.filter(
+    (v) => v.trang_thai === "cho_nguoi" && (!toi || v.nguoi_lam_id === toi.id),
+  ).length;
 
   const samples = [
     "Lên kế hoạch 4 bài SEO tháng này cho dự án Dự án D, giao @content1 bài đầu tiên",
@@ -160,16 +180,21 @@ export function HomeView({
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Agent đang làm" value={0} onClick={() => go("chat")} />
-        <Stat label="Chat của bạn chờ trả lời" value={2} tone="red" onClick={() => go("chat-495")} />
-        <Stat label="Chờ bạn duyệt" value={0} onClick={() => go("viec-cua-toi")} />
-        <Stat label="Việc đã xong hôm nay" value={0} onClick={() => go("chat")} />
+        <Stat label="AI đang chạy" value={demo ? 0 : dem.aiChay} onClick={() => go("chat")} />
+        <Stat
+          label="Việc trễ hạn"
+          value={demo ? 0 : dem.tre}
+          tone={!demo && dem.tre ? "red" : undefined}
+          onClick={() => go("bang-viec")}
+        />
+        <Stat label="Chờ bạn xem" value={demo ? 0 : choToiDuyet} onClick={() => go("viec-cua-toi")} />
+        <Stat label="Việc đã xong hôm nay" value={demo ? 0 : xongHomNay} onClick={() => go("viec-cua-toi")} />
       </div>
 
       <div>
         <SectionTitle title="Các phòng" sub="Phòng đang ngủ — nhắn vào là mở lại, vẫn nhớ chuyện cũ." />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {HOME_ROOMS.map((r, i) => (
+          {phong.map((r, i) => (
             <button
               key={i}
               onClick={() => go("bang-viec")}
@@ -198,9 +223,37 @@ export function HomeView({
 export function ChatView() {
   const [filter, setFilter] = useState("Mọi trạng thái");
   const [q, setQ] = useState("");
-  const list = SESSIONS.filter(
-    (s) => (filter === "Mọi trạng thái" || s.status === filter) && (s.title + s.excerpt).toLowerCase().includes(q.toLowerCase())
+
+  // Bảng phien_chat không có cột trạng thái hay "máy agent" như bản mẫu bịa ra,
+  // nên bộ lọc trạng thái bị bỏ và mỗi phiên hiện số tin nhắn có thật.
+  const { demo } = useAuth();
+  const rPhien = usePhienChat();
+  const rDuAn = useDuAn();
+  const tenDuAn = useMemo(
+    () => new Map((rDuAn.duLieu ?? []).map((d) => [d.id, d.ma])),
+    [rDuAn.duLieu],
   );
+
+  const list = useMemo(() => {
+    if (demo) {
+      return SESSIONS.filter(
+        (s) =>
+          (filter === "Mọi trạng thái" || s.status === filter) &&
+          (s.title + s.excerpt).toLowerCase().includes(q.toLowerCase()),
+      );
+    }
+    return (rPhien.duLieu ?? [])
+      .map((p) => ({
+        id: p.id.slice(0, 8),
+        title: p.tieu_de || "(chưa đặt tên)",
+        status: `${p.tin_nhan?.[0]?.count ?? 0} tin nhắn`,
+        project: (p.du_an_id && tenDuAn.get(p.du_an_id)) || "Không thuộc dự án",
+        time: new Date(p.sua_luc).toLocaleString("vi-VN"),
+        excerpt: "",
+        machine: "",
+      }))
+      .filter((s) => s.title.toLowerCase().includes(q.toLowerCase()));
+  }, [demo, rPhien.duLieu, tenDuAn, filter, q]);
 
   return (
     <div>
@@ -216,11 +269,13 @@ export function ChatView() {
 
       <Card pad={false} className="mb-4 flex flex-wrap items-center gap-2 p-3">
         <Select value="Mọi dự án" onChange={() => {}} options={["Mọi dự án", ...PROJECT_OPTIONS.slice(1)]} />
-        <Select
-          value={filter}
-          onChange={setFilter}
-          options={["Mọi trạng thái", "Agent đang làm", "Chờ bạn", "Chờ duyệt", "Chờ máy agent", "Xong", "Lỗi"]}
-        />
+        {demo && (
+          <Select
+            value={filter}
+            onChange={setFilter}
+            options={["Mọi trạng thái", "Agent đang làm", "Chờ bạn", "Chờ duyệt", "Chờ máy agent", "Xong", "Lỗi"]}
+          />
+        )}
         <div className="relative min-w-[200px] flex-1">
           <Icon name="search" className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
           <input
@@ -232,6 +287,9 @@ export function ChatView() {
         </div>
       </Card>
 
+      {!demo && rPhien.loi && <Loi loi={rPhien.loi} />}
+      {!demo && rPhien.dangTai && <DangTai />}
+
       <div className="space-y-2.5">
         {list.map((s) => (
           <Card key={s.id} className="transition hover:border-zinc-300 dark:hover:border-zinc-700">
@@ -242,18 +300,24 @@ export function ChatView() {
               <Badge>{s.project}</Badge>
               <span className="ml-auto text-[12px] tabular-nums text-zinc-400">{s.time}</span>
             </div>
-            <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-zinc-500 dark:text-zinc-400">{s.excerpt}</p>
-            <div className="mt-2 flex items-center gap-1.5 text-[12px] text-zinc-400">
-              <Icon name="server" className="h-3.5 w-3.5" /> {s.machine}
-            </div>
+            {s.excerpt && (
+              <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-zinc-500 dark:text-zinc-400">{s.excerpt}</p>
+            )}
+            {s.machine && (
+              <div className="mt-2 flex items-center gap-1.5 text-[12px] text-zinc-400">
+                <Icon name="server" className="h-3.5 w-3.5" /> {s.machine}
+              </div>
+            )}
           </Card>
         ))}
         {list.length === 0 && <Empty text="Không có cuộc chat nào khớp bộ lọc." />}
       </div>
 
       <p className="mt-4 text-xs text-zinc-400 dark:text-zinc-500">
-        Phiên được lưu toàn văn. Quản trị và Quản lý xem được phiên của mọi người; Chỉ xem thì chỉ đọc,
-        góp ý và duyệt phiên của người cùng đội.
+        Phiên được lưu toàn văn. Theo luật truy cập đang bật trong cơ sở dữ liệu, mỗi người chỉ
+        đọc được phiên của chính mình; riêng Quản trị đọc được phiên của mọi người. Nếu công ty
+        muốn Quản lý cũng xem được phiên của người trong đội thì phải sửa luật truy cập bảng
+        phien_chat, không phải sửa màn này.
       </p>
     </div>
   );

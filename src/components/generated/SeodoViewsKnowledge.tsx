@@ -1,6 +1,11 @@
 import React, { useMemo, useState } from "react";
 import { Badge, Card, Empty, Icon, PageHead, Progress, SectionTitle, Select, Stat, Tabs, Td, Th } from "./seodoUi";
 import { AGENT_GROUPS, COMPASS, GUIDES, SETUP_PROJECTS, SKILL_SAMPLES, TEACH_QUEUE } from "./seodoData";
+import { quyen, useAuth } from "../../lib/auth";
+import { useBaiHoc, useChuan } from "../../hooks/useDuLieu";
+import * as Q from "../../lib/queries";
+import { ChuaNoi, DangTai, Loi } from "../TrangThai";
+import { chuanThanhThe } from "../../lib/ganDuLieu";
 
 /* --------------------------------------------------------------- Agent */
 
@@ -9,7 +14,7 @@ export function AgentView() {
     <div>
       <PageHead
         title="Agent & Skill"
-        sub="15 agent trong bộ chính · 2 chưa duyệt. «Trợ lý việc» là bot của phần mềm, không phải agent nên không nằm trong danh sách này."
+        sub="Danh sách agent dự kiến. Chưa có bảng agent trong cơ sở dữ liệu nên đây là bố cục mẫu."
       />
       <div className="mb-5 rounded-xl border border-ask-200 bg-ask-50/70 px-4 py-3 text-[13px] text-ask-900 dark:border-ask-500/25 dark:bg-ask-500/10 dark:text-ask-200">
         <Icon name="help" className="mr-1.5 inline h-4 w-4" />
@@ -51,25 +56,52 @@ export function AgentView() {
 export function SkillView() {
   const [agent, setAgent] = useState("Mọi skill");
   const [q, setQ] = useState("");
-  const rows = useMemo(
-    () =>
-      SKILL_SAMPLES.filter(
-        (s) => (agent === "Mọi skill" || s.agent === agent) && (s.name + s.when).toLowerCase().includes(q.toLowerCase())
-      ),
-    [agent, q]
+
+  // Bản mẫu khoe "121 skill trên GitHub". Thật ra kho skill của app nằm ở bảng
+  // chuan_skill, nạp bằng `npm run nap-chuan`, và mỗi bước có bao nhiêu luật là
+  // đếm được từ bảng bai_hoc.
+  const { demo } = useAuth();
+  const rChuan = useChuan();
+  const rBaiHoc = useBaiHoc();
+
+  const the = useMemo(
+    () => chuanThanhThe(rChuan.duLieu ?? [], rBaiHoc.duLieu ?? []),
+    [rChuan.duLieu, rBaiHoc.duLieu],
   );
+  const rows = useMemo(() => {
+    if (demo) {
+      return SKILL_SAMPLES.filter(
+        (s) => (agent === "Mọi skill" || s.agent === agent) && (s.name + s.when).toLowerCase().includes(q.toLowerCase())
+      );
+    }
+    return the
+      .filter((c) => (c.ten + c.ma).toLowerCase().includes(q.toLowerCase()))
+      .map((c) => ({
+        name: c.ma,
+        when: c.ten,
+        agent: `${c.soLuat} luật đang dùng`,
+        state: c.dangDung ? `phiên bản ${c.phienBan}` : "đã tắt",
+      }));
+  }, [demo, the, agent, q]);
   const agents = ["Mọi skill", ...Array.from(new Set(SKILL_SAMPLES.map((s) => s.agent)))];
+
+  const dangDung = the.filter((c) => c.dangDung).length;
+  const tongLuat = the.reduce((n, c) => n + c.soLuat, 0);
 
   return (
     <div>
       <PageHead
         title="Kho skill"
-        sub="121 skill trên GitHub · 118 đã duyệt · 3 chưa duyệt. Agent chỉ dùng được skill có trong tệp agent (dòng skill-dung) trên GitHub."
+        sub="Chuẩn nghề đã nạp vào bảng chuan_skill. Mỗi bước kèm các luật Kaizen đang áp dụng cho nó. Nạp thêm bằng lệnh npm run nap-chuan."
       />
+
+      {(rChuan.loi ?? rBaiHoc.loi) && <Loi loi={(rChuan.loi ?? rBaiHoc.loi)!} />}
+      {!demo && rChuan.dangTai && <DangTai />}
+
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
-        <Stat label="Tổng skill" value={121} hint="trên GitHub" />
-        <Stat label="Đã duyệt" value={118} />
-        <Stat label="Chưa duyệt" value={3} tone="red" />
+        <Stat label="Tổng bước chuẩn" value={demo ? 121 : the.length} hint="trong chuan_skill" />
+        <Stat label="Đang dùng" value={demo ? 118 : dangDung} />
+        <Stat label="Luật Kaizen đang áp dụng" value={demo ? 3 : tongLuat} />
       </div>
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -89,9 +121,9 @@ export function SkillView() {
         <table className="w-full min-w-[760px]">
           <thead>
             <tr>
-              <Th>Skill</Th>
-              <Th>Dùng khi</Th>
-              <Th>Agent dùng</Th>
+              <Th>{demo ? "Skill" : "Mã bước"}</Th>
+              <Th>{demo ? "Dùng khi" : "Tên bước"}</Th>
+              <Th>{demo ? "Agent dùng" : "Luật Kaizen"}</Th>
               <Th>Trạng thái</Th>
             </tr>
           </thead>
@@ -102,7 +134,7 @@ export function SkillView() {
                 <Td className="max-w-[460px] text-zinc-600 dark:text-zinc-300">{s.when}</Td>
                 <Td className="whitespace-nowrap text-zinc-600 dark:text-zinc-300">{s.agent}</Td>
                 <Td>
-                  <Badge tone="emerald">{s.state}</Badge>
+                  <Badge tone={s.state === "đã tắt" ? "zinc" : "emerald"}>{s.state}</Badge>
                 </Td>
               </tr>
             ))}
@@ -110,11 +142,11 @@ export function SkillView() {
         </table>
         {rows.length === 0 && (
           <div className="p-5">
-            <Empty text="Không có skill nào khớp." />
+            <Empty text={demo ? "Không có skill nào khớp." : "Chưa nạp chuẩn nghề nào. Chạy npm run nap-chuan rồi nạp tệp seed vào Supabase."} />
           </div>
         )}
       </Card>
-      <p className="mt-3 text-xs text-zinc-400">Bảng hiển thị 12 skill tiêu biểu trong tổng số 121.</p>
+      {demo && <p className="mt-3 text-xs text-zinc-400">Bảng hiển thị 12 skill tiêu biểu trong tổng số 121.</p>}
     </div>
   );
 }
@@ -137,6 +169,8 @@ export function AutomationView() {
         title="Tự động"
         sub="Mọi việc hệ thống tự chạy theo lịch, ở một chỗ: xem lần tới, lần gần nhất, lịch sử từng lần chạy; bật, tạm dừng, chạy ngay."
       />
+
+      <ChuaNoi canGi="bảng lịch tự động và một bộ hẹn giờ chạy nó (hiện chỉ Kaizen có webhook quét đêm)" />
       <div className="mb-4">
         <Tabs
           value={tab}
@@ -224,7 +258,45 @@ export function AutomationView() {
 
 export function TeachView() {
   const [kind, setKind] = useState("Mọi loại");
-  const rows = TEACH_QUEUE.filter((t) => kind === "Mọi loại" || t.kind === kind);
+
+  // Hàng chờ duyệt thật là các bài học Kaizen ở trạng thái cho_duyet, do lần quét
+  // đêm rút ra. Bản mẫu đếm cứng "61 chờ duyệt" với ba loại không có trong CSDL.
+  const { demo, toi } = useAuth();
+  const rBaiHoc = useBaiHoc();
+  const [dangDoi, setDangDoi] = useState<string | null>(null);
+  const [loiDoi, setLoiDoi] = useState<string | null>(null);
+  const duocDuyet = quyen(toi?.vai_tro).duyetDuoc;
+
+  const choDuyet = useMemo(
+    () => (rBaiHoc.duLieu ?? []).filter((b) => b.trang_thai === "cho_duyet"),
+    [rBaiHoc.duLieu],
+  );
+
+  async function doiTrangThai(id: string, tt: "dang_dung" | "bo") {
+    setDangDoi(id);
+    setLoiDoi(null);
+    try {
+      if (!toi) throw new Error("Chưa đăng nhập.");
+      await Q.datTrangThaiBaiHoc(id, tt, toi.id);
+      await rBaiHoc.taiLai();
+    } catch (e) {
+      setLoiDoi(e instanceof Error ? e.message : String(e));
+    } finally {
+      setDangDoi(null);
+    }
+  }
+
+  const rows = demo
+    ? TEACH_QUEUE.filter((t) => kind === "Mọi loại" || t.kind === kind)
+    : choDuyet.map((b) => ({
+        kind: "Bài học ★",
+        from: b.chuan_ma ? `Bước ${b.chuan_ma}` : "Chưa gắn bước",
+        review: `đã gặp ${b.so_lan_gap} lần`,
+        tone: b.so_lan_gap > 2 ? "red" : "amber",
+        content: b.noi_dung,
+        target: b.chuan_ma ?? "—",
+        id: b.id,
+      }));
 
   return (
     <div>
@@ -258,18 +330,30 @@ export function TeachView() {
       </Card>
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <span className="text-[13px] text-zinc-500 dark:text-zinc-400">Chờ duyệt 61 · lọc:</span>
-        <Tabs
-          value={kind}
-          onChange={setKind}
-          items={[
-            { id: "Mọi loại", label: "Mọi loại", count: 61 },
-            { id: "Bài học ★", label: "Bài học ★", count: 37 },
-            { id: "Lời dạy trong chat", label: "Lời dạy trong chat", count: 4 },
-            { id: "Skill mới", label: "Skill mới", count: 20 },
-          ]}
-        />
+        <span className="text-[13px] text-zinc-500 dark:text-zinc-400">
+          Chờ duyệt {demo ? 61 : choDuyet.length}
+          {demo && " · lọc:"}
+        </span>
+        {demo && (
+          <Tabs
+            value={kind}
+            onChange={setKind}
+            items={[
+              { id: "Mọi loại", label: "Mọi loại", count: 61 },
+              { id: "Bài học ★", label: "Bài học ★", count: 37 },
+              { id: "Lời dạy trong chat", label: "Lời dạy trong chat", count: 4 },
+              { id: "Skill mới", label: "Skill mới", count: 20 },
+            ]}
+          />
+        )}
       </div>
+
+      {rBaiHoc.loi && <Loi loi={rBaiHoc.loi} />}
+      {loiDoi && <Loi loi={loiDoi} />}
+      {!demo && rBaiHoc.dangTai && <DangTai />}
+      {!demo && rows.length === 0 && !rBaiHoc.dangTai && (
+        <Empty text="Không có bài học nào chờ duyệt. Lần quét Kaizen đêm sẽ thêm vào đây khi tìm thấy lỗi lặp." />
+      )}
 
       <div className="space-y-3">
         {rows.map((t, i) => (
@@ -285,7 +369,28 @@ export function TeachView() {
               <span className="rounded-lg bg-zinc-100 px-2 py-1 font-mono text-[11px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
                 {t.target}
               </span>
-              <span className="ml-auto text-[12px] text-zinc-400">Quản lý hoặc Quản trị duyệt</span>
+              {demo || !("id" in t) ? (
+                <span className="ml-auto text-[12px] text-zinc-400">Quản lý hoặc Quản trị duyệt</span>
+              ) : duocDuyet ? (
+                <span className="ml-auto flex gap-2">
+                  <button
+                    disabled={dangDoi === t.id}
+                    onClick={() => doiTrangThai(String(t.id), "dang_dung")}
+                    className="rounded-lg bg-ask-600 px-3 py-1.5 text-[12px] font-medium text-white transition hover:bg-ask-700 disabled:opacity-50"
+                  >
+                    {dangDoi === t.id ? "Đang lưu…" : "Duyệt, cho dùng"}
+                  </button>
+                  <button
+                    disabled={dangDoi === t.id}
+                    onClick={() => doiTrangThai(String(t.id), "bo")}
+                    className="rounded-lg border border-zinc-200 px-3 py-1.5 text-[12px] font-medium text-zinc-600 transition hover:border-zinc-300 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300"
+                  >
+                    Bỏ
+                  </button>
+                </span>
+              ) : (
+                <span className="ml-auto text-[12px] text-zinc-400">Chỉ Quản lý hoặc Quản trị duyệt được</span>
+              )}
             </div>
           </Card>
         ))}
@@ -334,6 +439,8 @@ export function CompassView() {
         title="La bàn công ty"
         sub="Định hướng chung của công ty, mọi agent đọc trước khi làm việc. Nội dung đúng như trên kho GitHub."
       />
+
+      <ChuaNoi canGi="bảng la bàn (các mục nguyên tắc, luật và nguồn trích) trong CSDL" />
       <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
         <Card pad={false} className="h-fit overflow-hidden">
           <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -407,23 +514,12 @@ export function SetupView() {
         title="Lộ trình setup của tôi"
         sub="Các việc cần làm để phần mềm và agent hiểu đủ về bạn và các dự án bạn phụ trách. Có dự án mới thì lộ trình tự thêm việc."
       />
-      <Card className="mb-5">
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <div className="text-[13px] text-zinc-500 dark:text-zinc-400">Hoàn thành</div>
-            <div className="text-3xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">14%</div>
-          </div>
-          <div className="text-[13px] text-zinc-500 dark:text-zinc-400">Còn 4 việc để setup xong</div>
-        </div>
-        <div className="mt-3">
-          <Progress value={14} tone="amber" />
-        </div>
-      </Card>
+      <ChuaNoi canGi="một bảng hồ sơ dự án (các ô thông tin của từng khách và trạng thái duyệt từng ô)" />
 
       <SectionTitle
         title="Bước 2 · Hồ sơ từng dự án bạn phụ trách"
         sub="Một dự án chỉ tính là xong khi mọi ô đã điền (không còn ô «cần hỏi khách») và mọi mục đã được duyệt."
-        right={<Badge tone="amber">0/4 xong</Badge>}
+
       />
       <div className="space-y-2.5">
         {SETUP_PROJECTS.map((p) => (
@@ -473,11 +569,7 @@ export function ProfileView() {
         title="Thông tin hồ sơ dự án"
         sub="Phòng sản xuất điền 3 tầng của từng khách: tải hợp đồng để AI điền sẵn, điền phần còn thiếu, bấm Gửi duyệt. Quản trị bấm Đồng bộ lên GitHub. Không ghi mật khẩu, tài khoản đăng nhập hay khoá API."
       />
-      <div className="mb-5 grid gap-3 sm:grid-cols-3">
-        <Stat label="Khách đã đồng bộ" value="0 / 4" />
-        <Stat label="Mục La bàn có nội dung" value="19 / 44" />
-        <Stat label="Chờ Quản trị đồng bộ" value={0} />
-      </div>
+      <ChuaNoi canGi="bảng hồ sơ dự án 3 tầng: ô thông tin, người duyệt từng ô và lịch sử đồng bộ" />
 
       <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
         <Card pad={false} className="h-fit overflow-hidden">
@@ -491,7 +583,6 @@ export function ProfileView() {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium text-zinc-900 dark:text-zinc-50">{p.code}</span>
-                    <span className="text-[11px] text-zinc-400">còn {p.missing} ô</span>
                   </div>
                 </button>
               </li>
@@ -517,9 +608,9 @@ export function ProfileView() {
               value={tier}
               onChange={setTier}
               items={[
-                { id: "t1", label: "Tầng 1 · La bàn", count: "còn 29" },
-                { id: "t2", label: "Tầng 2 · Kết nối", count: "0/7" },
-                { id: "t3", label: "Tầng 3 · Tri thức", count: 0 },
+                { id: "t1", label: "Tầng 1 · La bàn" },
+                { id: "t2", label: "Tầng 2 · Kết nối" },
+                { id: "t3", label: "Tầng 3 · Tri thức" },
               ]}
             />
           </div>
@@ -649,6 +740,8 @@ export function GuideView() {
   return (
     <div>
       <PageHead title="Hướng dẫn sử dụng" sub="40 bài · mỗi bài có video, ảnh chụp giao diện thật, cách làm từng thao tác và giọng đọc." />
+
+      <ChuaNoi canGi="nơi lưu nội dung hướng dẫn, ví dụ một bảng tài liệu hoặc thư mục Markdown trong repo" />
       <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
         <Card pad={false} className="h-[560px] overflow-y-auto">
           <div className="sticky top-0 border-b border-zinc-100 bg-white/90 px-4 py-2.5 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/90">

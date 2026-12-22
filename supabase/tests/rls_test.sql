@@ -11,8 +11,8 @@ insert into nguoi (id, email, ho_ten, vai_tro) values
   ('55555555-5555-5555-5555-555555555555','cx@ask.vn','Chỉ Xem','chi_xem');
 
 insert into du_an (id, ma, ten) values
-  ('aaaaaaaa-0000-0000-0000-000000000001','HOBI','Hobi'),
-  ('aaaaaaaa-0000-0000-0000-000000000002','KGIN','Kgin');
+  ('aaaaaaaa-0000-0000-0000-000000000001','DAB','Dự án B'),
+  ('aaaaaaaa-0000-0000-0000-000000000002','DAA','Dự án A');
 
 insert into thanh_vien_du_an (du_an_id, nguoi_id, la_quan_ly) values
   ('aaaaaaaa-0000-0000-0000-000000000001','22222222-2222-2222-2222-222222222222', true),
@@ -50,13 +50,13 @@ select 'quan_tri  thấy du_an' as phep,
    du_an) as so_dong, '2 (toàn công ty)' as mong_doi;
 select 'quan_ly   thấy du_an' as phep,
   (select count(*) from (select set_config('request.jwt.claim.sub','22222222-2222-2222-2222-222222222222',true)) s,
-   du_an) as so_dong, '1 (chỉ Hobi)' as mong_doi;
+   du_an) as so_dong, '1 (chỉ Dự án B)' as mong_doi;
 select 'nhan_vien thấy du_an' as phep,
   (select count(*) from (select set_config('request.jwt.claim.sub','33333333-3333-3333-3333-333333333333',true)) s,
-   du_an) as so_dong, '1 (chỉ Hobi)' as mong_doi;
+   du_an) as so_dong, '1 (chỉ Dự án B)' as mong_doi;
 select 'nv2 dự án khác thấy' as phep,
   (select count(*) from (select set_config('request.jwt.claim.sub','44444444-4444-4444-4444-444444444444',true)) s,
-   du_an) as so_dong, '1 (chỉ Kgin)' as mong_doi;
+   du_an) as so_dong, '1 (chỉ Dự án A)' as mong_doi;
 
 select '--- GHI: nhân viên ---' as muc;
 select 'nv tạo việc CHO MÌNH' as phep, thu('33333333-3333-3333-3333-333333333333',

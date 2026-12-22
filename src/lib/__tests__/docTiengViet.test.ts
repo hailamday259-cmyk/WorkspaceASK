@@ -46,7 +46,7 @@ test('tuần sau (không nói thứ) = hết thứ Sáu tuần sau', () =>
   bang(docNgay('tuần sau', T2), '2027-01-01'))
 test('cuối tháng', () => bang(docNgay('cuối tháng', T2), '2026-12-31'))
 test('không có mốc nào thì trả null, KHÔNG đoán bừa', () =>
-  bang(docNgay('viết bài cho Hobi', T2), null))
+  bang(docNgay('viết bài cho Dự án B', T2), null))
 test('ngày vô lý 45/13 bị bỏ qua', () =>
   bang(docNgay('ngày 45/13', T2), null))
 test('đọc ngày không phụ thuộc dấu tiếng Việt', () =>
@@ -55,39 +55,39 @@ test('đọc ngày không phụ thuộc dấu tiếng Việt', () =>
 console.log('\n=== 2. Giao việc ===')
 
 test('câu cơ bản: việc + dự án + hạn', () => {
-  const v = viec('viết 3 bài cho Hobi trước thứ 6')
+  const v = viec('viết 3 bài cho Dự án B trước thứ 6')
   bang(v.loai, 'tao_viec')
   bang(v.so_luong, 3)
-  bang(v.du_an, 'Hobi')
+  bang(v.du_an, 'Dự án B')
   bang(v.han, '2026-12-25')
   dung(v.ten.toLowerCase().includes('viết'), `tên việc lạ: ${v.ten}`)
 })
 
-test('số lượng viết bằng chữ', () => bang(viec('viết năm bài cho Hobi').so_luong, 5))
-test('không nói số lượng thì là 1', () => bang(viec('audit technical cho KGIN').so_luong, 1))
-test('số lượng vô lý bị chặn', () => bang(viec('viết 999 bài cho Hobi').so_luong, 1))
+test('số lượng viết bằng chữ', () => bang(viec('viết năm bài cho Dự án B').so_luong, 5))
+test('không nói số lượng thì là 1', () => bang(viec('audit technical cho dự án B').so_luong, 1))
+test('số lượng vô lý bị chặn', () => bang(viec('viết 999 bài cho Dự án B').so_luong, 1))
 
 test('giờ nói thẳng được nhận', () => {
-  bang(viec('viết bài cho Hobi mất 4 giờ').gio_uoc, 4)
-  bang(viec('audit cho KGIN 8h').gio_uoc, 8)
+  bang(viec('viết bài cho Dự án B mất 4 giờ').gio_uoc, 4)
+  bang(viec('audit cho dự án B 8h').gio_uoc, 8)
 })
 test('không nói giờ thì để null, KHÔNG bịa', () =>
-  bang(viec('viết bài cho Hobi').gio_uoc, null))
+  bang(viec('viết bài cho Dự án B').gio_uoc, null))
 
-test('"gấp" thành ưu tiên 1', () => bang(viec('viết bài gấp cho Hobi').uu_tien, 1))
-test('"không gấp" thành ưu tiên 5', () => bang(viec('viết bài cho Hobi, không gấp').uu_tien, 5))
-test('không nói độ gấp thì null', () => bang(viec('viết bài cho Hobi').uu_tien, null))
+test('"gấp" thành ưu tiên 1', () => bang(viec('viết bài gấp cho Dự án B').uu_tien, 1))
+test('"không gấp" thành ưu tiên 5', () => bang(viec('viết bài cho Dự án B, không gấp').uu_tien, 5))
+test('không nói độ gấp thì null', () => bang(viec('viết bài cho Dự án B').uu_tien, null))
 
 test('tên dự án không nuốt cả câu phía sau', () => {
-  const v = viec('viết bài cho Hobi trước ngày mai')
-  bang(v.du_an, 'Hobi')
+  const v = viec('viết bài cho Dự án B trước ngày mai')
+  bang(v.du_an, 'Dự án B')
 })
 test('không nói dự án thì null', () => bang(viec('viết 2 bài').du_an, null))
 test('"cho tôi" không bị nhận nhầm là dự án', () =>
   bang(viec('viết bài cho tôi').du_an, null))
 
 test('tên việc bỏ được phần thời gian và số lượng', () => {
-  const v = viec('viết 3 bài cho Hobi trước 25/12')
+  const v = viec('viết 3 bài cho Dự án B trước 25/12')
   dung(!/25\/12/.test(v.ten), `tên còn ngày: ${v.ten}`)
   dung(!/\b3\b/.test(v.ten), `tên còn số lượng: ${v.ten}`)
   dung(!/hobi/i.test(v.ten), `tên còn tên dự án: ${v.ten}`)
@@ -102,10 +102,10 @@ test('"xếp lại lịch" ra đúng ý định', () => {
 test('"lên lịch tuần này" cũng vậy', () =>
   bang(docCau('lên lịch tuần này', T2).yDinh[0].loai, 'xep_lai_lich'))
 test('xếp lại cho một dự án', () => {
-  const r = docCau('xếp lại lịch dự án Hobi', T2)
+  const r = docCau('xếp lại lịch dự án Dự án B', T2)
   const y = r.yDinh[0] as { loai: string; du_an?: string | null }
   bang(y.loai, 'xep_lai_lich')
-  bang(y.du_an, 'Hobi')
+  bang(y.du_an, 'Dự án B')
 })
 
 console.log('\n=== 4. Báo nghỉ ===')
@@ -138,17 +138,17 @@ test('khong_hieu luôn kèm lý do đọc được', () => {
 console.log('\n=== 6. Kết quả ổn định ===')
 
 test('chạy hai lần cho kết quả giống hệt', () => {
-  const a = docCau('viết 3 bài cho Hobi trước thứ 6', T2)
-  const b = docCau('viết 3 bài cho Hobi trước thứ 6', T2)
+  const a = docCau('viết 3 bài cho Dự án B trước thứ 6', T2)
+  const b = docCau('viết 3 bài cho Dự án B trước thứ 6', T2)
   bang(JSON.stringify(a), JSON.stringify(b))
 })
 test('tóm tắt nói lại để xác nhận, không nói đã làm xong', () => {
-  const r = docCau('viết 3 bài cho Hobi trước thứ 6', T2)
+  const r = docCau('viết 3 bài cho Dự án B trước thứ 6', T2)
   dung(!/đã (tạo|xong|làm)/i.test(r.tomTat), `tóm tắt hứa hẹn: ${r.tomTat}`)
   dung(r.tomTat.length > 5, 'tóm tắt quá ngắn')
 })
 test('luôn đánh dấu nguồn là luật', () =>
-  bang(docCau('viết bài cho Hobi', T2).nguon, 'luat'))
+  bang(docCau('viết bài cho Dự án B', T2).nguon, 'luat'))
 
 console.log('\n=== 7. Kiểm dữ liệu LLM trả về ===')
 

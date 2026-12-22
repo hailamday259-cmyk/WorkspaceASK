@@ -2,7 +2,9 @@ import { useMemo, useState } from "react";
 import { Badge, Card, Empty, Icon, PageHead, Progress, SectionTitle, Select, Stat, Tabs, Td, Th } from "./seodoUi";
 import { KPIS, KPI_ROWS, TASKS, TASK_STATUSES } from "./seodoData";
 import { useAuth } from "../../lib/auth";
-import { useDuAn, useNguoi, useViec } from "../../hooks/useDuLieu";
+import { useDinhMuc, useDuAn, useKpiKemSo, useNguoi, useViec } from "../../hooks/useDuLieu";
+import { demViec, kpiThanhDong, kpiThanhThe, nguoiTrongViec, soNgayTrongThang, viecThanhTask } from "../../lib/ganDuLieu";
+import type { TaskHinh } from "../../lib/ganDuLieu";
 import { DangTai, Loi } from "../TrangThai";
 
 type Go = (id: string) => void;
@@ -211,28 +213,60 @@ export function ProjectListView({ go }: { go: Go }) {
 
 /* ------------------------------------------------- Kế hoạch (Gantt view) */
 
-const DAYS = 31;
-const TODAY = 15;
-
 export function PlanView() {
   const [view, setView] = useState("timeline");
   const [owner, setOwner] = useState("Mọi người");
   const [status, setStatus] = useState("Mọi trạng thái");
-  const [open, setOpen] = useState<string[]>(["Content", "Chiến lược SEO", "Offpage", "Báo cáo"]);
+  const [open, setOpen] = useState<string[] | null>(null);
 
-  const filtered = TASKS.filter(
+  // Tháng đang xem lấy từ hôm nay, không còn đóng cứng tháng 12 với "hôm nay là
+  // ngày 15" như bản mẫu.
+  const now = new Date();
+  const NAM = now.getFullYear();
+  const THANG = now.getMonth() + 1;
+  const DAYS = soNgayTrongThang(NAM, THANG);
+  const TODAY = now.getDate();
+
+  const { demo } = useAuth();
+  const rViec = useViec();
+  const rNguoi = useNguoi();
+  const rDinhMuc = useDinhMuc();
+  const rKpi = useKpiKemSo();
+
+  const tasks = useMemo(
+    () =>
+      demo
+        ? (TASKS as TaskHinh[])
+        : viecThanhTask(rViec.duLieu ?? [], rNguoi.duLieu ?? [], rDinhMuc.duLieu ?? [], NAM, THANG),
+    [demo, rViec.duLieu, rNguoi.duLieu, rDinhMuc.duLieu, NAM, THANG],
+  );
+  const theKpi = useMemo(
+    () => (demo ? KPIS.map((k) => ({ ...k, chuaCoSo: false })) : kpiThanhThe(rKpi.duLieu?.kpi ?? [], rKpi.duLieu?.thucTe ?? [])),
+    [demo, rKpi.duLieu],
+  );
+
+  const filtered = tasks.filter(
     (t) =>
       (owner === "Mọi người" || t.owner === owner) &&
       (status === "Mọi trạng thái" || STATUS_LABEL[t.status] === status)
   );
   const groups = Array.from(new Set(filtered.map((t) => t.group)));
+  // Mở sẵn mọi nhóm cho tới khi người dùng tự đóng, thay vì đóng cứng 4 tên
+  // nhóm của bản mẫu — tên nhóm thật lấy từ định mức, không trùng danh sách ấy.
+  const dangMo = open ?? groups;
+
+  const loi = rViec.loi ?? rNguoi.loi ?? rDinhMuc.loi ?? rKpi.loi;
+  const dangTai = !demo && (rViec.dangTai || rNguoi.dangTai || rDinhMuc.dangTai);
 
   return (
     <div>
       <ProjectHeader active="ke-hoach" />
 
+      {loi && <Loi loi={loi} />}
+      {dangTai && <DangTai />}
+
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {KPIS.map((k) => {
+        {theKpi.map((k) => {
           const pct = Math.min(100, Math.round((k.actual / k.target) * 100));
           return (
             <Card key={k.code} className="!p-4">
@@ -248,6 +282,7 @@ export function PlanView() {
                 <span className="text-[12px] text-zinc-400">
                   / {k.target} {k.unit}
                 </span>
+                {k.chuaCoSo && <span className="text-[11px] text-zinc-400">· chưa nhập số</span>}
               </div>
               <div className="mt-2">
                 <Progress value={pct} tone={pct >= 100 ? "emerald" : "amber"} />
@@ -277,7 +312,7 @@ export function PlanView() {
       </Card>
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Select value={owner} onChange={setOwner} options={["Mọi người", "Người phụ trách D", "Người phụ trách A", "Người phụ trách B", "Chưa giao"]} />
+        <Select value={owner} onChange={setOwner} options={nguoiTrongViec(tasks)} />
         <Select
           value={status}
           onChange={setStatus}
@@ -328,12 +363,12 @@ export function PlanView() {
             </div>
 
             {groups.map((gname) => {
-              const isOpen = open.includes(gname);
+              const isOpen = dangMo.includes(gname);
               const items = filtered.filter((t) => t.group === gname);
               return (
                 <div key={gname}>
                   <button
-                    onClick={() => setOpen((o) => (isOpen ? o.filter((x) => x !== gname) : [...o, gname]))}
+                    onClick={() => setOpen(isOpen ? dangMo.filter((x) => x !== gname) : [...dangMo, gname])}
                     className="flex w-full items-center gap-2 border-b border-zinc-100 bg-zinc-50/70 px-4 py-2 text-left text-[13px] font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-800/40 dark:text-zinc-200"
                   >
                     <Icon name="down" className={`h-3.5 w-3.5 transition ${isOpen ? "" : "-rotate-90"}`} />
@@ -584,6 +619,19 @@ export function RoomView() {
 
 export function KpiView() {
   const [tab, setTab] = useState("kpi");
+
+  const { demo } = useAuth();
+  const rKpi = useKpiKemSo();
+  const rDuAn = useDuAn();
+  const rNguoi = useNguoi();
+
+  const rows = demo
+    ? KPI_ROWS.map((r) => ({ ...r, chuaCoSo: false }))
+    : kpiThanhDong(rKpi.duLieu?.kpi ?? [], rKpi.duLieu?.thucTe ?? [], rDuAn.duLieu ?? [], rNguoi.duLieu ?? []);
+  const soDuAn = new Set((rKpi.duLieu?.kpi ?? []).map((k) => k.du_an_id)).size;
+  const demDat = rows.filter((r) => r.warn === "Đạt").length;
+  const demTheoDoi = rows.filter((r) => r.warn === "Cần theo dõi").length;
+
   return (
     <div>
       <PageHead
@@ -607,10 +655,15 @@ export function KpiView() {
         />
       </div>
 
+      {(rKpi.loi ?? rDuAn.loi ?? rNguoi.loi) && <Loi loi={(rKpi.loi ?? rDuAn.loi ?? rNguoi.loi)!} />}
+      {!demo && rKpi.dangTai && <DangTai />}
+
       <div className="mb-4 flex flex-wrap gap-2 text-[13px]">
-        <Badge>63 bản ghi · 6 dự án</Badge>
-        <Badge tone="amber">Cần theo dõi 3</Badge>
-        <Badge tone="emerald">Đạt 29</Badge>
+        <Badge>
+          {demo ? "63 bản ghi · 6 dự án" : `${rows.length} KPI · ${soDuAn} dự án`}
+        </Badge>
+        {demTheoDoi > 0 && <Badge tone="amber">Cần theo dõi {demTheoDoi}</Badge>}
+        {demDat > 0 && <Badge tone="emerald">Đạt {demDat}</Badge>}
       </div>
 
       <Card pad={false} className="overflow-x-auto">
@@ -631,7 +684,12 @@ export function KpiView() {
             </tr>
           </thead>
           <tbody>
-            {KPI_ROWS.map((r, i) => (
+            {rows.length === 0 && (
+              <tr>
+                <Td className="text-zinc-400">Chưa có KPI nào được nhập.</Td>
+              </tr>
+            )}
+            {rows.map((r, i) => (
               <tr key={i} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40">
                 <Td className="tabular-nums text-zinc-400">{i + 1}</Td>
                 <Td>
@@ -650,13 +708,13 @@ export function KpiView() {
                 <Td className="text-zinc-500">{r.unit}</Td>
                 <Td className="text-right tabular-nums text-zinc-600 dark:text-zinc-300">{r.target.toLocaleString("vi-VN")}</Td>
                 <Td className="text-right tabular-nums font-medium text-zinc-900 dark:text-zinc-50">
-                  {r.actual.toLocaleString("vi-VN")}
+                  {r.chuaCoSo ? <span className="text-[12px] font-normal text-zinc-400">chưa nhập</span> : r.actual.toLocaleString("vi-VN")}
                 </Td>
                 <Td>
                   <div className="w-24">
                     <Progress value={r.progress} tone={r.progress >= 90 ? "emerald" : r.progress >= 50 ? "amber" : "red"} />
                   </div>
-                  <div className="mt-1 text-[11px] tabular-nums text-zinc-400">{r.progress}%</div>
+                  <div className="mt-1 text-[11px] tabular-nums text-zinc-400">{r.chuaCoSo ? "—" : `${r.progress}%`}</div>
                 </Td>
               </tr>
             ))}
@@ -670,33 +728,67 @@ export function KpiView() {
 /* -------------------------------------------------------------- Báo cáo */
 
 export function ReportView() {
-  const marks: Record<number, { name: string; tone: string }[]> = {
-    1: [{ name: "SUOFEIYA", tone: "red" }],
-    23: [{ name: "DA-A duy trì", tone: "zinc" }],
-    24: [
-      { name: "DA-C 2026 duy trì", tone: "zinc" },
-      { name: "DA-C · GĐ3", tone: "violet" },
-    ],
-    28: [
-      { name: "DA-D", tone: "zinc" },
-      { name: "Dự án D (GEO)", tone: "zinc" },
-    ],
-    30: [
-      { name: "DA-B (WEBSITE)", tone: "zinc" },
-      { name: "DA-B 2026", tone: "zinc" },
-    ],
-  };
-  const offset = 1; // 01/12/2026 rơi vào thứ 3
+  // Bản mẫu đóng cứng lịch báo cáo tháng 12/2026 của 5 khách thật, kèm bốn ô
+  // thống kê bịa ("Báo cáo tháng 12: 7", "Quá hạn: 1"). Không có bảng báo cáo
+  // trong CSDL, nên màn này giờ hiện thứ CÓ thật và đúng nghĩa lịch: hạn của
+  // các việc trong tháng đang xem.
+  const { demo } = useAuth();
+  const rViec = useViec();
+  const rDuAn = useDuAn();
+
+  const now = new Date();
+  const NAM = now.getFullYear();
+  const THANG = now.getMonth() + 1;
+  const DAYS = soNgayTrongThang(NAM, THANG);
+  const TODAY = now.getDate();
+  // Thứ 2 là cột đầu: getDay() trả CN = 0 nên đổi sang 0 = thứ 2.
+  const offset = (new Date(NAM, THANG - 1, 1).getDay() + 6) % 7;
+
+  const tenDuAn = useMemo(
+    () => new Map((rDuAn.duLieu ?? []).map((d) => [d.id, d.ma])),
+    [rDuAn.duLieu],
+  );
+  const homNay = `${NAM}-${String(THANG).padStart(2, "0")}-${String(TODAY).padStart(2, "0")}`;
+
+  const marks = useMemo(() => {
+    const m: Record<number, { name: string; tone: string }[]> = {};
+    if (demo) return m;
+    for (const v of rViec.duLieu ?? []) {
+      if (!v.han) continue;
+      const d = new Date(v.han + "T00:00:00");
+      if (d.getFullYear() !== NAM || d.getMonth() + 1 !== THANG) continue;
+      const treHan = v.han < homNay && v.trang_thai !== "xong" && v.trang_thai !== "huy";
+      (m[d.getDate()] ??= []).push({
+        name: `${(v.du_an_id && tenDuAn.get(v.du_an_id)) || "—"} · ${v.ten}`,
+        tone: v.trang_thai === "xong" ? "emerald" : treHan ? "red" : "zinc",
+      });
+    }
+    return m;
+  }, [demo, rViec.duLieu, tenDuAn, NAM, THANG, homNay]);
+
+  const trongThang = (rViec.duLieu ?? []).filter(
+    (v) => v.han && v.han.startsWith(`${NAM}-${String(THANG).padStart(2, "0")}`),
+  );
+  const dem = demViec(trongThang, homNay);
+  const quaHan = trongThang.filter(
+    (v) => v.han && v.han < homNay && v.trang_thai !== "xong" && v.trang_thai !== "huy",
+  );
 
   return (
     <div>
-      <PageHead title="Báo cáo" sub="Lịch báo cáo khách của mọi dự án · Tháng 12/2026" />
+      <PageHead
+        title="Báo cáo"
+        sub={`Hạn việc của mọi dự án · Tháng ${THANG}/${NAM}`}
+      />
+
+      {(rViec.loi ?? rDuAn.loi) && <Loi loi={(rViec.loi ?? rDuAn.loi)!} />}
+      {!demo && rViec.dangTai && <DangTai />}
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Báo cáo tháng 12" value={7} hint="+1 mốc nghiệm thu" />
-        <Stat label="Đã gửi" value="0 / 1" hint="đến hạn" />
-        <Stat label="Quá hạn chưa gửi" value={1} tone="red" hint="từ 01/12" />
-        <Stat label="Nghiệm thu trong tháng" value={1} hint="giai đoạn chưa xong" />
+        <Stat label="Việc đến hạn trong tháng" value={dem.tong} />
+        <Stat label="Đã xong" value={`${dem.xong} / ${dem.tong}`} />
+        <Stat label="Quá hạn chưa xong" value={dem.tre} tone={dem.tre ? "red" : undefined} />
+        <Stat label="Chờ người xem" value={dem.choNguoi} />
       </div>
 
       <Card pad={false} className="overflow-hidden">
@@ -744,17 +836,34 @@ export function ReportView() {
       </Card>
 
       <Card className="mt-4">
-        <SectionTitle title="Quá hạn chưa gửi" right={<Badge tone="red">1</Badge>} />
-        <div className="flex items-center gap-3 rounded-xl bg-ask-50/60 px-3.5 py-3 dark:bg-ask-500/10">
-          <Icon name="alert" className="h-4 w-4 shrink-0 text-ember-600 dark:text-ember-400" />
-          <div className="min-w-0 flex-1">
-            <div className="text-[13px] font-medium text-zinc-900 dark:text-zinc-50">SUOFEIYA</div>
-            <div className="text-[12px] text-zinc-500 dark:text-zinc-400">Người phụ trách A · hạn 01/12</div>
+        {/* Khối này từng đóng cứng đúng một việc quá hạn của một khách thật.
+            Giờ liệt kê mọi việc quá hạn chưa xong trong tháng đang xem. */}
+        <SectionTitle
+          title="Quá hạn chưa xong"
+          right={<Badge tone={quaHan.length ? "red" : "zinc"}>{quaHan.length}</Badge>}
+        />
+        {quaHan.length === 0 ? (
+          <p className="text-[13px] text-zinc-500 dark:text-zinc-400">
+            Không có việc nào quá hạn trong tháng này.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {quaHan.map((v) => (
+              <div
+                key={v.id}
+                className="flex items-center gap-3 rounded-xl bg-ask-50/60 px-3.5 py-3 dark:bg-ask-500/10"
+              >
+                <Icon name="alert" className="h-4 w-4 shrink-0 text-ember-600 dark:text-ember-400" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[13px] font-medium text-zinc-900 dark:text-zinc-50">{v.ten}</div>
+                  <div className="text-[12px] text-zinc-500 dark:text-zinc-400">
+                    {(v.du_an_id && tenDuAn.get(v.du_an_id)) || "—"} · hạn {v.han}
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
-          <button className="rounded-lg border border-ask-200 px-2.5 py-1.5 text-[12px] font-medium text-ask-700 dark:border-ask-500/30 dark:text-ask-300">
-            Xem ngày
-          </button>
-        </div>
+        )}
       </Card>
     </div>
   );

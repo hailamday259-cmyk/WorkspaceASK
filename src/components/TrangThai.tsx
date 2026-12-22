@@ -40,3 +40,15 @@ export function BangDemo() {
     </div>
   )
 }
+
+/** Dải báo cho những màn chưa có bảng tương ứng trong CSDL. Thà nói thẳng còn
+ *  hơn để nguyên số liệu của bản mẫu: số bịa trông như số thật thì người đọc
+ *  sẽ tin rồi ra quyết định theo nó. */
+export function ChuaNoi({ canGi }: { canGi: string }) {
+  return (
+    <div className="mb-4 rounded-xl border border-gold-200 bg-gold-50/70 px-4 py-3 text-[13px] leading-relaxed text-gold-900 dark:border-gold-500/25 dark:bg-gold-500/10 dark:text-gold-200">
+      <b>Màn này chưa nối vào cơ sở dữ liệu.</b> Nội dung bên dưới là bố cục mẫu,
+      không phải số liệu thật. Cần {canGi} thì mới chạy được.
+    </div>
+  )
+}

@@ -65,7 +65,7 @@ export const PROJECT_OPTIONS = [
   "DA-B · Dự án B — SEO",
   "Dự án D · GEO",
   "DA-C · Dự án C · SEO",
-  "Pivina · Pivina · SEO",
+  "Dự án F · SEO",
 ];
 
 export const AGENT_OPTIONS = [
@@ -94,12 +94,12 @@ export const AGENT_OPTIONS = [
 export const HOME_ROOMS = [
   { name: "Offpage", project: "Dự án D · GEO", open: 6, running: 0, waiting: 1 },
   { name: "Content", project: "Dự án D · GEO", open: 1, running: 0, waiting: 1 },
-  { name: "Chiến lược SEO", project: "Pivina · Pivina · SEO", open: 3, running: 0, waiting: 1 },
+  { name: "Chiến lược SEO", project: "Dự án F · SEO", open: 3, running: 0, waiting: 1 },
   { name: "Offpage", project: "DA-A · Dự án A · SEO", open: 1, running: 0, waiting: 1 },
   { name: "Báo cáo", project: "Dự án D · GEO", open: 1, running: 0, waiting: 1 },
-  { name: "Content", project: "Pivina · Pivina · SEO", open: 1, running: 0, waiting: 0 },
-  { name: "Technical", project: "Pivina · Pivina · SEO", open: 2, running: 0, waiting: 0 },
-  { name: "Đo lường chuyển đổi", project: "Pivina · Pivina · SEO", open: 2, running: 0, waiting: 0 },
+  { name: "Content", project: "Dự án F · SEO", open: 1, running: 0, waiting: 0 },
+  { name: "Technical", project: "Dự án F · SEO", open: 2, running: 0, waiting: 0 },
+  { name: "Đo lường chuyển đổi", project: "Dự án F · SEO", open: 2, running: 0, waiting: 0 },
   { name: "Chiến lược SEO", project: "Dự án D · GEO", open: 0, running: 0, waiting: 0 },
   { name: "Offpage", project: "DA-B · Dự án B — SEO", open: 0, running: 0, waiting: 0 },
   { name: "Chiến lược SEO", project: "DA-B · Dự án B — SEO", open: 0, running: 0, waiting: 0 },
@@ -139,7 +139,7 @@ export const CHAT_THREAD: ChatBlock[] = [
     time: "15/12 10:49",
     label: "Hỏi bạn",
     paras: [
-      "Em chưa thể tạo 15 việc của kế hoạch tuần này vì danh sách dự án em xem được đang trống, nên chưa gắn được vào Kgin, Dakhien, Dugarco, Dự án D.",
+      "Em chưa thể tạo 15 việc của kế hoạch tuần này vì danh sách dự án em xem được đang trống, nên chưa gắn được vào Dự án A, Dakhien, Dugarco, Dự án D.",
       "Anh chọn giúp em: (1) tạo hết trên bảng Công việc chung của công ty, ghi rõ tên dự án trong tên việc, hay (2) anh thêm em vào 4 dự án trước rồi em tạo đúng từng dự án?",
     ],
   },
@@ -205,12 +205,12 @@ export const DASH_BUCKETS = [
 
 export const DASH_PROJECTS = [
   { name: "Dự án D (GEO)", contract: "— chưa nhập số hợp đồng —", pic: "Người phụ trách G", kind: "Đẩy", month: 633, final: 321, elapsed: 83, elapsedLabel: "tháng 5/6", phase: "GĐ2", date: "28/11/2026", due: "quá 23 ngày", late: true },
-  { name: "SUOFEIYA", contract: "— chưa nhập số hợp đồng —", pic: "Người phụ trách A", kind: "Đẩy", month: 157, final: 95, elapsed: 45, elapsedLabel: "tháng 5/11", phase: "GĐ2", date: "01/10/2026", due: "quá 81 ngày", late: true },
+  { name: "Dự án E", contract: "— chưa nhập số hợp đồng —", pic: "Người phụ trách A", kind: "Đẩy", month: 157, final: 95, elapsed: 45, elapsedLabel: "tháng 5/11", phase: "GĐ2", date: "01/10/2026", due: "quá 81 ngày", late: true },
   { name: "DA-D", contract: "— chưa nhập số hợp đồng —", pic: "Người phụ trách F", kind: "Đẩy", month: 149, final: 102, elapsed: 79, elapsedLabel: "tháng 11/14", phase: "GĐ4", date: "28/12/2026", due: "còn 7 ngày", late: false },
   { name: "DA-C 2026 duy trì", contract: "— chưa nhập số hợp đồng —", pic: "Người phụ trách A", kind: "Duy trì", month: 85, final: 85, elapsed: 100, elapsedLabel: "tháng 6/6", phase: "GĐ2", date: "24/11/2026", due: "quá 27 ngày", late: true },
   { name: "DA-A duy trì", contract: "— chưa nhập số hợp đồng —", pic: "Người phụ trách A", kind: "Duy trì", month: 48, final: 48, elapsed: 92, elapsedLabel: "tháng 11/12", phase: "GĐ2", date: "23/11/2026", due: "quá 28 ngày", late: true },
   { name: "DA-B 2026", contract: "— chưa nhập số hợp đồng —", pic: "Người phụ trách B", kind: "Đẩy", month: null, final: 28, elapsed: null, elapsedLabel: "", phase: "", date: "", due: "", late: false },
-  { name: "Pivina", contract: "HT-89", pic: "Người phụ trách E", kind: "Đẩy", month: null, final: null, elapsed: null, elapsedLabel: "", phase: "", date: "", due: "", late: false },
+  { name: "Dự án F", contract: "— chưa nhập số hợp đồng —", pic: "Người phụ trách E", kind: "Đẩy", month: null, final: null, elapsed: null, elapsedLabel: "", phase: "", date: "", due: "", late: false },
 ];
 
 export const DASH_TODO = [
@@ -219,7 +219,7 @@ export const DASH_TODO = [
 ];
 
 export const DASH_MILESTONES = [
-  { due: "quá 81 ngày", name: "SUOFEIYA", phase: "GĐ2 · 01/10/2026", pct: 157, pic: "Người phụ trách A", late: true },
+  { due: "quá 81 ngày", name: "Dự án E", phase: "GĐ2 · 01/10/2026", pct: 157, pic: "Người phụ trách A", late: true },
   { due: "quá 28 ngày", name: "DA-A duy trì", phase: "GĐ2 · 23/11/2026", pct: 48, pic: "Người phụ trách A", late: true },
   { due: "quá 27 ngày", name: "DA-C 2026 duy trì", phase: "GĐ2 · 24/11/2026", pct: 85, pic: "Người phụ trách A", late: true },
   { due: "quá 23 ngày", name: "Dự án D (GEO)", phase: "GĐ2 · 28/11/2026", pct: 633, pic: "Người phụ trách G", late: true },

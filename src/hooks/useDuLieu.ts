@@ -50,3 +50,43 @@ export function useKpi(duAnId?: string) {
   const { demo } = useAuth()
   return useQuery(() => Q.layKpi(duAnId), [duAnId], !demo)
 }
+
+export function usePhienChat() {
+  const { demo } = useAuth()
+  return useQuery(() => Q.layPhienKemDem(), [], !demo)
+}
+
+export function useNhatKy(gioiHan = 50) {
+  const { demo } = useAuth()
+  return useQuery(() => Q.layNhatKy(gioiHan), [gioiHan], !demo)
+}
+
+export function useChuan() {
+  const { demo } = useAuth()
+  return useQuery(() => Q.layChuan(), [], !demo)
+}
+
+export function useBaiHoc() {
+  const { demo } = useAuth()
+  return useQuery(() => Q.layBaiHoc(), [], !demo)
+}
+
+export function useDinhMuc() {
+  const { demo } = useAuth()
+  return useQuery(() => Q.layDinhMuc(), [], !demo)
+}
+
+/** KPI kèm số thực tế đã nhập. Tách khỏi useKpi vì nhiều màn chỉ cần danh sách
+ *  KPI, không cần kéo thêm bảng số liệu. */
+export function useKpiKemSo(duAnId?: string) {
+  const { demo } = useAuth()
+  return useQuery(
+    async () => {
+      const kpi = await Q.layKpi(duAnId)
+      const thucTe = kpi.length ? await Q.layKpiThucTe(kpi.map((k) => k.id)) : []
+      return { kpi, thucTe }
+    },
+    [duAnId],
+    !demo,
+  )
+}

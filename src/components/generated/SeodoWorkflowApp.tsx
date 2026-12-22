@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { BREADCRUMB, NAV_MAIN, RECENT_CHATS, SETTINGS_NAV } from "./seodoNav";
+import { usePhienChat } from "../../hooks/useDuLieu";
 import { Icon, NAV_ICON } from "./seodoUi";
 import { ChatView, HomeView, MyTasksView } from "./SeodoViewsCore";
 import { KpiView, PlanView, ProjectListView, ReportView, RoomView } from "./SeodoViewsProject";
@@ -61,6 +62,16 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
         (v) => v.trang_thai !== "xong" && v.trang_thai !== "huy",
       ).length;
   const [view, setView] = useState(() => readHash(initialView));
+
+  // Chat gần đây ở thanh bên: phiên thật của chính người đang đăng nhập (RLS chỉ
+  // cho chủ phiên và Quản trị đọc phien_chat).
+  const rPhien = usePhienChat();
+  const phienGanDay = demo
+    ? RECENT_CHATS
+    : (rPhien.duLieu ?? []).slice(0, 6).map((p) => ({
+        id: "chat",
+        title: p.tieu_de || "(chưa đặt tên)",
+      }));
   const [dark, setDark] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
@@ -234,12 +245,12 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
                 <div className="mt-4">
                   <div className="flex items-center gap-2 px-2.5">
                     <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">Gần đây</span>
-                    <span className="ml-auto rounded-full bg-gold-100 px-1.5 text-[10px] font-semibold text-gold-800 dark:bg-gold-500/15 dark:text-gold-300">
-                      2 chờ
-                    </span>
                   </div>
                   <ul className="mt-1 space-y-0.5">
-                    {RECENT_CHATS.map((c) => (
+                    {/* Danh sách chat gần đây lấy từ bảng phien_chat. Trước đây
+                        là 5 tiêu đề mẫu kèm nhãn "2 chờ" bịa, hiện trên MỌI
+                        màn vì nó nằm ở thanh bên. */}
+                    {phienGanDay.map((c) => (
                       <li key={c.id}>
                         <button
                           onClick={() => go(c.id)}
@@ -249,7 +260,6 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
                               : "text-zinc-500 hover:bg-zinc-50 dark:text-zinc-400 dark:hover:bg-zinc-800/60"
                           }`}
                         >
-                          {c.waiting && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-ask-500" />}
                           <span className="min-w-0 flex-1 truncate">{c.title}</span>
                         </button>
                       </li>
@@ -363,7 +373,7 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
                     <div className="px-2 py-1.5 text-[12px] font-semibold text-zinc-500">Thông báo</div>
                     {[
                       ["Người phụ trách E giao bạn «II.1.1 Lên kế hoạch tối ưu onsite»", "hạn 21/12"],
-                      ["SUOFEIYA · mốc GĐ2 quá 81 ngày", "cần xử lý"],
+                      ["Dự án E · mốc GĐ2 quá 81 ngày", "cần xử lý"],
                       ["2 chat đang chờ bạn trả lời", "hôm nay"],
                     ].map(([t, d]) => (
                       <button
