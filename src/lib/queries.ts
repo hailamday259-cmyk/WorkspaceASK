@@ -154,20 +154,33 @@ export async function duyetDeXuat(id: string, nguoiDuyetId: string): Promise<Vie
   const dsViec = ((dx as DeXuatLich).viec_de_xuat ?? []) as ViecDeXuat[]
   if (!dsViec.length) return []
 
-  const { data, error: e2 } = await db().from('viec')
-    .insert(dsViec.map((v) => ({
-      ten: v.ten,
-      du_an_id: v.du_an_id,
-      nguoi_lam_id: v.nguoi_lam_id,
-      gio_uoc: v.gio_uoc,
-      bat_dau: v.bat_dau,
-      han: v.han,
-      uu_tien: v.uu_tien ?? 3,
-      tu_agent: true,
-    })))
-    .select()
-  if (e2) throw e2
-  return (data ?? []) as Viec[]
+  // Đề xuất xếp lại việc ĐÃ CÓ, nên ở đây là cập nhật từng hàng theo
+  // viec_id, không phải insert. Insert sẽ nhân đôi toàn bộ việc mỗi lần duyệt.
+  const xong: Viec[] = []
+  const hong: string[] = []
+  for (const v of dsViec) {
+    const { data, error } = await db().from('viec')
+      .update({
+        nguoi_lam_id: v.nguoi_lam_id,
+        bat_dau: v.bat_dau,
+        han: v.han,
+        gio_uoc: v.gio_uoc,
+        tu_agent: true,
+      })
+      .eq('id', v.viec_id)
+      .select().maybeSingle()
+    if (error) hong.push(`${v.ten}: ${error.message}`)
+    else if (!data) hong.push(`${v.ten}: không cập nhật được (việc đã xoá, hoặc bạn không có quyền sửa việc này)`)
+    else xong.push(data as Viec)
+  }
+
+  if (hong.length) {
+    throw new Error(
+      `Đã duyệt và cập nhật ${xong.length}/${dsViec.length} việc. ` +
+      `Không cập nhật được:\n- ${hong.join('\n- ')}`,
+    )
+  }
+  return xong
 }
 
 export async function tuChoiDeXuat(id: string, nguoiDuyetId: string, lyDo: string) {

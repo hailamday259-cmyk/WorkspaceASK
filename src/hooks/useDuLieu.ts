@@ -31,10 +31,14 @@ export function useViecCuaToi() {
   )
 }
 
+/**
+ * Không chặn theo vai trò ở đây. RLS đã lọc đúng: quản lý và quản trị thấy
+ * mọi đề xuất, nhân viên chỉ thấy đề xuất của chính mình. Chặn thêm ở đây
+ * khiến người gửi không thấy đề xuất mình vừa gửi đi đâu.
+ */
 export function useDeXuatChoDuyet() {
   const { demo, toi } = useAuth()
-  const duyetDuoc = toi?.vai_tro === 'quan_tri' || toi?.vai_tro === 'quan_ly'
-  return useQuery(() => Q.layDeXuatChoDuyet(), [toi?.id], !demo && duyetDuoc)
+  return useQuery(() => Q.layDeXuatChoDuyet(), [toi?.id], !demo && !!toi)
 }
 
 export function useHoTroChoToi() {

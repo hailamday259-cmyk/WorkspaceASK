@@ -100,11 +100,57 @@ Không dependency UI ngoài `react`. Icon vẽ bằng SVG inline.
 | Việc của tôi | bảng `viec`, lọc theo người đăng nhập; tick xong ghi thẳng vào DB |
 | Danh sách dự án | bảng `du_an` + `viec`, tự đếm tiến độ / trễ / chờ duyệt |
 | Badge sidebar | đếm việc thật đang chờ |
+| Xếp lịch | chạy bộ xếp lịch, xem kết quả, gửi duyệt, duyệt |
 | Thanh trên cùng | tên và vai trò lấy từ bảng `nguoi` |
 
 Các màn còn lại (La bàn, Hướng dẫn, Kaizen, Kho skill, Máy agent, Phòng làm
 việc, Bảng việc, Quản trị mục tiêu, Báo cáo) **vẫn dùng dữ liệu mẫu** — lược đồ
 hiện chưa có bảng cho nội dung của chúng, hoặc chúng chờ bộ xếp lịch.
+
+## Bộ xếp lịch
+
+Code thuần, **không gọi LLM**. Mô hình ngôn ngữ hiểu câu giỏi nhưng tính ràng
+buộc tệ — nó sẵn sàng nhét 14 giờ việc vào một ngày 8 giờ mà không thấy sai.
+Việc "xếp vào ô nào" do code thường làm, ràng buộc cứng và kiểm chứng được.
+
+Nguyên tắc: **không bao giờ nhét quá quỹ giờ**. Không vừa thì đẩy sang ngày
+sau và báo cảnh báo, chứ không ép.
+
+Ràng buộc đang áp:
+
+| | |
+|---|---|
+| Quỹ giờ | `nguoi.quy_gio_ngay`, việc dài bị cắt thành nhiều ngày |
+| Ngày nghỉ | lễ toàn công ty và phép riêng từng người |
+| Cuối tuần | bỏ qua, trừ khi bật "xếp cả thứ bảy chủ nhật" |
+| Phụ thuộc | `phu_thuoc_viec`; vòng tròn được phát hiện và báo |
+| Mốc hợp đồng | `du_an.ngay_ket_thuc` |
+| Chọn người | việc chưa gán giao cho thành viên dự án rảnh nhất |
+
+Cảnh báo sinh ra: trễ hạn (kèm số ngày), quá tải (kèm **số giờ còn thiếu**),
+vượt mốc hợp đồng, phụ thuộc vòng tròn, chưa có người nhận, thiếu định mức giờ.
+
+```
+src/lib/scheduler.ts   thuật toán thuần, không dính React hay Supabase
+src/lib/ngay.ts        tính ngày ở UTC, tránh lệch múi giờ
+src/lib/lapLich.ts     gom dữ liệu Supabase → chạy → sinh đề xuất
+```
+
+```bash
+npm run test:scheduler
+```
+
+30 phép thử: ràng buộc quỹ giờ, ngày nghỉ, phụ thuộc, cảnh báo, dữ liệu thiếu,
+tự chọn người, thứ tự ưu tiên, và một kịch bản 15 việc 2 người.
+
+### Lịch không tự áp vào việc
+
+Bộ xếp lịch chỉ **đề xuất**. Kết quả ghi vào `de_xuat_lich` trạng thái
+`cho_duyet`, và việc chỉ đổi thật khi quản lý hoặc quản trị bấm Duyệt — RLS
+chặn ở đúng chỗ đó. Lý do: một thuật toán xếp sai vào giữa tuần có thể đảo lộn
+việc của cả phòng.
+
+Duyệt là **cập nhật** việc đã có, không tạo việc mới. Duyệt lần hai bị chặn.
 
 ## Tầng dữ liệu
 

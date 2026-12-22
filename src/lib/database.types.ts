@@ -114,21 +114,29 @@ export interface DeXuatLich {
 
 /** Một việc trong đề xuất của agent — chưa nằm trong bảng viec. */
 export interface ViecDeXuat {
+  /** id của hàng trong bảng viec mà đề xuất này muốn đổi lịch. */
+  viec_id: string
   ten: string
-  du_an_id: string | null
   nguoi_lam_id: string | null
-  gio_uoc: number | null
   bat_dau: string | null
   han: string | null
-  uu_tien: number
-  phu_thuoc_vao?: number[]
+  gio_uoc: number
+  du_an_id: string | null
+  /** Giá trị trước khi đổi, để người duyệt thấy cái gì đang thay đổi. */
+  cu?: { bat_dau: string | null; han: string | null; nguoi_lam_id: string | null }
 }
 
+/** Cảnh báo do bộ xếp lịch sinh ra; xem CanhBaoXep trong scheduler.ts. */
 export interface CanhBao {
-  loai: 'qua_tai' | 'vuot_moc' | 'thieu_nguoi' | 'vong_phu_thuoc'
+  loai:
+    | 'vong_phu_thuoc' | 'thieu_nguoi' | 'tre_han'
+    | 'qua_tai' | 'vuot_moc' | 'khong_xep_duoc' | 'du_lieu_sai'
   thong_diep: string
-  nguoi_id?: string | null
-  ngay?: string | null
+  khoa_viec?: string
+  nguoi_id?: string
+  ngay?: string
+  gio_thieu?: number
+  ngay_tre?: number
 }
 
 export interface PhienChat {

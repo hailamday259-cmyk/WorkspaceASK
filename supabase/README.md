@@ -63,3 +63,14 @@ phân biệt được thay đổi do agent và do người.
 `dinh_muc_viec` (định mức giờ cho từng loại việc) và `nguoi.quy_gio_ngay`
 đang rỗng / để mặc định 6 giờ. Không có hai thứ này thì bộ xếp lịch không
 có khái niệm quá tải, và lịch sinh ra chỉ là danh sách có gắn ngày.
+
+
+## 0004 — sửa lỗi ngay_nghi
+
+`0001` đặt khoá chính `(ngay, nguoi_id)` cho `ngay_nghi`. Cột nằm trong khoá
+chính của Postgres luôn NOT NULL, nên dòng nghỉ lễ toàn công ty (`nguoi_id`
+null) **không chèn được**, trái đúng ý định ghi trong chính bảng đó — `0001`
+còn tạo sẵn `ngay_nghi_toan_cty_idx` cho trường hợp này nhưng không bao giờ
+dùng tới. `0004` bỏ khoá chính và thay bằng chỉ mục duy nhất từng phần.
+
+Lỗi này chỉ lộ ra khi chèn thật một ngày lễ, không lộ ra lúc chạy migration.
