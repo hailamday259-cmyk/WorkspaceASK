@@ -4,3 +4,6 @@ dist
 *.local
 .env.local
 .env
+
+# Supabase CLI: thư mục tạm, sinh ra khi chạy `npx supabase ...`
+supabase/.temp/
