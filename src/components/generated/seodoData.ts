@@ -258,7 +258,7 @@ export const TEACH_QUEUE = [
     kind: "Bài học ★",
     content:
       "Tìm tài khoản Google Ads của một khách trên trình duyệt: tự mở các tài khoản quản lý để tìm, chỉ hỏi khi có nhiều tài khoản trùng tên.",
-    from: "Agent Học · Phiên #439 · Thái Doãn Kiên",
+    from: "Agent Học · Phiên #439 · Người phụ trách A",
     target: "Skill công ty › ke-hoach-internal-link",
     review: "Duyệt được, nên sửa trước",
     tone: "amber",
@@ -267,7 +267,7 @@ export const TEACH_QUEUE = [
     kind: "Bài học ★",
     content:
       "Đo trang đích của quảng cáo Google: lấy URL cuối cùng (final URL) của quảng cáo, không lấy đường dẫn hiển thị.",
-    from: "Agent Học · Phiên #439 · Thái Doãn Kiên",
+    from: "Agent Học · Phiên #439 · Người phụ trách A",
     target: "Skill công ty › ads-google",
     review: "Không thấy rủi ro",
     tone: "emerald",
@@ -285,7 +285,7 @@ export const TEACH_QUEUE = [
     kind: "Lời dạy trong chat",
     content:
       "Bất kì yêu cầu nào nói về phân tích quảng cáo thì phải hỏi phân tích cái gì, vì phân tích quảng cáo rộng lắm.",
-    from: "Thái Doãn Kiên · bình luận ở việc «Check quảng cáo Google»",
+    from: "Người phụ trách A · bình luận ở việc «Check quảng cáo Google»",
     target: "Skill công ty › ads-google",
     review: "Không nên duyệt nguyên văn",
     tone: "red",

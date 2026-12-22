@@ -1,15 +1,27 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Badge, Card, Empty, Icon, PageHead, Progress, SectionTitle, Select, Stat, Tabs, Td, Th, type TenIcon } from "./seodoUi";
 import { KPIS, KPI_ROWS, TASKS, TASK_STATUSES } from "./seodoData";
 import { useAuth } from "../../lib/auth";
-import { useChuan, useDinhMuc, useDuAn, useKpiKemSo, useNguoi, useViec } from "../../hooks/useDuLieu";
+import {
+  useAgent, useAgentDuAn, useChuan, useDinhMuc, useDuAn, useKpiKemSo, useNguoi,
+  useViec,
+} from "../../hooks/useDuLieu";
 import { demViec, kpiThanhDong, kpiThanhThe, nguoiTrongViec, soNgayTrongThang, viecThanhTask } from "../../lib/ganDuLieu";
 import type { TaskHinh } from "../../lib/ganDuLieu";
+import type { Agent } from "../../lib/database.types";
 import { ChuaNoi, DangTai, Loi } from "../TrangThai";
 import { NutChayAI, ONhoChon } from "../NutChayAI";
 import { ChayNhieuViec } from "../ChayNhieuViec";
 import { chayDuoc } from "../../lib/chayDuoc";
 import { tomTatViec } from "../../lib/tomTatViec";
+import { gopAgent } from "../../lib/agentDuAn";
+import {
+  locPhong, phongCuaDuAn, theLoc, theViec, viecCuaPhong, viecKhongPhong,
+  type BoLoc,
+} from "../../lib/phongSeo";
+
+/** Hôm nay, dạng YYYY-MM-DD — cùng dạng với cột han trong CSDL. */
+const HOM_NAY = new Date().toISOString().slice(0, 10);
 
 type Go = (id: string) => void;
 
@@ -574,125 +586,224 @@ export function PlanView() {
 /* ------------------------------------------------------ Phòng làm việc */
 
 export function RoomView() {
-  const [room, setRoom] = useState("Chiến lược SEO");
-  const [mode, setMode] = useState("Trao đổi");
-  const [filter, setFilter] = useState("Tất cả việc mở");
-  const rooms = ["Chiến lược SEO", "Content", "Offpage", "Technical", "Báo cáo", "Audit", "Đo lường chuyển đổi"];
-  const counts: Record<string, number> = { "Chiến lược SEO": 6, Content: 5, Offpage: 6, "Báo cáo": 1 };
+  const { demo } = useAuth();
+  const rDuAn = useDuAn();
+  const rAgent = useAgent();
+  const rChuan = useChuan();
+  const rNguoi = useNguoi();
+  const [duAnId, setDuAnId] = useState<string | null>(null);
+  const [phong, setPhong] = useState<string | null>(null);
+  const [bo, setBo] = useState<BoLoc>("mo");
 
-  const items = [
-    { code: "KH07-7", name: "01 · Bài đăng mạng xã hội hằng tuần", meta: "Trong kế hoạch, chưa giao · Người phụ trách D · hạn 08/12", state: "Cần làm", tone: "zinc" },
-    { code: "KH07-26.1", name: "Brief 15 bài (tuần 14–18/12)", meta: "Trong kế hoạch, chưa giao · Người phụ trách D · hạn 18/12", state: "Cần làm", tone: "zinc" },
-    { code: "KH07-26.2", name: "Đăng 15 bài lên web (tuần 14–18/12)", meta: "Trong kế hoạch, chưa giao · Người phụ trách D · hạn 18/12", state: "Cần làm", tone: "zinc" },
-    { code: "KH07-19", name: "brief key: cải tạo nhà 1 tầng thành 2 tầng", meta: "Claude · Người phụ trách D · 18 bình luận · Opus 5.5 · hạn 10/12", state: "Agent hỏi lại", tone: "amber" },
-    { code: "KH07-8", name: "Báo brief và bài mới được duyệt", meta: "Claude · Người phụ trách D · 10 bình luận · Opus 5.5 · hạn 08/12", state: "Agent hỏi lại", tone: "amber" },
-    { code: "KH07-3", name: "Đăng bài lên website", meta: "Claude · Thái Doãn Kiên · 2 bình luận · hạn 04/11", state: "Chờ duyệt", tone: "violet" },
-  ];
+  const dsDuAn = rDuAn.duLieu ?? [];
+  useEffect(() => {
+    if (!duAnId && dsDuAn.length > 0) setDuAnId(dsDuAn[0].id);
+  }, [dsDuAn, duAnId]);
+
+  const rChon = useAgentDuAn(duAnId);
+  const rViec = useViec(duAnId ? { duAnId } : {});
+
+  const dsPhong = useMemo(
+    () => phongCuaDuAn(gopAgent(rAgent.duLieu ?? [], rChon.duLieu ?? [])),
+    [rAgent.duLieu, rChon.duLieu],
+  );
+  // Chọn sẵn phòng đầu tiên, và bỏ chọn nếu phòng ấy bị gỡ khỏi dự án.
+  useEffect(() => {
+    if (dsPhong.length === 0) { if (phong) setPhong(null); return; }
+    if (!phong || !dsPhong.some((p) => p.ma === phong)) setPhong(dsPhong[0].ma);
+  }, [dsPhong, phong]);
+
+  const viec = rViec.duLieu ?? [];
+  const chuan = rChuan.duLieu ?? [];
+  const cuaPhong = useMemo(
+    () => (phong ? viecCuaPhong(viec, chuan, phong) : []),
+    [viec, chuan, phong],
+  );
+  const hien = useMemo(() => locPhong(cuaPhong, bo, HOM_NAY), [cuaPhong, bo]);
+  const ngoaiPhong = useMemo(() => viecKhongPhong(viec, chuan), [viec, chuan]);
+  const tenNguoi = useMemo(
+    () => new Map((rNguoi.duLieu ?? []).map((n) => [n.id, n.ho_ten])),
+    [rNguoi.duLieu],
+  );
+
+  if (demo) {
+    return (
+      <div>
+        <ProjectHeader active="phong-lam-viec" tieuDe="Phòng SEO" />
+        <ChuaNoi canGi="cơ sở dữ liệu thật — chế độ demo không có phòng nào" />
+      </div>
+    );
+  }
+
+  const loi = rDuAn.loi ?? rAgent.loi ?? rChon.loi ?? rViec.loi;
+  const dangTai = rDuAn.dangTai || rAgent.dangTai || rChon.dangTai || rViec.dangTai;
 
   return (
     <div>
-      <ProjectHeader active="phong-lam-viec" tieuDe="Phòng SEO" />
+      <ProjectHeader
+        active="phong-lam-viec"
+        tieuDe="Phòng SEO"
+        moTa={
+          dsDuAn.length === 0
+            ? "Chưa có dự án nào."
+            : `${dsPhong.length} phòng · ${locPhong(viec, "mo", HOM_NAY).length} việc mở ở dự án này`
+        }
+      />
 
-      {/* Màn này chưa đọc CSDL: mọi phòng, mọi việc bên dưới đều là bố cục mẫu
-          của bản thiết kế. Không nói ra thì nhìn y như dữ liệu thật. */}
-      <ChuaNoi canGi="bảng phòng làm việc (danh sách phòng và việc của từng phòng) trong CSDL" />
-
-      <div className="mb-4 flex flex-wrap gap-1.5">
-        {rooms.map((r) => (
-          <button
-            key={r}
-            onClick={() => setRoom(r)}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium transition ${
-              r === room
-                ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-                : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300"
-            }`}
+      {dsDuAn.length > 1 && (
+        <div className="mb-4">
+          <select
+            value={duAnId ?? ""}
+            onChange={(e) => { setDuAnId(e.target.value); setPhong(null); }}
+            aria-label="Chọn dự án"
+            className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[13px] text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
           >
-            {r}
-            {counts[r] && (
-              <span className={r === room ? "opacity-70" : "text-zinc-400"}>{counts[r]}</span>
-            )}
-          </button>
-        ))}
-      </div>
-
-      <Card className="mb-4">
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-[12px] text-zinc-500 dark:text-zinc-400">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-zinc-300" /> Phòng đang nghỉ. Nhắn vào là mở lại, vẫn nhớ chuyện cũ.
-          </span>
-          <span className="ml-auto">Model: Sonnet 5.5 · Agent: gọi khi việc đúng chuyên môn · 6 việc mở</span>
+            {dsDuAn.map((d) => (
+              <option key={d.id} value={d.id}>{d.ma} · {d.ten}</option>
+            ))}
+          </select>
         </div>
-        <textarea
-          rows={3}
-          placeholder="Hỏi nhanh phòng: việc tuần này đến đâu rồi?"
-          className="w-full resize-none rounded-xl border border-zinc-200 bg-white px-3.5 py-3 text-[14px] outline-none focus:border-ask-400 focus:ring-2 focus:ring-ask-100 dark:border-zinc-700 dark:bg-zinc-900 dark:focus:ring-ask-500/20"
-        />
-        <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          <div className="flex rounded-lg bg-zinc-100 p-0.5 dark:bg-zinc-800">
-            {["Trao đổi", "Giao việc", "Kế hoạch"].map((m) => (
+      )}
+
+      {loi && <Loi loi={loi} />}
+      {dangTai && <DangTai />}
+
+      {!dangTai && dsDuAn.length === 0 && (
+        <Card>
+          <p className="text-[13px] text-zinc-600 dark:text-zinc-300">
+            Chưa có dự án nào. Thêm dự án trước.
+          </p>
+        </Card>
+      )}
+
+      {!dangTai && dsDuAn.length > 0 && dsPhong.length === 0 && (
+        <Card>
+          <p className="text-[13px] text-zinc-600 dark:text-zinc-300">
+            Dự án này chưa chọn agent nào, nên chưa có phòng nào.{" "}
+            <button
+              type="button"
+              onClick={() => { window.location.hash = "#/agent"; }}
+              className="font-medium text-ask-600 underline-offset-2 hover:underline dark:text-ask-400"
+            >
+              Chọn agent ở màn Agent
+            </button>
+            .
+          </p>
+        </Card>
+      )}
+
+      {dsPhong.length > 0 && (
+        <>
+          {/* Phòng chính là agent đã tham gia dự án — xem phongCuaDuAn. */}
+          <div className="mb-4 flex flex-wrap gap-1.5">
+            {dsPhong.map((p: Agent) => {
+              const so = locPhong(viecCuaPhong(viec, chuan, p.ma), "mo", HOM_NAY).length;
+              return (
+                <button
+                  key={p.ma}
+                  type="button"
+                  onClick={() => setPhong(p.ma)}
+                  aria-pressed={p.ma === phong}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium transition ${
+                    p.ma === phong
+                      ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                      : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300"
+                  }`}
+                >
+                  {p.ten}
+                  {so > 0 && (
+                    <span className={p.ma === phong ? "opacity-70" : "text-zinc-400"}>{so}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Bản mẫu có ô chat phòng kèm dòng "vẫn nhớ chuyện cũ". Chỗ chat thật
+              (màn Chat) giữ hội thoại trong bộ nhớ trình duyệt, tải lại là mất,
+              và CSDL chưa có chỗ gắn hội thoại vào từng phòng. Dựng ô chat ở
+              đây là hứa nhớ mà thực ra quên, nên thay bằng lối sang màn Chat. */}
+          <Card className="mb-4 !py-3">
+            <div className="flex flex-wrap items-center gap-2 text-[12px] text-zinc-500 dark:text-zinc-400">
+              <Icon name="help" className="h-3.5 w-3.5" />
+              <span>
+                Hội thoại riêng từng phòng chưa lưu được: CSDL chưa có chỗ gắn hội
+                thoại vào phòng, nên chưa làm ô chat ở đây.
+              </span>
               <button
-                key={m}
-                onClick={() => setMode(m)}
-                className={`rounded-md px-2.5 py-1.5 text-[12px] font-medium transition ${
-                  m === mode ? "bg-white text-zinc-900 shadow-sm dark:bg-zinc-900 dark:text-zinc-50" : "text-zinc-500"
+                type="button"
+                onClick={() => { window.location.hash = "#/chat"; }}
+                className="ml-auto rounded-lg border border-zinc-200 px-2.5 py-1 text-[12px] font-medium text-zinc-600 hover:border-zinc-300 dark:border-zinc-700 dark:text-zinc-300"
+              >
+                Mở màn Chat
+              </button>
+            </div>
+          </Card>
+
+          <div className="mb-3 flex flex-wrap gap-1.5">
+            {theLoc(cuaPhong, HOM_NAY).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setBo(t.id)}
+                aria-pressed={t.id === bo}
+                className={`rounded-lg border px-2.5 py-1 text-[12px] font-medium transition ${
+                  t.id === bo
+                    ? "border-ask-500 bg-ask-50 text-ask-700 dark:bg-ask-500/15 dark:text-ask-300"
+                    : "border-zinc-300 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-600 dark:text-zinc-300"
                 }`}
               >
-                {m}
+                {t.nhan} <span className="opacity-60">{t.so}</span>
               </button>
             ))}
           </div>
-          <button className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[12px] font-medium text-zinc-600 dark:border-zinc-700 dark:text-zinc-300">
-            <Icon name="bot" className="h-3.5 w-3.5" /> Gọi agent
-          </button>
-          <button className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[12px] font-medium text-zinc-600 dark:border-zinc-700 dark:text-zinc-300">
-            <Icon name="plus" className="h-3.5 w-3.5" /> Ảnh, video, tệp
-          </button>
-          <button className="ml-auto rounded-lg bg-ask-600 px-3.5 py-2 text-[13px] font-medium text-white transition hover:bg-ask-700">
-            Gửi
-          </button>
-        </div>
-      </Card>
 
-      <div className="mb-3">
-        <Tabs
-          value={filter}
-          onChange={setFilter}
-          items={[
-            { id: "Tất cả việc mở", label: "Tất cả việc mở", count: 6 },
-            { id: "Chưa làm", label: "Chưa làm theo kế hoạch", count: 3 },
-            { id: "Cần duyệt", label: "Cần duyệt", count: 1 },
-            { id: "Agent hỏi lại", label: "Agent hỏi lại", count: 2 },
-            { id: "Quá hạn", label: "Quá hạn", count: 4 },
-          ]}
-        />
-      </div>
+          <Card pad={false}>
+            {hien.length === 0 ? (
+              <p className="px-5 py-6 text-center text-[13px] text-zinc-500 dark:text-zinc-400">
+                {cuaPhong.length === 0
+                  ? "Phòng này chưa có việc nào gắn chuẩn nghề của nó."
+                  : "Không có việc nào khớp bộ lọc đang chọn."}
+              </p>
+            ) : (
+              <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                {hien.map((v) => {
+                  const the = theViec(v, HOM_NAY);
+                  return (
+                    <li
+                      key={v.id}
+                      className="flex items-center gap-3 px-5 py-3 transition hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40"
+                    >
+                      <span className="w-24 shrink-0 font-mono text-[11px] text-zinc-400">
+                        {v.ma ?? v.chuan_ma ?? "—"}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[14px] text-zinc-800 dark:text-zinc-100">{v.ten}</div>
+                        <div className="truncate text-[12px] text-zinc-400">
+                          {v.nguoi_lam_id
+                            ? (tenNguoi.get(v.nguoi_lam_id) ?? "người đã rời công ty")
+                            : "chưa giao người"}
+                          {v.han && ` · hạn ${v.han}`}
+                          {v.chuan_ma && ` · chuẩn ${v.chuan_ma}`}
+                        </div>
+                      </div>
+                      <Badge tone={the.tone}>{the.nhan}</Badge>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
 
-      <Card pad={false}>
-        <div className="flex items-center gap-3 border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-100 text-[11px] font-semibold text-zinc-500 dark:bg-zinc-800">
-            TĐ
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="text-[13px] font-medium text-zinc-900 dark:text-zinc-50">Trao đổi chung</div>
-            <div className="text-[12px] text-zinc-400">Tin không thuộc việc nào</div>
-          </div>
-          <Badge>Hỏi nhanh</Badge>
-        </div>
-        <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
-          {items.map((it) => (
-            <li key={it.code} className="flex items-center gap-3 px-5 py-3 transition hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40">
-              <span className="w-20 shrink-0 font-mono text-[11px] text-zinc-400">{it.code}</span>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-[14px] text-zinc-800 dark:text-zinc-100">{it.name}</div>
-                <div className="truncate text-[12px] text-zinc-400">{it.meta}</div>
-              </div>
-              <Badge tone={it.tone}>{it.state}</Badge>
-              <Icon name="chevron" className="h-4 w-4 shrink-0 text-zinc-300" />
-            </li>
-          ))}
-        </ul>
-      </Card>
+          {ngoaiPhong.length > 0 && (
+            <p className="mt-3 text-[12px] text-zinc-500 dark:text-zinc-400">
+              <Icon name="help" className="mr-1 inline h-3.5 w-3.5" />
+              Còn {ngoaiPhong.length} việc của dự án không thuộc phòng nào, vì chưa
+              gắn chuẩn nghề hoặc chuẩn ấy không khai agent. Xem ở Bảng việc.
+            </p>
+          )}
+        </>
+      )}
     </div>
   );
 }
