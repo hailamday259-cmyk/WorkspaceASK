@@ -6,7 +6,9 @@ import { useChuan, useDinhMuc, useDuAn, useKpiKemSo, useNguoi, useViec } from ".
 import { demViec, kpiThanhDong, kpiThanhThe, nguoiTrongViec, soNgayTrongThang, viecThanhTask } from "../../lib/ganDuLieu";
 import type { TaskHinh } from "../../lib/ganDuLieu";
 import { DangTai, Loi } from "../TrangThai";
-import { NutChayAI } from "../NutChayAI";
+import { NutChayAI, ONhoChon } from "../NutChayAI";
+import { ChayNhieuViec } from "../ChayNhieuViec";
+import { chayDuoc } from "../../lib/chayDuoc";
 
 type Go = (id: string) => void;
 
@@ -219,6 +221,8 @@ export function PlanView() {
   const [owner, setOwner] = useState("Mọi người");
   const [status, setStatus] = useState("Mọi trạng thái");
   const [open, setOpen] = useState<string[] | null>(null);
+  // id các việc đã tích để chạy một lượt.
+  const [chon, setChon] = useState<string[]>([]);
 
   // Tháng đang xem lấy từ hôm nay, không còn đóng cứng tháng 12 với "hôm nay là
   // ngày 15" như bản mẫu.
@@ -228,7 +232,7 @@ export function PlanView() {
   const DAYS = soNgayTrongThang(NAM, THANG);
   const TODAY = now.getDate();
 
-  const { demo } = useAuth();
+  const { demo, toi } = useAuth();
   const rViec = useViec();
   const rNguoi = useNguoi();
   const rDinhMuc = useDinhMuc();
@@ -258,6 +262,15 @@ export function PlanView() {
   // Mở sẵn mọi nhóm cho tới khi người dùng tự đóng, thay vì đóng cứng 4 tên
   // nhóm của bản mẫu — tên nhóm thật lấy từ định mức, không trùng danh sách ấy.
   const dangMo = open ?? groups;
+
+  // Việc nào AI chạy được — dùng chung điều kiện với nút trên từng dòng.
+  const bcChay = { demo, toi, chuan: rChuan.duLieu ?? [] };
+  const chayDuocDs = filtered.filter((t) => chayDuoc(t, bcChay).chay);
+  const dsChon = chayDuocDs.filter((t) => chon.includes(t.id!));
+  // Tích rồi đổi bộ lọc làm việc biến mất thì bỏ luôn khỏi danh sách đã chọn,
+  // chứ không chạy ngầm một việc người dùng không còn nhìn thấy.
+  const batChon = (id: string) =>
+    setChon((cu) => (cu.includes(id) ? cu.filter((x) => x !== id) : [...cu, id]));
 
   const loi = rViec.loi ?? rNguoi.loi ?? rDinhMuc.loi ?? rKpi.loi;
   const dangTai = !demo && (rViec.dangTai || rNguoi.dangTai || rDinhMuc.dangTai);
@@ -315,6 +328,10 @@ export function PlanView() {
         </div>
       </Card>
 
+      {dsChon.length > 0 && (
+        <ChayNhieuViec dsChon={dsChon} boChon={() => setChon([])} />
+      )}
+
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Select value={owner} onChange={setOwner} options={nguoiTrongViec(tasks)} />
         <Select
@@ -322,6 +339,20 @@ export function PlanView() {
           onChange={setStatus}
           options={["Mọi trạng thái", ...TASK_STATUSES.map((s) => s.label)]}
         />
+        {chayDuocDs.length > 0 && (
+          <button
+            onClick={() =>
+              setChon(
+                dsChon.length === chayDuocDs.length ? [] : chayDuocDs.map((t) => t.id!),
+              )
+            }
+            className="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[12.5px] text-zinc-600 transition hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+          >
+            {dsChon.length === chayDuocDs.length
+              ? "Bỏ chọn tất cả"
+              : `Chọn tất cả ${chayDuocDs.length} việc AI làm được`}
+          </button>
+        )}
         <div className="ml-auto">
           <Tabs
             value={view}
@@ -386,6 +417,7 @@ export function PlanView() {
                       <div key={t.code} className="flex border-b border-zinc-100 transition hover:bg-zinc-50/60 dark:border-zinc-800 dark:hover:bg-zinc-800/30">
                         <div className="w-[340px] shrink-0 px-4 py-2.5">
                           <div className="flex items-center gap-2">
+                            <ONhoChon t={t} chuan={rChuan.duLieu ?? []} dangChon={chon.includes(t.id ?? "")} bat={batChon} />
                             {t.sub && <span className="text-zinc-300">└</span>}
                             <span className="font-mono text-[11px] text-zinc-400">{t.code}</span>
                             <Badge tone={STATUS_TONE[t.status]}>{STATUS_LABEL[t.status]}</Badge>
@@ -450,7 +482,12 @@ export function PlanView() {
             <tbody>
               {filtered.map((t) => (
                 <tr key={t.code} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40">
-                  <Td className="font-mono text-[11px] text-zinc-400">{t.code}</Td>
+                  <Td className="font-mono text-[11px] text-zinc-400">
+                    <span className="inline-flex items-center gap-1.5">
+                      <ONhoChon t={t} chuan={rChuan.duLieu ?? []} dangChon={chon.includes(t.id ?? "")} bat={batChon} />
+                      {t.code}
+                    </span>
+                  </Td>
                   <Td className="text-zinc-800 dark:text-zinc-100">
                     {t.name}
                     <NutChayAI t={t} chuan={rChuan.duLieu ?? []} />
@@ -490,7 +527,10 @@ export function PlanView() {
                   .filter((t) => t.status === st)
                   .map((t) => (
                     <div key={t.code} className="rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900">
-                      <div className="font-mono text-[11px] text-zinc-400">{t.code}</div>
+                      <div className="flex items-center gap-1.5 font-mono text-[11px] text-zinc-400">
+                        <ONhoChon t={t} chuan={rChuan.duLieu ?? []} dangChon={chon.includes(t.id ?? "")} bat={batChon} />
+                        {t.code}
+                      </div>
                       <div className="mt-0.5 text-[13px] text-zinc-800 dark:text-zinc-100">{t.name}</div>
                       <div className="mt-1.5 text-[11px] text-zinc-400">
                         {t.owner} · hạn {t.end}/12

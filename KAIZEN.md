@@ -245,6 +245,32 @@ Khối hiện tiến trình dùng chung một file với màn Chat (`TienTrinhCh
 Chép lại thì mỗi lần sửa phải nhớ sửa hai nơi — mà đúng loại lỗi ấy vừa xảy ra
 một lần với cảnh báo bằng chứng.
 
+## Chạy nhiều việc một lượt
+
+Mỗi dòng việc AI chạy được có một ô tích. Tích vài việc (hoặc bấm **Chọn tất cả
+N việc AI làm được**) là hiện thanh gom ở đầu màn: hỏi tên miền một lần, rồi
+chạy cả mẻ.
+
+Ba điều đã chọn có chủ đích:
+
+**Chạy lần lượt, không bắn cùng lúc.** Mỗi việc có thể mất vài phút và tốn token
+thật. Mười việc bắn một lúc là mười lần gọi model song song, dễ đụng hạn mức nhà
+cung cấp rồi hỏng cả mẻ. Chạy lần lượt chậm hơn nhưng đọc được tiến độ và dừng
+được giữa chừng.
+
+**Một việc hỏng vẫn chạy tiếp.** Hỏng ở việc thứ ba không có nghĩa việc thứ tư
+cũng hỏng. Cuối mẻ báo đúng *"Xong 1/3 việc · 2 hỏng"*, không gộp thành một chữ
+"xong".
+
+**Nút Dừng chỉ chặn việc CHƯA chạy.** Việc đang chạy không huỷ được — model đã
+nhận yêu cầu, tiền đã tiêu. Màn hình nói đúng như vậy chứ không hứa huỷ được.
+Những việc bị bỏ ghi rõ *"Đã bỏ vì bấm Dừng"*.
+
+Điều kiện "AI chạy được việc này" nằm ở `lib/chayDuoc.ts`, dùng chung cho cả ô
+tích lẫn nút trên từng dòng. Hai chỗ mà hai điều kiện thì người dùng tích được
+một việc rồi bấm chạy mới biết nó không chạy được — còn tệ hơn không cho tích.
+Hàm đó thuần, có bộ kiểm riêng (`npm run test:chay`), phủ cả sáu lý do từ chối.
+
 ## Dịch vụ chat của công ty không thay được bước audit
 
 Dịch vụ chat trên Railway (`ASK_CHAT_URL`) chạy được phần hiểu câu và những

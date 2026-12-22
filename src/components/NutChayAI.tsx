@@ -16,8 +16,8 @@
  * audit thì bắt buộc phải biết làm trên trang nào, nên phải hỏi chứ không đoán.
  */
 import { useState } from 'react'
-import { quyen, useAuth } from '../lib/auth'
-import { aiLamDuoc } from '../lib/loiNhac'
+import { useAuth } from '../lib/auth'
+import { chayDuoc } from '../lib/chayDuoc'
 import * as Q from '../lib/queries'
 import type { KetQuaChayViec } from '../lib/queries'
 import type { ChuanSkill } from '../lib/database.types'
@@ -34,11 +34,11 @@ export function NutChayAI({ t, chuan }: { t: TaskHinh; chuan: ChuanSkill[] }) {
   const [kq, setKq] = useState<KetQuaChayViec | null>(null)
   const [loi, setLoi] = useState<string | null>(null)
 
-  const buoc = t.chuan_ma ? chuan.find((c) => c.ma === t.chuan_ma) : undefined
-  const { laQuanTri, duyetDuoc } = quyen(toi?.vai_tro)
-  const duocChay = laQuanTri || duyetDuoc || (!!toi && t.nguoi_lam_id === toi.id)
-
-  if (demo || !t.id || !buoc || !aiLamDuoc(buoc.noi_dung) || !duocChay) return null
+  // Điều kiện nằm ở lib/chayDuoc.ts, dùng chung với ô chọn chạy hàng loạt. Hai
+  // chỗ mà hai điều kiện thì tích được việc rồi bấm chạy mới biết không chạy được.
+  const kl = chayDuoc(t, { demo, toi, chuan })
+  if (!kl.chay) return null
+  const buoc = kl.buoc!
 
   async function chay() {
     const m = tenMien(mien)
@@ -117,5 +117,39 @@ export function NutChayAI({ t, chuan }: { t: TaskHinh; chuan: ChuanSkill[] }) {
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * Ô tích để gom việc chạy một lượt.
+ *
+ * Dùng CHUNG điều kiện chayDuoc() với nút trên từng dòng, nên không bao giờ có
+ * chuyện tích được một việc rồi bấm chạy mới biết nó không chạy được.
+ */
+export function ONhoChon({
+  t,
+  chuan,
+  dangChon,
+  bat,
+}: {
+  t: TaskHinh
+  chuan: ChuanSkill[]
+  dangChon: boolean
+  bat: (id: string) => void
+}) {
+  const { toi, demo } = useAuth()
+  const kl = chayDuoc(t, { demo, toi, chuan })
+  if (!kl.chay) return null
+
+  return (
+    <label className="inline-flex cursor-pointer items-center" title={`Chọn để chạy một lượt: ${t.name}`}>
+      <input
+        type="checkbox"
+        checked={dangChon}
+        onChange={() => bat(t.id!)}
+        aria-label={`Chọn việc ${t.name} để cho AI chạy`}
+        className="h-3.5 w-3.5 cursor-pointer accent-ask-600"
+      />
+    </label>
   )
 }
