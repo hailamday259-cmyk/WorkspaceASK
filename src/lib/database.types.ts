@@ -259,3 +259,56 @@ export interface CaiDat {
   sua_luc: string
 }
 
+
+/* ------------------------------------------------- khách hàng và La bàn */
+
+export type TrangThaiKhach = 'cho_duyet' | 'chinh_thuc' | 'tu_choi'
+
+export interface KhachHang {
+  id: string
+  ma: string
+  ten: string
+  ten_day_du: string | null
+  nganh: string | null
+  website: string | null
+  dau_moi: string | null
+  phu_trach_id: string | null
+  nhan: string[]
+  trang_thai: TrangThaiKhach
+  nguoi_them_id: string | null
+  nguoi_duyet_id: string | null
+  duyet_luc: string | null
+  ghi_chu_duyet: string | null
+  kho_github: string | null
+  goi_nganh: string[]
+  tao_luc: string
+  sua_luc: string
+}
+
+export type TrangThaiHoSo = 'nhap' | 'cho_duyet' | 'da_duyet'
+
+/** Một mục trong danh mục La bàn, ví dụ C-DA-03 "KPI cam kết". */
+export interface MucHoSo {
+  ma: string
+  ten: string
+  dang_nhap: string
+  tep_mau: string | null
+  o_cu_gop_vao: string | null
+  thu_tu: number
+  dang_dung: boolean
+}
+
+/** Nội dung một mục La bàn ở MỘT dự án. */
+export interface HoSoDuAn {
+  id: string
+  du_an_id: string
+  muc_ma: string
+  noi_dung: string | null
+  tep_github: string | null
+  trang_thai: TrangThaiHoSo
+  nguoi_sua_id: string | null
+  nguoi_duyet_id: string | null
+  duyet_luc: string | null
+  tao_luc: string
+  sua_luc: string
+}

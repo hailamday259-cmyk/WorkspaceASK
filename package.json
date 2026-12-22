@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test:scheduler": "esbuild src/lib/__tests__/scheduler.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/sched.mjs && node node_modules/.tmp/sched.mjs",
     "test:agent": "esbuild src/lib/__tests__/docTiengViet.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/agent.mjs && node node_modules/.tmp/agent.mjs",
-    "test": "npm run test:scheduler && npm run test:agent && npm run test:loinhac && npm run test:gan && npm run test:chay && npm run test:tomtat",
+    "test": "npm run test:scheduler && npm run test:agent && npm run test:loinhac && npm run test:gan && npm run test:chay && npm run test:tomtat && npm run test:laban",
     "sync:agent": "node scripts/sync-agent-schema.mjs",
     "soat-khoa": "node scripts/soat-khoa.mjs",
     "test:loinhac": "esbuild src/lib/__tests__/loiNhac.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/loinhac.mjs && node node_modules/.tmp/loinhac.mjs",
@@ -20,6 +20,7 @@
     "thu-bo-chay": "esbuild scripts/thu-bo-chay.mjs --bundle --platform=node --format=esm --outfile=node_modules/.tmp/thu-bo-chay.mjs --log-level=error && node node_modules/.tmp/thu-bo-chay.mjs",
     "thu-ask-chat": "esbuild scripts/thu-ask-chat.mjs --bundle --platform=node --format=esm --outfile=node_modules/.tmp/thu-ask-chat.mjs --log-level=error && node node_modules/.tmp/thu-ask-chat.mjs",
     "test:chay": "esbuild src/lib/__tests__/chayDuoc.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/chay.mjs && node node_modules/.tmp/chay.mjs",
+    "test:laban": "esbuild src/lib/__tests__/laBan.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/laban.mjs && node node_modules/.tmp/laban.mjs",
     "test:tomtat": "esbuild src/lib/__tests__/tomTatViec.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/tomtat.mjs && node node_modules/.tmp/tomtat.mjs"
   },
   "dependencies": {

@@ -90,3 +90,15 @@ export function useKpiKemSo(duAnId?: string) {
     !demo,
   )
 }
+
+/** Danh mục các mục La bàn. Dùng chung mọi dự án nên không phụ thuộc dự án nào. */
+export function useMucHoSo() {
+  const { demo } = useAuth()
+  return useQuery(() => Q.layMucHoSo(), [], !demo)
+}
+
+/** Nội dung La bàn của MỘT dự án. Chưa chọn dự án thì không gọi mạng. */
+export function useHoSoDuAn(duAnId: string | null) {
+  const { demo } = useAuth()
+  return useQuery(() => Q.layHoSoDuAn(duAnId!), [duAnId], !demo && !!duAnId)
+}

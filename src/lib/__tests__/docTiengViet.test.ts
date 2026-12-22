@@ -3,7 +3,7 @@
 import { docCau, docNgay } from '../agent/docTiengViet'
 import { kiemYDinh, tenMien } from '../agent/yDinh'
 import { khongDau, locTheoTen } from '../agent/khopTen'
-import { doLoiHam } from '../loiHam'
+import { doLoiHam, loiDocDuoc } from '../loiHam'
 import type { YDinhTaoViec } from '../agent/yDinh'
 
 let pass = 0, fail = 0
@@ -370,5 +370,31 @@ await testA('Response đọc một lần ở đây không làm hỏng lần đ�
   bang(await r.text(), '{"loi":"một lần"}')
 })
 
+/* ---------------------------------------------- dịch lỗi cơ sở dữ liệu */
+// test() nhận một HÀM và bắt lỗi ném ra, nên bọc mỗi khẳng định lại. Lần đầu
+// truyền thẳng boolean: cả 9 phép đều báo "fn is not a function" — đúng là
+// hỏng, nhưng hỏng ở bộ kiểm chứ không phải ở hàm được kiểm.
+const kiem = (ten: string, that: boolean) =>
+  test(ten, () => { if (!that) throw new Error('không đúng') })
+
+kiem('RLS theo mã 42501 → câu tiếng Việt',
+  /không đủ quyền/.test(loiDocDuoc({ code: '42501', message: 'new row violates row-level security policy' })))
+kiem('RLS nhận ra cả khi chỉ có message',
+  /không đủ quyền/.test(loiDocDuoc({ message: 'new row violates row-level security policy (USING expression) for table ho_so_du_an' })))
+kiem('không lộ tên bảng ra câu dịch',
+  !/ho_so_du_an/.test(loiDocDuoc({ code: '42501', message: 'violates row-level security policy for table ho_so_du_an' })))
+kiem('có nhắc đường gỡ: nhờ quản lý mở khoá',
+  /mở khoá/.test(loiDocDuoc({ code: '42501', message: 'row-level security' })))
+kiem('chèn được tên việc đang làm',
+  loiDocDuoc({ code: '42501', message: 'row-level security' }, 'lưu mục KPI').includes('lưu mục KPI'))
+kiem('PGRST116 nói rõ là không có gì được lưu',
+  /Không có gì được lưu/.test(loiDocDuoc({ code: 'PGRST116', message: 'JSON object requested' })))
+kiem('trùng khoá nói đúng cách xử lý',
+  /Tải lại trang/.test(loiDocDuoc({ code: '23505', message: 'duplicate key' })))
+kiem('mã lạ thì giữ nguyên văn, không đoán bừa',
+  loiDocDuoc({ code: '99999', message: 'connection reset' }) === 'connection reset')
+kiem('không phải object cũng không vỡ', loiDocDuoc('hỏng mạng') === 'hỏng mạng')
+
 console.log(`\n===== ${pass} pass / ${fail} fail =====`)
 if (fail) { console.log('\nLỗi:'); loi.forEach(l => console.log(' - ' + l)); process.exit(1) }
+

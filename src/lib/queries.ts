@@ -3,6 +3,9 @@ import { doLoiHam } from './loiHam'
 import { dungLoiNhac } from './loiNhac'
 import type {
   BaiHoc,
+  HoSoDuAn,
+  MucHoSo,
+  TrangThaiHoSo,
   CaiDat,
   ChuanSkill,
   DanhGiaKaizen,
@@ -463,4 +466,76 @@ export async function layNhatKy(gioiHan = 50): Promise<DongNhatKy[]> {
     .order('tao_luc', { ascending: false }).limit(gioiHan)
   if (error) throw error
   return (data ?? []) as DongNhatKy[]
+}
+
+/* -------------------------------------------------------- La bàn dự án */
+
+export async function layMucHoSo(): Promise<MucHoSo[]> {
+  const { data, error } = await db()
+    .from('muc_ho_so').select('*').eq('dang_dung', true).order('thu_tu')
+  if (error) throw error
+  return (data ?? []) as MucHoSo[]
+}
+
+export async function layHoSoDuAn(duAnId: string): Promise<HoSoDuAn[]> {
+  const { data, error } = await db()
+    .from('ho_so_du_an').select('*').eq('du_an_id', duAnId)
+  if (error) throw error
+  return (data ?? []) as HoSoDuAn[]
+}
+
+/**
+ * Lưu nội dung một mục. Mỗi dự án mỗi mục chỉ một dòng (khoá duy nhất
+ * du_an_id + muc_ma), nên dùng upsert: lần đầu là thêm, lần sau là sửa.
+ *
+ * PHẢI kiểm số dòng trả về. Khi RLS chặn một upsert, PostgREST vẫn trả
+ * 201 Created với thân RỖNG — không hề có lỗi. Bản đầu của hàm này tin vào
+ * "không lỗi", nên nhân viên sửa mục đã duyệt thì màn hình đóng lại êm ru như
+ * đã lưu, trong khi cơ sở dữ liệu không đổi một chữ. Kiểm bằng trình duyệt mới
+ * lòi ra, vì ở tầng SQL lệnh cũng "thành công" với 0 dòng.
+ */
+export async function luuMucHoSo(
+  duAnId: string,
+  mucMa: string,
+  thayDoi: { noi_dung?: string | null; tep_github?: string | null; trang_thai?: TrangThaiHoSo },
+): Promise<HoSoDuAn> {
+  const { data, error } = await db()
+    .from('ho_so_du_an')
+    .upsert({ du_an_id: duAnId, muc_ma: mucMa, ...thayDoi }, { onConflict: 'du_an_id,muc_ma' })
+    .select()
+  if (error) throw error
+  if (!data || data.length === 0) {
+    throw new Error(
+      'Không lưu được mục này — cơ sở dữ liệu từ chối. Thường là do mục đã ' +
+      'được duyệt: phải nhờ quản lý dự án mở khoá rồi mới sửa tiếp được.',
+    )
+  }
+  return data[0] as HoSoDuAn
+}
+
+/**
+ * Duyệt hoặc trả về nháp.
+ *
+ * RLS chặn người không đủ quyền bằng cách làm DÒNG VÔ HÌNH, không ném lỗi:
+ * lệnh chạy xong, đụng 0 dòng, Supabase trả về data rỗng. Vậy nên phải kiểm
+ * data, không được coi "không lỗi" là "đã lưu".
+ */
+export async function datTrangThaiHoSo(
+  id: string,
+  trang_thai: TrangThaiHoSo,
+  nguoiDuyetId: string | null,
+): Promise<HoSoDuAn> {
+  const them = trang_thai === 'da_duyet'
+    ? { nguoi_duyet_id: nguoiDuyetId, duyet_luc: new Date().toISOString() }
+    : { nguoi_duyet_id: null, duyet_luc: null }
+  const { data, error } = await db()
+    .from('ho_so_du_an').update({ trang_thai, ...them }).eq('id', id).select()
+  if (error) throw error
+  if (!data || data.length === 0) {
+    throw new Error(
+      'Không đổi được trạng thái mục này. Thường là do không đủ quyền: ' +
+      'mục đã duyệt chỉ quản lý dự án hoặc quản trị mới mở khoá được.',
+    )
+  }
+  return data[0] as HoSoDuAn
 }
