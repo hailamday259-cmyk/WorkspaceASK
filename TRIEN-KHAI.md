@@ -41,18 +41,51 @@ Cấu hình build:
 | Build output directory | `dist` |
 | Production branch | `claude/charming-feynman-xot737` |
 
-## 4. Khai hai biến môi trường
+## 4. Khai biến môi trường
 
-Vẫn ở màn đó, mục **Environment variables**, thêm:
+Vẫn ở màn đó, mục **Environment variables**. Toàn bộ danh sách, không thiếu
+không thừa — em soát từ code bằng `grep import.meta.env src/`:
 
-```
-VITE_SUPABASE_URL = https://hqrglhgilnhfjtytquav.supabase.co
-VITE_SUPABASE_ANON_KEY = eyJ... (anon key ở bước 1)
-```
+| Tên biến | Giá trị | Bắt buộc |
+|---|---|---|
+| `VITE_SUPABASE_URL` | `https://hqrglhgilnhfjtytquav.supabase.co` | có |
+| `VITE_SUPABASE_ANON_KEY` | `eyJ...` (anon key ở bước 1) | có |
 
-**Quan trọng:** hai biến này được đọc **lúc build**, không phải lúc chạy. Sửa
-chúng xong phải **Retry deployment** thì mới có tác dụng. Thiếu chúng thì app
-vẫn deploy được nhưng chạy ở chế độ demo với dữ liệu mẫu.
+**Chỉ hai biến này.** App không đọc biến nào khác.
+
+Thiếu chúng, app vẫn deploy và vẫn mở được, nhưng chạy ở **chế độ demo**: dữ
+liệu mẫu, không đăng nhập, không gọi mạng. Build sẽ in cảnh báo
+`! VITE_SUPABASE_URL trống` trong log — nhìn log là biết ngay.
+
+### Ba điều dễ sập
+
+**Hai biến này đọc lúc BUILD, không phải lúc chạy.** Vite nhét thẳng giá trị
+vào file JS. Sửa biến xong phải vào **Deployments → Retry deployment**, chứ
+bấm reload trình duyệt không ăn thua.
+
+**Nhớ khai cho cả Production và Preview.** Cloudflare tách hai môi trường. Khai
+mỗi Production thì nhánh preview build ra bản demo, rất dễ tưởng là app hỏng.
+
+**Node phiên bản.** Vite 7 đòi Node ≥ 20.19. Em đã ghim sẵn file `.node-version`
+(`22`) trong repo nên Cloudflare tự dùng đúng. Nếu build vẫn báo lỗi kiểu
+`Unsupported engine` hay cú pháp lạ, khai thêm:
+
+| Tên biến | Giá trị |
+|---|---|
+| `NODE_VERSION` | `22` |
+
+### Không khai ở Cloudflare
+
+| Biến | Khai ở đâu |
+|---|---|
+| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` | Supabase secret (`./supabase/dat-khoa.sh`) |
+| `ANTHROPIC_MODEL` / `OPENAI_MODEL` | Supabase secret |
+| `NHA_CUNG_CAP` | Supabase secret |
+| `CORS_ORIGIN` | Supabase secret — xem bước 8 |
+| `service_role` key | **không khai ở đâu cả** trong app |
+
+Khoá API khai ở Cloudflare là nó vào bundle trình duyệt, ai mở DevTools cũng
+đọc được và tiêu tiền của anh. Nó phải nằm ở Supabase, nơi chỉ máy chủ đọc.
 
 Bấm **Save and Deploy**. Xong, anh có một địa chỉ dạng
 `workspaceask.pages.dev`.
@@ -85,6 +118,21 @@ RLS lọc theo vai trò, mà không có dòng thì không có vai trò.
 | `ngay_nghi` | lễ tết; `nguoi_id` để trống nghĩa là cả công ty nghỉ |
 
 Bộ xếp lịch chạy được khi thiếu, nhưng kết quả chỉ đúng bằng dữ liệu đưa vào.
+
+## 8. Siết CORS của Edge Function (sau khi có địa chỉ)
+
+Mặc định Edge Function nhận yêu cầu từ mọi nơi (`*`). Có địa chỉ thật rồi thì
+siết lại, để trang khác không gọi được hàm bằng phiên đăng nhập của nhân viên:
+
+```bash
+supabase secrets set CORS_ORIGIN=https://workspaceask.pages.dev
+```
+
+```bash
+supabase functions deploy agent
+```
+
+Đổi sang tên miền riêng thì nhớ chạy lại hai lệnh này.
 
 ---
 
