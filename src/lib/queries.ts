@@ -3,6 +3,8 @@ import { doLoiHam } from './loiHam'
 import { dungLoiNhac } from './loiNhac'
 import type {
   Agent,
+  KhachHang,
+  TrangThaiKhach,
   AgentDuAn,
   BaiHoc,
   HoSoDuAn,
@@ -479,6 +481,13 @@ export async function layMucHoSo(): Promise<MucHoSo[]> {
   return (data ?? []) as MucHoSo[]
 }
 
+/** Hồ sơ La bàn của mọi dự án mà người dùng thấy, để đếm tiến độ theo khách. */
+export async function layHoSoTatCa(): Promise<HoSoDuAn[]> {
+  const { data, error } = await db().from('ho_so_du_an').select('*')
+  if (error) throw error
+  return (data ?? []) as HoSoDuAn[]
+}
+
 export async function layHoSoDuAn(duAnId: string): Promise<HoSoDuAn[]> {
   const { data, error } = await db()
     .from('ho_so_du_an').select('*').eq('du_an_id', duAnId)
@@ -594,4 +603,72 @@ export async function boAgentKhoiDuAn(id: string): Promise<void> {
     .from('agent_du_an').delete().eq('id', id).select()
   if (error) throw error
   phaiCoDong(data, 'bỏ agent khỏi dự án')
+}
+
+/* --------------------------------------------------------- khách hàng */
+
+export async function layKhachHang(): Promise<KhachHang[]> {
+  const { data, error } = await db()
+    .from('khach_hang').select('*').order('tao_luc', { ascending: false })
+  if (error) throw error
+  return (data ?? []) as KhachHang[]
+}
+
+export interface KhachMoi {
+  ten: string
+  nganh?: string | null
+  website?: string | null
+  dau_moi?: string | null
+  phu_trach_id?: string | null
+  nhan?: string[]
+  goi_nganh?: string[]
+}
+
+/**
+ * Thêm khách. Quản lý và quản trị vào thẳng 'chinh_thuc', nhân viên chỉ gửi
+ * được bản 'cho_duyet' — đúng như anh dặn.
+ *
+ * Trạng thái do CHÍNH SÁCH RLS chốt, không phải do màn hình. Màn hình chỉ đổi
+ * chữ trên nút cho khỏi nhầm; ai sửa được JavaScript trên trình duyệt vẫn
+ * không vượt được cổng duyệt.
+ */
+export async function themKhachHang(
+  k: KhachMoi, tuDuyet: boolean, nguoiDuyetId?: string | null,
+): Promise<KhachHang> {
+  // Quản lý thêm thẳng CHÍNH LÀ tự duyệt, nên ghi luôn người duyệt và mốc
+  // duyệt. Không ghi thì trong CSDL có dòng 'chinh_thuc' mà không ai đứng tên
+  // đã duyệt — về sau soát lại không biết hỏi ai.
+  const duyet = tuDuyet
+    ? { nguoi_duyet_id: nguoiDuyetId ?? null, duyet_luc: new Date().toISOString() }
+    : {}
+  const { data, error } = await db()
+    .from('khach_hang')
+    .insert({ ...k, trang_thai: tuDuyet ? 'chinh_thuc' : 'cho_duyet', ...duyet })
+    .select()
+  if (error) throw error
+  if (!data || data.length === 0) {
+    throw new Error(
+      'Không thêm được khách — cơ sở dữ liệu từ chối. Nhân viên chỉ gửi được ' +
+      'bản chờ duyệt; thêm thẳng thành khách chính thức là việc của quản lý.',
+    )
+  }
+  return data[0] as KhachHang
+}
+
+export async function datTrangThaiKhach(
+  id: string, trang_thai: TrangThaiKhach, nguoiDuyetId: string | null,
+  ghi_chu_duyet?: string | null,
+): Promise<KhachHang> {
+  const them = trang_thai === 'cho_duyet'
+    ? { nguoi_duyet_id: null, duyet_luc: null }
+    : { nguoi_duyet_id: nguoiDuyetId, duyet_luc: new Date().toISOString() }
+  const { data, error } = await db()
+    .from('khach_hang')
+    .update({ trang_thai, ghi_chu_duyet: ghi_chu_duyet ?? null, ...them })
+    .eq('id', id).select()
+  if (error) throw error
+  if (!data || data.length === 0) {
+    throw new Error('Không đổi được tình trạng khách này — duyệt khách là việc của quản lý.')
+  }
+  return data[0] as KhachHang
 }

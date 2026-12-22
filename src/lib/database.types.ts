@@ -26,7 +26,10 @@ export interface DuAn {
   id: string
   ma: string
   ten: string
+  /** Tên khách gõ tay, có từ trước khi có bảng khach_hang. Giữ để không mất dữ liệu cũ. */
   khach_hang: string | null
+  /** Khách trong bảng khach_hang. Null với dự án tạo trước khi có bảng ấy. */
+  khach_hang_id: string | null
   so_hop_dong: string | null
   loai: LoaiDuAn
   ngay_bat_dau: string | null

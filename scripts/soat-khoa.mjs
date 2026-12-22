@@ -1,6 +1,7 @@
 // Soát xem có khoá API nào lọt vào repo không.
 // Chạy trước khi commit: npm run soat-khoa
 import { execSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 
 // Các mẫu khoá thật của từng nhà cung cấp. Cố tình ghép chuỗi để chính file
 // này không khớp với mẫu của chính nó.
@@ -18,10 +19,11 @@ const MAU = [
 // Email người thật nằm cứng trong mã nguồn cũng là rò rỉ: ai đọc được repo là
 // đọc được địa chỉ của anh em trong công ty. Bản mẫu từ MagicPath từng có 5 cái
 // như vậy trong màn "Máy agent". Dữ liệu người dùng phải lấy từ CSDL, không
-// viết thẳng vào mã. Các hộp thư dùng để thử (@ask.vn, @example.*, no-reply)
-// thì bỏ qua.
+// viết thẳng vào mã. Các hộp thư dùng để thử (@ask.vn, @vi-du.vn, @example.*,
+// no-reply) thì bỏ qua — vi-du.vn là tên miền ví dụ của chính repo này, dùng
+// khi dọn email thật khỏi lịch sử git.
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
-const EMAIL_BO_QUA = /@(ask\.vn|ask\.local|example\.(com|org|net)|localhost)$|^(no-?reply|demo|test)@/i
+const EMAIL_BO_QUA = /@(ask\.vn|ask\.local|vi-du\.vn|example\.(com|org|net)|localhost)$|^(no-?reply|demo|test)@/i
 const CHO_PHEP_EMAIL = new Set(['scripts/soat-khoa.mjs', '.env.example'])
 
 function soatEmail(f, t) {
@@ -31,13 +33,27 @@ function soatEmail(f, t) {
   return [...thay].map((e) => `${f}: email người thật trong mã nguồn — ${e}`)
 }
 
-const files = execSync('git ls-files', { encoding: 'utf8' }).split('\n').filter(Boolean)
+// git ls-files chỉ liệt kê tệp ĐÃ THEO DÕI, nên một tệp mới lọt qua đúng lần
+// commit sinh ra nó: lần chạy trước commit không thấy, lần sau thì đã đẩy rồi.
+// Thêm cả tệp chưa theo dõi (-o) và bỏ tệp bị .gitignore (--exclude-standard),
+// để cổng kiểm soát đúng thứ sắp được commit.
+const files = execSync('git ls-files --cached --others --exclude-standard',
+  { encoding: 'utf8' }).split('\n').filter(Boolean)
 const bo = []
 for (const f of files) {
   if (f === 'scripts/soat-khoa.mjs') continue
   let t
-  try { t = execSync(`git show :${JSON.stringify(f)}`, { encoding: 'utf8', maxBuffer: 2e7 }) }
-  catch { continue }
+  // Tệp chưa theo dõi thì không có trong index: `git show :f` hỏng, phải đọc
+  // thẳng từ đĩa. Bỏ qua lặng lẽ như trước là tệp mới lại thoát khỏi cổng kiểm.
+  try {
+    t = execSync(`git show :${JSON.stringify(f)}`,
+      // stdio 'pipe' cho stderr: không có trong index là chuyện thường với tệp
+      // mới, đừng đổ "fatal:" ra màn hình rồi làm người đọc tưởng hỏng.
+      { encoding: 'utf8', maxBuffer: 2e7, stdio: ['ignore', 'pipe', 'pipe'] })
+  }
+  catch {
+    try { t = readFileSync(f, 'utf8') } catch { continue }
+  }
   for (const m of MAU) if (m.re.test(t)) bo.push(`${f}: có thể chứa khoá ${m.ten}`)
   bo.push(...soatEmail(f, t))
 }

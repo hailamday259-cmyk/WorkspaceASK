@@ -99,8 +99,13 @@ export function ProjectListView({ go }: { go: Go }) {
         title="Danh sách dự án"
         sub="Mỗi dòng là một dự án. Khách có nhiều hợp đồng (Đẩy, Duy trì) thì có nhiều dòng."
         right={
-          <button className="rounded-lg border border-zinc-200 px-3 py-2 text-[13px] font-medium text-zinc-600 transition hover:border-zinc-300 dark:border-zinc-700 dark:text-zinc-300">
-            Hợp đồng & dịch vụ
+          <button
+            type="button"
+            /* Bản mẫu để nút này không có onClick: nhìn bấm được mà không dẫn
+               đi đâu. Nay dẫn sang màn Khách hàng, đúng trang anh gửi ảnh. */
+            onClick={() => { window.location.hash = "#/khach-hang"; }}
+            className="rounded-lg border border-zinc-200 px-3 py-2 text-[13px] font-medium text-zinc-600 transition hover:border-zinc-300 dark:border-zinc-700 dark:text-zinc-300">
+            Hợp đồng &amp; dịch vụ
           </button>
         }
       />

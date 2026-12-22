@@ -7,6 +7,7 @@ export const NAV_MAIN: NavItem[] = [
   { id: "chat", label: "Chat" },
   { id: "viec-cua-toi", label: "Việc của tôi", badge: "20" },
   { id: "du-an", label: "Danh sách dự án" },
+  { id: "khach-hang", label: "Khách hàng" },
   { id: "bang-viec", label: "Bảng việc" },
   { id: "ho-so-du-an", label: "Thông tin hồ sơ dự án" },
   { id: "xep-lich", label: "Xếp lịch" },

@@ -120,3 +120,15 @@ export function useThanhVien(duAnId: string | null) {
   const { demo } = useAuth()
   return useQuery(() => Q.layThanhVien(duAnId!), [duAnId], !demo && !!duAnId)
 }
+
+/** Danh sách khách hàng. RLS đã lọc: ai đăng nhập cũng đọc được. */
+export function useKhachHang() {
+  const { demo } = useAuth()
+  return useQuery(() => Q.layKhachHang(), [], !demo)
+}
+
+/** Hồ sơ La bàn của MỌI dự án, để tính tiến độ La bàn từng khách. */
+export function useHoSoTatCa() {
+  const { demo } = useAuth()
+  return useQuery(() => Q.layHoSoTatCa(), [], !demo)
+}

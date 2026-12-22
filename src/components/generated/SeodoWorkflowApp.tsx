@@ -19,6 +19,7 @@ import { AgentChatView } from "./SeodoViewAgentChat";
 import { DashboardView } from "./SeodoViewDashboard";
 import { BangDemo } from "../TrangThai";
 import { AgentDuAnView } from "../AgentDuAnView";
+import { KhachHangView } from "../KhachHangView";
 import { LaBanView } from "../LaBanDuAn";
 import { useAuth } from "../../lib/auth";
 import { useViecCuaToi } from "../../hooks/useDuLieu";
@@ -120,6 +121,7 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
     "gantt": <GanttView />,
     "kaizen-ai": <KaizenAIView />,
     "phong-lam-viec": <RoomView />,
+    "khach-hang": <KhachHangView />,
     "ho-so-du-an": <LaBanView />,
     "ho-so-cu": <ProfileView />,
     "quan-tri-muc-tieu": <DashboardView />,
