@@ -34,3 +34,10 @@ export function db(): SupabaseClient {
   }
   return supabase
 }
+
+// CHỈ khi chạy vite dev: phơi client ra window để bộ kiểm trình duyệt bắn được
+// sự kiện làm mới token — đúng thứ Supabase tự làm khi tab sáng lại. Bản dựng
+// cho người dùng (import.meta.env.DEV = false) không có dòng này.
+if (import.meta.env.DEV && supabase) {
+  ;(window as unknown as Record<string, unknown>).__sb = supabase
+}

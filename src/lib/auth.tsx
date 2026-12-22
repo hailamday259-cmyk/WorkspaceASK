@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { coSupabase, supabase } from './supabase'
 import type { Nguoi, VaiTro } from './database.types'
@@ -32,6 +32,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [toi, setToi] = useState<Nguoi | null>(coSupabase ? null : NGUOI_DEMO)
   const [dangTai, setDangTai] = useState(coSupabase)
   const [loi, setLoi] = useState<string | null>(null)
+  // Đã có hồ sơ hay chưa, đọc được trong effect mà không cần nó phụ thuộc vào
+  // `toi` — phụ thuộc vào `toi` thì effect lại chạy vòng vòng.
+  const toiRef = useRef<Nguoi | null>(null)
+  toiRef.current = toi
 
   useEffect(() => {
     if (!coSupabase || !supabase) return
@@ -56,14 +60,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   // Lấy hồ sơ trong bảng nguoi theo id của phiên đăng nhập.
+  //
+  // PHỤ THUỘC VÀO ID NGƯỜI DÙNG, KHÔNG PHẢI CẢ OBJECT session. Supabase phát
+  // ra một object phiên MỚI mỗi lần làm mới token — và nó làm mới ngay khi tab
+  // sáng lại. Bản đầu để [session], nên mỗi lần quay lại tab là effect chạy
+  // lại, setDangTai(true), App.tsx gặp dangTai thì trả về màn "Đang mở phiên
+  // làm việc…" và THÁO TOÀN BỘ cây giao diện: hộp thoại đang mở biến mất, chữ
+  // đang gõ dở mất sạch. Cùng một người thì không cần tải lại hồ sơ.
+  const nguoiId = session?.user.id ?? null
   useEffect(() => {
-    if (!coSupabase || !supabase || !session) return
+    if (!coSupabase || !supabase || !nguoiId) return
     let huy = false
-    setDangTai(true)
+    // Chỉ che màn hình ở lần đầu. Đã có hồ sơ rồi mà vẫn bật cờ này thì mỗi
+    // lần tải lại là cả app chớp một cái.
+    if (!toiRef.current) setDangTai(true)
     supabase
       .from('nguoi')
       .select('*')
-      .eq('id', session.user.id)
+      .eq('id', nguoiId)
       .maybeSingle()
       .then(({ data, error }) => {
         if (huy) return
@@ -82,7 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       huy = true
     }
-  }, [session])
+  }, [nguoiId])
 
   const value: AuthState = {
     demo: !coSupabase,

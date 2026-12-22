@@ -8,6 +8,28 @@ export interface KetQua<T> {
 }
 
 /**
+ * Đổi lỗi bất kỳ thành câu đọc được.
+ *
+ * String(e) trên lỗi của Supabase ra đúng chữ "[object Object]": lỗi
+ * PostgREST là object thường, không phải Error. Người dùng nhìn thấy
+ * "Không tải được dữ liệu / [object Object]" thì không biết hỏng ở đâu.
+ */
+export function doiLoi(e: unknown): string {
+  if (e instanceof Error) return e.message
+  if (e && typeof e === 'object') {
+    const o = e as Record<string, unknown>
+    const phan = [o.message, o.details, o.hint]
+      .filter((x): x is string => typeof x === 'string' && x.trim() !== '')
+    if (phan.length) {
+      const ma = typeof o.code === 'string' ? ` (mã ${o.code})` : ''
+      return phan.join(' — ') + ma
+    }
+    try { return JSON.stringify(e) } catch { /* vòng tròn thì thôi */ }
+  }
+  return String(e)
+}
+
+/**
  * Gọi một hàm bất đồng bộ và theo dõi trạng thái tải / lỗi.
  * `deps` quyết định khi nào gọi lại — giống useEffect.
  * Kết quả về muộn của lần gọi cũ bị bỏ qua, nên đổi bộ lọc nhanh
@@ -38,7 +60,7 @@ export function useQuery<T>(fn: () => Promise<T>, deps: unknown[], bat = true): 
       },
       (e: unknown) => {
         if (id !== moiNhat.current) return
-        setLoi(e instanceof Error ? e.message : String(e))
+        setLoi(doiLoi(e))
         setDangTai(false)
       },
     )

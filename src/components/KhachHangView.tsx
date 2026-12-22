@@ -21,6 +21,28 @@ const NHAN_GOI_Y = ["Dự án đẩy", "Duy trì", "SEO trọn gói", "Chỉ Ads
 
 /* ------------------------------------------------- hộp thêm khách hàng */
 
+/**
+ * Một ô nhập có nhãn.
+ *
+ * PHẢI khai ở ngoài, KHÔNG được khai trong thân HopThemKhach. Khai bên trong
+ * thì mỗi lần vẽ lại là một hàm MỚI, React coi là component khác hẳn nên tháo
+ * <input> cũ và dựng <input> mới: gõ một ký tự là con trỏ bật ra, ô trống lại.
+ * Bản đầu mắc đúng lỗi này — gõ "Sàn gỗ Phương Nam" vào chỉ còn chữ "S".
+ */
+function O({ nhanO, gt, dat, ...r }: {
+  nhanO: string; gt: string; dat: (v: string) => void; placeholder?: string;
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-[12px] font-medium text-zinc-600 dark:text-zinc-300">{nhanO}</span>
+      <input
+        value={gt} onChange={(e) => dat(e.target.value)} {...r}
+        className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-[13px] text-zinc-900 outline-none focus:border-ask-500 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100"
+      />
+    </label>
+  );
+}
+
 function HopThemKhach({
   tuDuyet, toiId, dsNguoi, dong, xong,
 }: {
@@ -63,18 +85,6 @@ function HopThemKhach({
       setLoi(loiDocDuoc(e, "thêm khách hàng"));
     } finally { setDangLuu(false); }
   };
-
-  const O = ({ nhanO, gt, dat, ...r }: {
-    nhanO: string; gt: string; dat: (v: string) => void; placeholder?: string;
-  }) => (
-    <label className="block">
-      <span className="mb-1 block text-[12px] font-medium text-zinc-600 dark:text-zinc-300">{nhanO}</span>
-      <input
-        value={gt} onChange={(e) => dat(e.target.value)} {...r}
-        className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-[13px] text-zinc-900 outline-none focus:border-ask-500 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100"
-      />
-    </label>
-  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:items-center">
