@@ -36,21 +36,24 @@ export async function hieuCau(cau: string): Promise<KetQuaHieu & { canhBao?: str
     })
     if (error) throw error
 
-    const d = data as { tom_tat?: string; y_dinh?: unknown }
+    const d = data as { tom_tat?: string; y_dinh?: unknown; ben?: string }
     const yDinh = kiemYDinh(d.y_dinh)
     if (!yDinh.length) {
-      return { ...duPhong(), canhBao: 'Claude không hiểu được câu, đã dùng luật thay.' }
+      return { ...duPhong(), canhBao: 'Mô hình không hiểu được câu, đã dùng luật thay.' }
     }
     return {
       yDinh,
       tomTat: d.tom_tat?.trim() || 'Đã hiểu yêu cầu.',
       nguon: 'llm',
+      ben: d.ben,
     }
   } catch {
     // Chưa cấu hình khoá, mất mạng, hết hạn mức — đều lui về luật, và nói rõ.
     return {
       ...duPhong(),
-      canhBao: 'Chưa gọi được Claude nên câu được đọc bằng bộ luật, chỉ hiểu các mẫu thường gặp.',
+      canhBao:
+        'Chưa cấu hình khoá API nên câu được đọc bằng bộ luật, chỉ hiểu các mẫu ' +
+        'thường gặp. Chạy ./supabase/dat-khoa.sh để chèn khoá.',
     }
   }
 }
@@ -100,6 +103,7 @@ export interface ViecMoiTuChat {
 export interface KetQuaChay {
   tomTat: string
   nguon: 'luat' | 'llm'
+  ben?: string
   canhBao?: string
   /** Câu hỏi lại người dùng khi thiếu dữ kiện; có cái này thì chưa làm gì cả. */
   hoiLai: string[]
@@ -124,6 +128,7 @@ export async function chayYDinh(
   const kq: KetQuaChay = {
     tomTat: hieu.tomTat,
     nguon: hieu.nguon,
+    ben: hieu.ben,
     canhBao: hieu.canhBao,
     hoiLai: [],
     viecMoi: [],

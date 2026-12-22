@@ -19,6 +19,8 @@ type Luot =
   | { ai: 'nguoi'; chu: string }
   | { ai: 'agent'; chu: string; kq?: KetQuaChay; xong?: string; loi?: boolean }
 
+const NHAN_BEN: Record<string, string> = { claude: 'Claude', openai: 'OpenAI' }
+
 const GOI_Y = [
   'viết 3 bài cho Hobi trước thứ 6',
   'audit technical cho KGIN, 8 giờ',
@@ -179,7 +181,9 @@ function TraLoi({
 
         {kq && (
           <p className="mt-1.5 text-[11.5px] text-zinc-400">
-            {kq.nguon === 'llm' ? 'Hiểu bằng Claude' : 'Hiểu bằng bộ luật'}
+            {kq.nguon === 'llm'
+              ? `Hiểu bằng ${NHAN_BEN[kq.ben ?? ''] ?? 'mô hình'}`
+              : 'Hiểu bằng bộ luật'}
           </p>
         )}
 

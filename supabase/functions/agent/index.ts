@@ -1,24 +1,24 @@
 /**
- * Edge Function: dịch câu tiếng Việt thành ý định có cấu trúc, bằng Claude.
+ * Edge Function: dịch câu tiếng Việt thành ý định có cấu trúc.
  *
- * VÌ SAO Ở ĐÂY MÀ KHÔNG GỌI THẲNG TỪ TRÌNH DUYỆT:
- * khoá API Anthropic là bí mật. Mọi thứ trong bundle trình duyệt đều đọc
- * được — ai mở DevTools cũng lấy được khoá rồi tiêu tiền của công ty. Khoá
- * chỉ nằm ở đây, trong secret của Supabase, và không bao giờ gửi về client.
+ * CHỖ DUY NHẤT ĐỂ CHÈN API KEY LÀ SECRET CỦA SUPABASE, KHÔNG PHẢI FILE NÀO:
+ *
+ *   supabase secrets set ANTHROPIC_API_KEY=...     (dùng Claude)
+ *   supabase secrets set OPENAI_API_KEY=...        (dùng OpenAI)
+ *
+ * hoặc chạy ./supabase/dat-khoa.sh để nhập khoá mà không hiện lên màn hình.
+ *
+ * Khoá API là bí mật. Mọi thứ trong bundle trình duyệt đều đọc được — ai mở
+ * DevTools cũng lấy được khoá rồi tiêu tiền của công ty. Khoá chỉ nằm ở đây,
+ * trong secret của Supabase, và không bao giờ gửi về client. ĐỪNG đặt nó vào
+ * .env, .env.local, VITE_*, hay bất kỳ file nào trong src/.
  *
  * Hàm này CHỈ hiểu câu. Nó không đọc, không ghi bảng nào, không xếp lịch,
  * không duyệt gì. Việc xếp và ghi do client làm dưới quyền của chính người
  * dùng, nên RLS vẫn là lớp chặn thật.
- *
- * Triển khai:
- *   supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
- *   supabase functions deploy agent
  */
 
-import Anthropic from 'npm:@anthropic-ai/sdk@^0.70.0'
 import { LUOC_DO_YDINH, LOI_HE_THONG } from '../_shared/yDinh.ts'
-
-const MODEL = Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-opus-5-6'
 
 const CORS = {
   'Access-Control-Allow-Origin': Deno.env.get('CORS_ORIGIN') ?? '*',
@@ -32,6 +32,91 @@ const json = (body: unknown, status = 200) =>
     headers: { ...CORS, 'Content-Type': 'application/json' },
   })
 
+interface KetQua {
+  tho: unknown
+  moHinh: string
+  ton: { vao: number; ra: number }
+}
+
+/* ------------------------------------------------------------- Claude */
+
+async function hoiClaude(khoa: string, cau: string, nhacNho: string): Promise<KetQua> {
+  const moHinh = Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-opus-5-6'
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'x-api-key': khoa,
+      'anthropic-version': '2023-06-01',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: moHinh,
+      max_tokens: 4000,
+      // Hiểu một câu giao việc không cần suy nghĩ sâu; để medium cho rẻ và nhanh.
+      output_config: {
+        effort: 'medium',
+        format: { type: 'json_schema', schema: LUOC_DO_YDINH },
+      },
+      system: [{ type: 'text', text: LOI_HE_THONG, cache_control: { type: 'ephemeral' } }],
+      messages: [{ role: 'user', content: nhacNho + cau }],
+    }),
+  })
+
+  if (!r.ok) throw new Error(`Claude trả ${r.status}: ${(await r.text()).slice(0, 300)}`)
+  const d = await r.json()
+
+  // Claude có thể dừng vì từ chối hoặc vì không khớp được lược đồ. Cả hai
+  // trường hợp đều KHÔNG được coi là hiểu thành công.
+  if (d.stop_reason === 'refusal') throw new Error('TU_CHOI')
+  if (d.stop_reason === 'schema_enforcement_failed') throw new Error('KHONG_KHOP_LUOC_DO')
+  if (d.stop_reason !== 'end_turn') throw new Error(`Dừng bất thường: ${d.stop_reason}`)
+
+  const khoi = (d.content ?? []).find((b: { type: string }) => b.type === 'text')
+  if (!khoi) throw new Error('Không có nội dung trả về.')
+  return {
+    tho: JSON.parse(khoi.text),
+    moHinh: d.model,
+    ton: { vao: d.usage?.input_tokens ?? 0, ra: d.usage?.output_tokens ?? 0 },
+  }
+}
+
+/* ------------------------------------------------------------- OpenAI */
+
+async function hoiOpenAI(khoa: string, cau: string, nhacNho: string): Promise<KetQua> {
+  const moHinh = Deno.env.get('OPENAI_MODEL') ?? 'gpt-4o-mini'
+  const r = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${khoa}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      model: moHinh,
+      messages: [
+        { role: 'system', content: LOI_HE_THONG },
+        { role: 'user', content: nhacNho + cau },
+      ],
+      // strict: true buộc kết quả đúng lược đồ. Lược đồ đã có
+      // additionalProperties: false và required đủ mọi trường nên hợp lệ.
+      response_format: {
+        type: 'json_schema',
+        json_schema: { name: 'y_dinh', strict: true, schema: LUOC_DO_YDINH },
+      },
+    }),
+  })
+
+  if (!r.ok) throw new Error(`OpenAI trả ${r.status}: ${(await r.text()).slice(0, 300)}`)
+  const d = await r.json()
+  const tn = d.choices?.[0]?.message
+  if (tn?.refusal) throw new Error('TU_CHOI')
+  if (d.choices?.[0]?.finish_reason === 'length') throw new Error('Trả lời bị cắt giữa chừng.')
+  if (!tn?.content) throw new Error('Không có nội dung trả về.')
+  return {
+    tho: JSON.parse(tn.content),
+    moHinh: d.model ?? moHinh,
+    ton: { vao: d.usage?.prompt_tokens ?? 0, ra: d.usage?.completion_tokens ?? 0 },
+  }
+}
+
+/* --------------------------------------------------------------- vào */
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
   if (req.method !== 'POST') return json({ loi: 'Chỉ nhận POST.' }, 405)
@@ -43,10 +128,25 @@ Deno.serve(async (req) => {
     return json({ loi: 'Thiếu phiên đăng nhập.' }, 401)
   }
 
-  const khoa = Deno.env.get('ANTHROPIC_API_KEY')
-  if (!khoa) {
+  // Ưu tiên khoá nào có. Đặt NHA_CUNG_CAP=openai|claude để ép một bên khi có cả hai.
+  const ep = (Deno.env.get('NHA_CUNG_CAP') ?? '').toLowerCase()
+  const kClaude = Deno.env.get('ANTHROPIC_API_KEY')
+  const kOpenAI = Deno.env.get('OPENAI_API_KEY')
+  const ben =
+    ep === 'openai' ? (kOpenAI ? 'openai' : null)
+    : ep === 'claude' ? (kClaude ? 'claude' : null)
+    : kClaude ? 'claude' : kOpenAI ? 'openai' : null
+
+  if (!ben) {
     // Nói thật là chưa cấu hình, để client lui về parser luật, chứ không giả vờ.
-    return json({ loi: 'Chưa cấu hình ANTHROPIC_API_KEY.', chua_cau_hinh: true }, 503)
+    return json(
+      {
+        loi: 'Chưa cấu hình khoá API.',
+        chua_cau_hinh: true,
+        cach_lam: 'supabase secrets set ANTHROPIC_API_KEY=... (hoặc OPENAI_API_KEY=...)',
+      },
+      503,
+    )
   }
 
   let cau = '', homNay = '', boiCanh: unknown = null
@@ -67,85 +167,36 @@ Deno.serve(async (req) => {
     return json({ loi: 'Thiếu hom_nay dạng YYYY-MM-DD.' }, 400)
   }
 
-  const client = new Anthropic({ apiKey: khoa })
+  const nhacNho =
+    `Hôm nay là ${homNay}.\n` +
+    (boiCanh ? `Bối cảnh: ${JSON.stringify(boiCanh)}\n` : '') +
+    `Câu của người dùng: `
 
   try {
-    const res = await client.beta.messages.create({
-      model: MODEL,
-      max_tokens: 4000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      // Hiểu một câu giao việc không cần suy nghĩ sâu; để medium cho rẻ và nhanh.
-      output_config: {
-        effort: 'medium',
-        format: { type: 'json_schema', schema: LUOC_DO_YDINH },
-      },
-      system: [
-        {
-          type: 'text',
-          text: LOI_HE_THONG,
-          // Lời hệ thống không đổi giữa các lượt nên cache được; phần thay đổi
-          // (ngày, bối cảnh, câu) nằm sau điểm cache.
-          cache_control: { type: 'ephemeral' },
-        },
-      ],
-      messages: [
-        {
-          role: 'user',
-          content:
-            `Hôm nay là ${homNay}.\n` +
-            (boiCanh ? `Bối cảnh: ${JSON.stringify(boiCanh)}\n` : '') +
-            `Câu của người dùng: ${cau}`,
-        },
-      ],
-    })
+    const kq =
+      ben === 'claude'
+        ? await hoiClaude(kClaude!, cau, nhacNho)
+        : await hoiOpenAI(kOpenAI!, cau, nhacNho)
 
-    // Claude có thể dừng vì từ chối hoặc vì không khớp được lược đồ. Cả hai
-    // trường hợp đều KHÔNG được coi là hiểu thành công.
-    if (res.stop_reason === 'refusal') {
-      return json({ loi: 'Yêu cầu bị từ chối vì lý do an toàn.', tu_choi: true }, 422)
-    }
-    if (res.stop_reason === 'schema_enforcement_failed') {
-      return json({ loi: 'Không dựng được kết quả đúng khuôn. Thử nói lại ngắn hơn.' }, 422)
-    }
-    if (res.stop_reason !== 'end_turn') {
-      return json({ loi: `Trả lời không dùng được (${res.stop_reason}).` }, 422)
-    }
-
-    const khoi = res.content.find((b) => b.type === 'text')
-    if (!khoi || khoi.type !== 'text') {
-      return json({ loi: 'Claude không trả về nội dung.' }, 422)
-    }
-
-    let doc: unknown
-    try {
-      doc = JSON.parse(khoi.text)
-    } catch {
-      return json({ loi: 'Kết quả không phải JSON.' }, 422)
-    }
-
-    const d = doc as { tom_tat?: unknown; y_dinh?: unknown }
+    const d = kq.tho as { tom_tat?: unknown; y_dinh?: unknown }
     return json({
       tom_tat: typeof d.tom_tat === 'string' ? d.tom_tat : '',
       // Client còn kiểm lại bằng kiemYDinh trước khi dùng — lược đồ bảo đảm
       // hình dạng, không bảo đảm nội dung hợp lý.
       y_dinh: Array.isArray(d.y_dinh) ? d.y_dinh : [],
-      mo_hinh: res.model,
-      ton: {
-        vao: res.usage.input_tokens,
-        ra: res.usage.output_tokens,
-        doc_cache: res.usage.cache_read_input_tokens ?? 0,
-      },
+      ben,
+      mo_hinh: kq.moHinh,
+      ton: kq.ton,
     })
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e)
-    console.error('Lỗi gọi Claude:', m)
+    if (m === 'TU_CHOI') return json({ loi: 'Yêu cầu bị từ chối vì lý do an toàn.' }, 422)
+    if (m === 'KHONG_KHOP_LUOC_DO') {
+      return json({ loi: 'Không dựng được kết quả đúng khuôn. Thử nói lại ngắn hơn.' }, 422)
+    }
     // Không ném nguyên văn lỗi của nhà cung cấp về client: nó có thể lộ
     // thông tin cấu hình. Log ở server, trả câu chung ra ngoài.
-    const trangThai =
-      e instanceof Anthropic.RateLimitError ? 429
-      : e instanceof Anthropic.AuthenticationError ? 502
-      : 502
-    return json({ loi: 'Không gọi được dịch vụ hiểu câu. Thử lại sau.' }, trangThai)
+    console.error(`Lỗi gọi ${ben}:`, m)
+    return json({ loi: 'Không gọi được dịch vụ hiểu câu. Thử lại sau.' }, 502)
   }
 })

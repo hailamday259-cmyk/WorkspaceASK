@@ -186,9 +186,24 @@ Hai chặng, tách hẳn nhau:
 Mô hình ngôn ngữ hiểu câu giỏi nhưng tính ràng buộc tệ. Nên nó chỉ được phép
 dịch câu thành dữ liệu; mọi quyết định "xếp vào ô nào" là code thường.
 
+### Chèn API key ở đâu
+
+Một chỗ duy nhất, **secret của Supabase**, không phải file nào trong repo:
+
+```bash
+./supabase/dat-khoa.sh
+```
+
+Nhận cả khoá Claude lẫn OpenAI. Chi tiết, chi phí và cách thu hồi khoá đã lộ:
+`supabase/functions/README.md`. Lưới an toàn: `npm run soat-khoa` dừng lại nếu
+có khoá lọt vào git.
+
+Khoá **không bao giờ** được đặt vào `.env`, `src/`, hay bất kỳ file nào đi vào
+bundle trình duyệt — ai mở DevTools cũng đọc được và tiêu tiền của anh.
+
 ### Đường lui khi chưa có khoá API
 
-Thiếu `ANTHROPIC_API_KEY` thì Edge Function trả 503 và app **lui về bộ luật**
+Không có khoá nào thì Edge Function trả 503 và app **lui về bộ luật**
 trong `src/lib/agent/docTiengViet.ts` — hiểu được câu giao việc, xếp lại lịch
 và báo nghỉ hay gặp, và nói rõ với người dùng rằng câu được đọc bằng luật.
 Không im lặng hỏng, không giả vờ hiểu.
@@ -211,7 +226,7 @@ supabase/functions/agent/      gọi Claude; khoá API chỉ nằm ở đây
 npm test   # 30 phép thử bộ xếp lịch + 53 phép thử agent
 ```
 
-Triển khai Edge Function và chi phí: xem `supabase/functions/README.md`.
+Triển khai, chi phí, đổi mô hình: xem `supabase/functions/README.md`.
 
 ## Tầng dữ liệu
 

@@ -56,6 +56,8 @@ export interface KetQuaHieu {
   tomTat: string
   /** 'luat' = parser thuần, 'llm' = Claude qua Edge Function. */
   nguon: 'luat' | 'llm'
+  /** Tên nhà cung cấp khi nguon là llm, để giao diện nói rõ. */
+  ben?: string
 }
 
 /* ------------------------------------------------- lược đồ cho Claude */
