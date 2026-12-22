@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Badge, Card, Empty, Icon, PageHead, Progress, SectionTitle, Select, Stat, Tabs, Td, Th } from "./seodoUi";
-import { AGENT_GROUPS, COMPASS, GUIDES, SETUP_PROJECTS, SKILL_SAMPLES, TEACH_QUEUE } from "./seodoData";
+import { COMPASS, GUIDES, SETUP_PROJECTS, SKILL_SAMPLES, TEACH_QUEUE } from "./seodoData";
 import { quyen, useAuth } from "../../lib/auth";
 import { useBaiHoc, useChuan } from "../../hooks/useDuLieu";
 import * as Q from "../../lib/queries";
@@ -8,50 +8,6 @@ import { ChuaNoi, DangTai, Loi } from "../TrangThai";
 import { chuanThanhThe } from "../../lib/ganDuLieu";
 
 /* --------------------------------------------------------------- Agent */
-
-export function AgentView() {
-  return (
-    <div>
-      <PageHead
-        title="Agent & Skill"
-        sub="Danh sách agent dự kiến. Chưa có bảng agent trong cơ sở dữ liệu nên đây là bố cục mẫu."
-      />
-      <div className="mb-5 rounded-xl border border-ask-200 bg-ask-50/70 px-4 py-3 text-[13px] text-ask-900 dark:border-ask-500/25 dark:bg-ask-500/10 dark:text-ask-200">
-        <Icon name="help" className="mr-1.5 inline h-4 w-4" />
-        Bạn đang xem Tri thức ở chế độ chỉ xem. Muốn sửa skill hay chạy tự động, nhờ quản lý.
-      </div>
-
-      <div className="space-y-6">
-        {AGENT_GROUPS.map((g) => (
-          <div key={g.title}>
-            <SectionTitle
-              title={`${g.title} · ${g.agents.length} agent`}
-              sub={g.pending ? "Có tệp trên GitHub nhưng chưa vào bộ chính — vẫn gọi được." : g.path}
-            />
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-              {g.agents.map((a) => (
-                <Card key={a.name} className="!p-4 transition hover:border-ask-300 dark:hover:border-ask-500/40">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-100 text-zinc-500 dark:bg-zinc-800">
-                      <Icon name="bot" />
-                    </span>
-                    <Badge tone={g.pending ? "amber" : "emerald"}>{g.pending ? "Chưa duyệt" : "Đang dùng"}</Badge>
-                  </div>
-                  <div className="mt-2.5 font-medium text-zinc-900 dark:text-zinc-50">{a.name}</div>
-                  <div className="mt-0.5 text-[12px] text-zinc-500 dark:text-zinc-400">
-                    {a.skills} skill · {a.flows} quy trình nhận giao
-                  </div>
-                </Card>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------ Kho skill */
 
 export function SkillView() {
   const [agent, setAgent] = useState("Mọi skill");

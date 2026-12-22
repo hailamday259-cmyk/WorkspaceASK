@@ -108,53 +108,6 @@ export const AGENTS = [
   "Thợ skill",
 ];
 
-export const AGENT_GROUPS = [
-  {
-    title: "Sản xuất dự án · SEO, GEO",
-    path: "01-san-xuat-du-an",
-    agents: [
-      { name: "Account", skills: 12, flows: 0 },
-      { name: "Quản trị dự án", skills: 5, flows: 0 },
-      { name: "Technical SEO", skills: 8, flows: 0 },
-      { name: "Chiến lược SEO", skills: 9, flows: 0 },
-      { name: "Chuyển đổi", skills: 4, flows: 0 },
-      { name: "Entity", skills: 7, flows: 0 },
-      { name: "Content", skills: 6, flows: 1 },
-      { name: "QC", skills: 5, flows: 1 },
-      { name: "Offpage", skills: 8, flows: 0 },
-      { name: "GEO", skills: 1, flows: 0 },
-    ],
-  },
-  {
-    title: "Sản xuất dự án · Ads cho khách",
-    path: "01-san-xuat-du-an/ads",
-    agents: [
-      { name: "ChatGPT Ads", skills: 13, flows: 0 },
-      { name: "Facebook Ads", skills: 20, flows: 0 },
-      { name: "Google Ads", skills: 19, flows: 0 },
-      { name: "Viết nội dung quảng cáo", skills: 12, flows: 0 },
-    ],
-  },
-  {
-    title: "Marketing",
-    path: "02-marketing",
-    agents: [{ name: "Chiến lược marketing", skills: 23, flows: 0 }],
-  },
-  {
-    title: "Chưa duyệt",
-    path: "00-cong-ty/chua-duyet",
-    pending: true,
-    agents: [
-      { name: "Phản biện", skills: 1, flows: 0 },
-      { name: "Thợ skill", skills: 3, flows: 0 },
-    ],
-  },
-];
-
-// Mã trạng thái phải trùng enum TrangThaiViec trong database.types.ts, nếu
-// không thì màn hình mẫu và màn hình thật nói hai thứ tiếng khác nhau. Bản cũ
-// dùng "ai", "cho", "dang-lam", "dung", "chua-lam" và thêm một trạng thái "tre"
-// không có trong CSDL — trễ là so hạn với hôm nay, không phải một trạng thái.
 export const TASK_STATUSES = [
   { id: "xong", label: "Xong", tone: "emerald" },
   { id: "ai_dang_chay", label: "AI đang chạy", tone: "violet" },

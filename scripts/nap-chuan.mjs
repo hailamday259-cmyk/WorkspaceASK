@@ -82,6 +82,13 @@ function docSkill(duong) {
   }
   const cung = (muc['Luật cứng'] ?? '').trim()
 
+  // Mỗi chuẩn tự khai agent của nó ở đầu tệp:
+  //   Agent: **Chiến lược SEO** · Mã bước SEODO: 2.3
+  // Lấy từ đây chứ không đoán theo tên thư mục: tên thư mục là tên quy trình,
+  // không phải tên agent, và một agent có thể giữ nhiều quy trình.
+  const agentM = tho.match(/^Agent: \*\*([^*]+)\*\*/m)
+  const agentTen = agentM ? agentM[1].trim() : null
+
   const kn = {}
   const tenKN = Object.keys(muc).find((t) => t.startsWith('Kinh nghiệm đã đúc kết'))
   if (tenKN) {
@@ -96,7 +103,7 @@ function docSkill(duong) {
       if (luat.length) kn[ten] = luat
     }
   }
-  return { cung, kn }
+  return { cung, kn, agentTen }
 }
 
 const ra = []
@@ -116,8 +123,23 @@ for (const thuMuc of readdirSync(GOC).sort()) {
   const buocMd = join(GOC, thuMuc, 'references', 'cac-buoc.md')
   if (!existsSync(skillMd) || !existsSync(buocMd)) continue
 
-  const { cung, kn } = docSkill(skillMd)
+  const { cung, kn, agentTen } = docSkill(skillMd)
   ra.push(`-- ======================= ${thuMuc} =======================`)
+
+  if (agentTen) {
+    // Nếu tên khai trong chuẩn không khớp danh mục agent thì DỪNG, không âm
+    // thầm để null: null nhìn y như "chuẩn này cố ý không gắn agent", và lúc
+    // đó màn Agent của dự án sẽ thiếu luồng mà không ai biết tại sao.
+    ra.push(
+      `do $$ begin\n` +
+      `  if not exists (select 1 from agent where ten = ${sql(agentTen)}) then\n` +
+      `    raise exception 'Chuẩn nghề % khai agent % nhưng danh mục agent không có tên đó. ` +
+      `Sửa dòng Agent: trong chuan-nghe/ hoặc thêm agent vào migration.', ` +
+      `${sql(thuMuc)}, ${sql(agentTen)};\n` +
+      `  end if;\nend $$;`,
+    )
+    ra.push('')
+  }
 
   for (const b of cacBuoc(buocMd)) {
     if (!b.ma) continue
@@ -138,10 +160,12 @@ for (const thuMuc of readdirSync(GOC).sort()) {
     if (cung) phan.push(`\n## Luật cứng\n${cung}`)
 
     ra.push(
-      `insert into chuan_skill (ma, ten, noi_dung) values\n` +
-        `  (${sql(b.ma)}, ${sql(b.ten)}, ${sql(phan.join('\n'))})\n` +
+      `insert into chuan_skill (ma, ten, noi_dung, agent_ma) values\n` +
+        `  (${sql(b.ma)}, ${sql(b.ten)}, ${sql(phan.join('\n'))},\n` +
+        `   ${agentTen ? `(select ma from agent where ten = ${sql(agentTen)})` : 'null'})\n` +
         `on conflict (ma) do update set\n` +
         `  ten = excluded.ten, noi_dung = excluded.noi_dung,\n` +
+        `  agent_ma = excluded.agent_ma,\n` +
         `  phien_ban = chuan_skill.phien_ban + 1, dang_dung = true, sua_luc = now();`,
     )
     ra.push('')

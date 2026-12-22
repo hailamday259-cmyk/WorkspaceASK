@@ -5,7 +5,6 @@ import { Icon, NAV_ICON, type TenIcon } from "./seodoUi";
 import { ChatView, HomeView, MyTasksView } from "./SeodoViewsCore";
 import { KpiView, PlanView, ProjectListView, ReportView, RoomView } from "./SeodoViewsProject";
 import {
-  AgentView,
   AutomationView,
   CompassView,
   GuideView,
@@ -19,6 +18,7 @@ import {
 import { AgentChatView } from "./SeodoViewAgentChat";
 import { DashboardView } from "./SeodoViewDashboard";
 import { BangDemo } from "../TrangThai";
+import { AgentDuAnView } from "../AgentDuAnView";
 import { LaBanView } from "../LaBanDuAn";
 import { useAuth } from "../../lib/auth";
 import { useViecCuaToi } from "../../hooks/useDuLieu";
@@ -126,7 +126,7 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
     "bao-cao": <ReportView />,
     "la-ban": <CompassView />,
     "lo-trinh-setup": <SetupView />,
-    agent: <AgentView />,
+    agent: <AgentDuAnView />,
     "kho-skill": <SkillView />,
     "tu-dong": <AutomationView />,
     "day-skill": <TeachView />,

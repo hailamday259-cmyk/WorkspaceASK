@@ -3,7 +3,7 @@
 #
 # Chạy trên một CSDL thử, KHÔNG BAO GIỜ chạy vào project Supabase thật.
 # Cần: một Postgres trống, có schema auth với auth.uid() đọc từ biến phiên
-# `thu.uid` (xem supabase/tests/shim_auth.sql), đã chạy hết migrations, và đã
+# `request.jwt.claim.sub` — đúng claim mà auth.uid() đọc (xem supabase/tests/shim_auth.sql), đã chạy hết migrations, và đã
 # nạp 5 người thử.
 #
 # Dùng: PG="-h /tmp -p 54399 -U postgres -d thukh" ./khach_hang_rls.sh
@@ -16,7 +16,7 @@ dau=0; hong=0
 thu() { # $1 tên, $2 uid, $3 câu SQL (không dấu ;), $4 'ok' hoặc 'chan'
   local out rc sl
   out=$(PGPASSWORD=x psql $PG -v ON_ERROR_STOP=1 -q -t -A \
-        -c "set role authenticated; set local thu.uid = '$2'; $3 returning 1;" 2>&1); rc=$?
+        -c "set role authenticated; set local request.jwt.claim.sub = '$2'; $3 returning 1;" 2>&1); rc=$?
   sl=$(echo "$out" | grep -c '^1$')
   if [ "$4" = ok ]; then
     if [ $rc -eq 0 ] && [ "$sl" -ge 1 ]; then dau=$((dau+1)); echo "  ✓ $1"
@@ -68,7 +68,7 @@ thu "quản trị xoá được" $QT "delete from khach_hang where ten='K-QT'" o
 echo "--- đọc ---"
 # select không có returning, nên đếm thẳng.
 sl=$(PGPASSWORD=x psql $PG -q -t -A \
-     -c "set role authenticated; set local thu.uid = '$CX'; select count(*) from khach_hang;" 2>&1 | tail -1)
+     -c "set role authenticated; set local request.jwt.claim.sub = '$CX'; select count(*) from khach_hang;" 2>&1 | tail -1)
 if [ "$sl" -ge 1 ] 2>/dev/null; then dau=$((dau+1)); echo "  ✓ chỉ xem vẫn đọc được danh sách ($sl khách)"
 else hong=$((hong+1)); echo "  ✗ chỉ xem đọc được 0 khách — đáng lẽ đọc được"; fi
 echo "ĐẬU $dau · HỎNG $hong"

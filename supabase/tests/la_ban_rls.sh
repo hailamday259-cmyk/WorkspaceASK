@@ -10,7 +10,7 @@ dau=0; hong=0
 thu() { # $1 tên, $2 uid, $3 SQL (không dấu ;), $4 ok|chan
   local out rc sl
   out=$(PGPASSWORD=x psql $PG -v ON_ERROR_STOP=1 -q -t -A \
-        -c "set role authenticated; set local thu.uid = '$2'; $3 returning 1;" 2>&1); rc=$?
+        -c "set role authenticated; set local request.jwt.claim.sub = '$2'; $3 returning 1;" 2>&1); rc=$?
   sl=$(echo "$out" | grep -c '^1$')
   if [ "$4" = ok ]; then
     if [ $rc -eq 0 ] && [ "$sl" -ge 1 ]; then dau=$((dau+1)); echo "  ✓ $1"
@@ -62,7 +62,7 @@ echo "--- đọc ---"
 for x in "$CX chỉ-xem-trong-dự-án 1" "$NGOAI người-ngoài-dự-án 0"; do
   set -- $x
   sl=$(PGPASSWORD=x psql $PG -q -t -A -c \
-    "set role authenticated; set local thu.uid='$1'; select count(*) from ho_so_du_an;" 2>&1 | tail -1)
+    "set role authenticated; set local request.jwt.claim.sub='$1'; select count(*) from ho_so_du_an;" 2>&1 | tail -1)
   if [ "$sl" = "$3" ] || { [ "$3" = 1 ] && [ "${sl:-0}" -ge 1 ] 2>/dev/null; }; then
     dau=$((dau+1)); echo "  ✓ $2 đọc được $sl dòng"
   else hong=$((hong+1)); echo "  ✗ $2 đọc được $sl dòng, mong $3"; fi

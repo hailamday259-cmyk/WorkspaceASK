@@ -188,6 +188,8 @@ export interface ChuanSkill {
   ma: string
   ten: string
   noi_dung: string
+  /** Agent giữ chuẩn này. Chính tệp SKILL.md khai, null khi chuẩn không khai. */
+  agent_ma: string | null
   phien_ban: number
   dang_dung: boolean
   tao_luc: string
@@ -309,6 +311,30 @@ export interface HoSoDuAn {
   nguoi_sua_id: string | null
   nguoi_duyet_id: string | null
   duyet_luc: string | null
+  tao_luc: string
+  sua_luc: string
+}
+
+/* ------------------------------------------------------------ agent */
+
+/** Một vai trò agent trong danh mục, ví dụ 'content' — Content. */
+export interface Agent {
+  ma: string
+  ten: string
+  nhom: string
+  mo_ta: string | null
+  thu_tu: number
+  dang_dung: boolean
+}
+
+/** Agent được chọn vào một dự án, kèm người phụ trách. */
+export interface AgentDuAn {
+  id: string
+  du_an_id: string
+  agent_ma: string
+  nguoi_phu_trach_id: string | null
+  ghi_chu: string | null
+  nguoi_them_id: string | null
   tao_luc: string
   sua_luc: string
 }

@@ -2,6 +2,8 @@ import { db } from './supabase'
 import { doLoiHam } from './loiHam'
 import { dungLoiNhac } from './loiNhac'
 import type {
+  Agent,
+  AgentDuAn,
   BaiHoc,
   HoSoDuAn,
   MucHoSo,
@@ -538,4 +540,58 @@ export async function datTrangThaiHoSo(
     )
   }
   return data[0] as HoSoDuAn
+}
+
+/* --------------------------------------------------------------- agent */
+
+export async function layAgent(): Promise<Agent[]> {
+  const { data, error } = await db()
+    .from('agent').select('*').eq('dang_dung', true).order('thu_tu')
+  if (error) throw error
+  return (data ?? []) as Agent[]
+}
+
+export async function layAgentDuAn(duAnId: string): Promise<AgentDuAn[]> {
+  const { data, error } = await db()
+    .from('agent_du_an').select('*').eq('du_an_id', duAnId)
+  if (error) throw error
+  return (data ?? []) as AgentDuAn[]
+}
+
+/**
+ * Mọi hàm ghi dưới đây PHẢI kiểm số dòng trả về, không được tin vào "không
+ * lỗi". Khi RLS chặn, PostgREST trả 201/200 với thân RỖNG — xem ghi chú ở
+ * luuMucHoSo. Nhân viên bấm "Chọn agent" mà màn hình im lặng là tưởng xong.
+ */
+function phaiCoDong<T>(data: T[] | null, viec: string): T {
+  if (!data || data.length === 0) {
+    throw new Error(
+      `Không ${viec} được — cơ sở dữ liệu từ chối. Chọn agent và giao vai trò ` +
+      'là việc của quản lý dự án hoặc quản trị.',
+    )
+  }
+  return data[0]
+}
+
+export async function themAgentVaoDuAn(duAnId: string, agentMa: string): Promise<AgentDuAn> {
+  const { data, error } = await db()
+    .from('agent_du_an').insert({ du_an_id: duAnId, agent_ma: agentMa }).select()
+  if (error) throw error
+  return phaiCoDong(data, 'thêm agent vào dự án') as AgentDuAn
+}
+
+export async function giaoNguoiPhuTrach(
+  id: string, nguoiId: string | null,
+): Promise<AgentDuAn> {
+  const { data, error } = await db()
+    .from('agent_du_an').update({ nguoi_phu_trach_id: nguoiId }).eq('id', id).select()
+  if (error) throw error
+  return phaiCoDong(data, 'giao người phụ trách') as AgentDuAn
+}
+
+export async function boAgentKhoiDuAn(id: string): Promise<void> {
+  const { data, error } = await db()
+    .from('agent_du_an').delete().eq('id', id).select()
+  if (error) throw error
+  phaiCoDong(data, 'bỏ agent khỏi dự án')
 }

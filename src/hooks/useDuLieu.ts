@@ -102,3 +102,21 @@ export function useHoSoDuAn(duAnId: string | null) {
   const { demo } = useAuth()
   return useQuery(() => Q.layHoSoDuAn(duAnId!), [duAnId], !demo && !!duAnId)
 }
+
+/** Danh mục agent. Dùng chung mọi dự án nên không phụ thuộc dự án nào. */
+export function useAgent() {
+  const { demo } = useAuth()
+  return useQuery(() => Q.layAgent(), [], !demo)
+}
+
+/** Agent đã chọn vào MỘT dự án. Chưa chọn dự án thì không gọi mạng. */
+export function useAgentDuAn(duAnId: string | null) {
+  const { demo } = useAuth()
+  return useQuery(() => Q.layAgentDuAn(duAnId!), [duAnId], !demo && !!duAnId)
+}
+
+/** Thành viên của MỘT dự án. Chưa chọn dự án thì không gọi mạng. */
+export function useThanhVien(duAnId: string | null) {
+  const { demo } = useAuth()
+  return useQuery(() => Q.layThanhVien(duAnId!), [duAnId], !demo && !!duAnId)
+}
