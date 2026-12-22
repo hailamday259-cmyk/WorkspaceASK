@@ -7,9 +7,12 @@ import { execSync } from 'node:child_process'
 const MAU = [
   { ten: 'OpenAI',    re: new RegExp('sk-' + 'proj-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{32,}') },
   { ten: 'Anthropic', re: new RegExp('sk-' + 'ant-[A-Za-z0-9_-]{20,}') },
-  // Khoá Supabase (anon lẫn service_role) là JWT. Bắt đúng dạng JWT, không bắt
-  // chữ "service_role" trong câu văn — .env.example có câu cảnh báo chứa chữ đó.
-  { ten: 'Supabase (JWT)', re: /eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{10,}/ },
+  // Khoá Supabase cũ (anon lẫn service_role) là JWT. Bắt đúng dạng JWT, không
+  // bắt chữ "service_role" trong câu văn — .env.example có cảnh báo chứa chữ đó.
+  { ten: 'Supabase cũ (JWT)', re: /eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{10,}/ },
+  // Khoá Supabase mới. sb_publishable_ thì công khai được nên không bắt;
+  // sb_secret_ bỏ qua toàn bộ RLS nên lọt vào git là hỏng.
+  { ten: 'Supabase secret', re: new RegExp('sb_' + 'secret_[A-Za-z0-9_-]{10,}') },
 ]
 
 const files = execSync('git ls-files', { encoding: 'utf8' }).split('\n').filter(Boolean)

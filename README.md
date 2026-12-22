@@ -9,7 +9,7 @@ Bản dựng hoàn thiện của prototype SEODO Workflow: React 19 + TypeScript
 npm install
 ```
 
-Chép `.env.example` thành `.env.local` rồi điền `VITE_SUPABASE_ANON_KEY`
+Chép `.env.example` thành `.env.local` rồi điền `VITE_SUPABASE_PUBLISHABLE_KEY`
 (lấy ở Supabase → Project Settings → API).
 
 Thiếu hai biến đó, app vẫn chạy nhưng ở **chế độ demo**: dữ liệu mẫu,
@@ -88,7 +88,7 @@ Không dependency UI ngoài `react`. Icon vẽ bằng SVG inline.
 
 | | Chế độ demo | Nối Supabase |
 |---|---|---|
-| Điều kiện | thiếu biến môi trường | có `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` |
+| Điều kiện | thiếu biến môi trường | có `VITE_SUPABASE_URL` + `VITE_SUPABASE_PUBLISHABLE_KEY` |
 | Đăng nhập | không | có, bằng email công ty |
 | Dữ liệu | mẫu, trong `seodoData.ts` | thật, từ Postgres qua RLS |
 | Ghi | mất khi tải lại | ghi vào DB, có nhật ký |

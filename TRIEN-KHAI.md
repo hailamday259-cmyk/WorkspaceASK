@@ -2,16 +2,27 @@
 
 Chừng 15 phút. Anh làm phần bấm nút; em đã dựng sẵn cấu hình.
 
-## 1. Lấy anon key của Supabase
+## 1. Lấy publishable key của Supabase
 
 Vào https://supabase.com/dashboard → dự án → **Settings → API Keys**.
-Chép **anon / public key** (bắt đầu bằng `eyJ`).
 
-**Không** chép `service_role`. Khoá đó bỏ qua toàn bộ RLS — ai có nó là đọc
-sửa xoá được mọi dữ liệu của mọi người, kể cả qua trình duyệt.
+Màn đó có **hai** loại khoá. Chép đúng loại trên:
 
-Anon key thì nằm trong bundle trình duyệt là **bình thường và an toàn**: nó
-không cho thêm quyền gì, RLS mới là thứ chặn truy cập.
+| Khoá | Dạng | Dùng ở đâu |
+|---|---|---|
+| **Publishable key** | `sb_publishable_...` | **cái này** — khai vào Cloudflare |
+| Secret key | `sb_secret_...` | chỉ máy chủ; **không bao giờ** vào Cloudflare |
+
+Publishable key nằm trong bundle trình duyệt là **bình thường và an toàn**:
+chính Supabase ghi "can be safely shared publicly". Nó không cho thêm quyền gì
+— Row Level Security mới là thứ chặn truy cập, và em đã viết RLS cho cả 15
+bảng.
+
+Secret key thì **bỏ qua toàn bộ RLS**. Ai có nó là đọc sửa xoá được mọi dữ
+liệu của mọi người. Nó chỉ dùng ở máy chủ, và app này không cần nó.
+
+> Nếu dự án anh còn hiện khoá cũ (`anon` / `service_role` dạng `eyJ...`), chúng
+> vẫn chạy được đến đầu 2027. Nhưng đã có khoá mới thì dùng khoá mới.
 
 ## 2. Chạy migration lên Supabase thật
 
@@ -49,9 +60,12 @@ không thừa — em soát từ code bằng `grep import.meta.env src/`:
 | Tên biến | Giá trị | Bắt buộc |
 |---|---|---|
 | `VITE_SUPABASE_URL` | `https://hqrglhgilnhfjtytquav.supabase.co` | có |
-| `VITE_SUPABASE_ANON_KEY` | `eyJ...` (anon key ở bước 1) | có |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_...` (bước 1) | có |
 
 **Chỉ hai biến này.** App không đọc biến nào khác.
+
+App cũng nhận tên cũ `VITE_SUPABASE_ANON_KEY` nếu dự án anh còn dùng khoá
+`eyJ...`. Khai một trong hai, không cần cả hai.
 
 Thiếu chúng, app vẫn deploy và vẫn mở được, nhưng chạy ở **chế độ demo**: dữ
 liệu mẫu, không đăng nhập, không gọi mạng. Build sẽ in cảnh báo
@@ -82,7 +96,7 @@ mỗi Production thì nhánh preview build ra bản demo, rất dễ tưởng l�
 | `ANTHROPIC_MODEL` / `OPENAI_MODEL` | Supabase secret |
 | `NHA_CUNG_CAP` | Supabase secret |
 | `CORS_ORIGIN` | Supabase secret — xem bước 8 |
-| `service_role` key | **không khai ở đâu cả** trong app |
+| Secret key (`sb_secret_...`) | **không khai ở đâu cả** trong app |
 
 Khoá API khai ở Cloudflare là nó vào bundle trình duyệt, ai mở DevTools cũng
 đọc được và tiêu tiền của anh. Nó phải nằm ở Supabase, nơi chỉ máy chủ đọc.
@@ -154,7 +168,7 @@ Cache: file trong `assets/` có băm nội dung nên cache vĩnh viễn; `/` và
 ## Đã kiểm trên chính bản production
 
 Em dựng một máy chủ đọc `dist/_headers` và áp đúng như Cloudflare, rồi chạy
-thử trên đó:
+thử trên đó, với cả hai tên biến (mới lẫn cũ):
 
 - CSP **không chặn nhầm** gì: đăng nhập, đọc ghi Supabase, chat, Gantt đều chạy
 - 16 màn, không màn nào trống bất thường, 0 lỗi console

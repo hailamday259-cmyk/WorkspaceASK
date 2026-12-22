@@ -1,7 +1,11 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
-const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+// Supabase đã đổi sang hệ khoá mới: "publishable key" (sb_publishable_...)
+// thay cho "anon key" (eyJ... dạng JWT). Nhận cả hai tên biến để khỏi phải
+// sửa cấu hình đã khai ở Cloudflare khi đổi sang khoá mới.
+const anonKey = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ??
+  import.meta.env.VITE_SUPABASE_ANON_KEY) as string | undefined
 
 /**
  * Khi chưa khai báo VITE_SUPABASE_URL và VITE_SUPABASE_ANON_KEY, app chạy
@@ -24,7 +28,8 @@ export const supabase: SupabaseClient | null = coSupabase
 export function db(): SupabaseClient {
   if (!supabase) {
     throw new Error(
-      'Chưa cấu hình Supabase. Đặt VITE_SUPABASE_URL và VITE_SUPABASE_ANON_KEY trong .env.local.',
+      'Chưa cấu hình Supabase. Đặt VITE_SUPABASE_URL và ' +
+        'VITE_SUPABASE_PUBLISHABLE_KEY trong .env.local.',
     )
   }
   return supabase
