@@ -16,8 +16,9 @@
     "test:loinhac": "esbuild src/lib/__tests__/loiNhac.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/loinhac.mjs && node node_modules/.tmp/loinhac.mjs",
     "nap-chuan": "node scripts/nap-chuan.mjs > supabase/seed/chuan_skill.sql",
     "test:gan": "esbuild src/lib/__tests__/ganDuLieu.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/gan.mjs && node node_modules/.tmp/gan.mjs",
-    "test:buoc": "deno test --allow-all --no-check supabase/functions/_shared/__tests__/buoc_test.ts",
-    "thu-bo-chay": "esbuild scripts/thu-bo-chay.mjs --bundle --platform=node --format=esm --outfile=node_modules/.tmp/thu-bo-chay.mjs --log-level=error && node node_modules/.tmp/thu-bo-chay.mjs"
+    "test:buoc": "deno test --allow-all --no-check supabase/functions/_shared/__tests__/",
+    "thu-bo-chay": "esbuild scripts/thu-bo-chay.mjs --bundle --platform=node --format=esm --outfile=node_modules/.tmp/thu-bo-chay.mjs --log-level=error && node node_modules/.tmp/thu-bo-chay.mjs",
+    "thu-ask-chat": "esbuild scripts/thu-ask-chat.mjs --bundle --platform=node --format=esm --outfile=node_modules/.tmp/thu-ask-chat.mjs --log-level=error && node node_modules/.tmp/thu-ask-chat.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",

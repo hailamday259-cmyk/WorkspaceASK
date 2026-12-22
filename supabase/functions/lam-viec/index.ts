@@ -18,6 +18,7 @@ import { taiTrang, bonBienThe } from '../_shared/web.ts'
 import {
   docMoHinh, docSanPham, docSoTai, docTienTrinh, docTon, kiemDiaChiChay,
 } from '../_shared/railway.ts'
+import { canCongCu, goiAskChat, NHAN_TRANG_THAI_CHAY } from '../_shared/askChat.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': Deno.env.get('CORS_ORIGIN') ?? '*',
@@ -363,6 +364,45 @@ async function chayBoChayRieng(
   }
 }
 
+/**
+ * Chạy bước qua dịch vụ chat của công ty (ASK_CHAT_URL).
+ *
+ * Dịch vụ này KHÔNG gọi công cụ. Nên nó chỉ nhận những bước làm được bằng chữ
+ * nghĩa thuần; bước đòi bằng chứng thì bên gọi đã chặn từ trước.
+ *
+ * "Tiến trình" nó trả ra là trạng thái của model (đã nhận / đang nghĩ / đang
+ * viết), không phải nhật ký nó đã tra những gì. Ghi lại vẫn có ích để biết nó
+ * chạy mất bao lâu và dừng ở đâu, nhưng phải gọi đúng tên: mỗi bước ghi rõ
+ * công cụ là "trang_thai_model", để không ai đọc nhầm thành đã kiểm website.
+ */
+async function chayAskChat(
+  goc: string, matKhau: string, heThong: string, dauVao: string,
+) {
+  const batDau = Date.now()
+  const kq = await goiAskChat({ goc, matKhau }, [
+    { role: 'user', content: heThong + '\n\n' + dauVao },
+  ])
+
+  const buoc: Buoc[] = kq.trang_thai.map((t) => ({
+    cong_cu: 'trang_thai_model',
+    tham_so: { trang_thai: t.trang_thai },
+    tom_tat: (NHAN_TRANG_THAI_CHAY[t.trang_thai] ?? t.trang_thai) +
+      (t.loi_nhan ? `: ${t.loi_nhan}` : '') +
+      (t.cat_bot ? ' (bị cắt vì quá dài)' : ''),
+    hong: t.trang_thai === 'error',
+    giay: 0,
+  }))
+
+  return {
+    dauRa: kq.chu,
+    buoc,
+    ton: { vao: 0, ra: 0 },
+    soTai: 0,
+    moHinh: 'ask-chat',
+    giay: Math.round((Date.now() - batDau) / 100) / 10,
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
   if (req.method !== 'POST') return json({ loi: 'Chỉ nhận POST.' }, 405)
@@ -376,16 +416,21 @@ Deno.serve(async (req) => {
   const kOpenAI = Deno.env.get('OPENAI_API_KEY')
   const diaChiChay = Deno.env.get('BO_CHAY_URL')
   const khoaChay = Deno.env.get('BO_CHAY_KHOA')
+  const gocChat = Deno.env.get('ASK_CHAT_URL')
+  const mkChat = Deno.env.get('ASK_CHAT_MAT_KHAU')
+  const coChat = !!(gocChat && mkChat)
   // Có bộ chạy riêng thì nó thắng: người quản trị đã cố ý dựng máy chủ đó.
   // Còn lại mặc định ưu tiên OpenAI — Claude để dành cho việc soi bài ở Kaizen,
   // nên nếu có cả hai thì việc nặng chạy bằng bên rẻ hơn.
   const ben =
     ep === 'bo_chay' || ep === 'railway' ? 'bo_chay'
+      : ep === 'ask_chat' ? 'ask_chat'
       : ep === 'claude' ? 'claude'
       : ep === 'openai' ? 'openai'
       : diaChiChay ? 'bo_chay'
       : kOpenAI ? 'openai'
       : kClaude ? 'claude'
+      : coChat ? 'ask_chat'
       : null
   if (!ben) {
     return json({ loi: 'Chưa có khoá model. Chạy ./supabase/dat-khoa.sh.', chua_cau_hinh: true }, 503)
@@ -393,6 +438,12 @@ Deno.serve(async (req) => {
   if (ben === 'bo_chay' && !diaChiChay) {
     return json({
       loi: 'Đã chọn bộ chạy riêng nhưng chưa đặt BO_CHAY_URL.', chua_cau_hinh: true,
+    }, 503)
+  }
+  if (ben === 'ask_chat' && !coChat) {
+    return json({
+      loi: 'Đã chọn dịch vụ chat nhưng thiếu ASK_CHAT_URL hoặc ASK_CHAT_MAT_KHAU.',
+      chua_cau_hinh: true,
     }, 503)
   }
 
@@ -472,14 +523,29 @@ Deno.serve(async (req) => {
 
   const heThong = loiHeThong(chuan, baiHoc, mien)
 
+  // Dịch vụ chat của công ty không gọi được công cụ. Bước đòi trích bằng chứng
+  // từ dữ liệu công cụ mà chạy qua nó thì model chỉ còn cách bịa — đúng điều
+  // Luật cứng cấm. Chặn ở đây, và nói rõ chạy bằng gì thì được.
+  if (ben === 'ask_chat' && canCongCu(chuan.noi_dung)) {
+    return json({
+      loi:
+        `Bước "${chuan.ten}" bắt trích bằng chứng từ dữ liệu công cụ, mà dịch vụ ` +
+        `chat không mở được trang. Chạy bước này bằng OPENAI_API_KEY hoặc ` +
+        `ANTHROPIC_API_KEY, hoặc bằng một bộ chạy có công cụ (BO_CHAY_URL).`,
+      can_cong_cu: true,
+    }, 422)
+  }
+
   try {
     const kq =
       ben === 'bo_chay'
         ? await chayBoChayRieng(
             diaChiChay!, khoaChay, heThong, dauVao, mien, viec, chuan.ma)
-        : ben === 'claude'
-          ? await chayClaude(kClaude!, heThong, dauVao, mien)
-          : await chayOpenAI(kOpenAI!, heThong, dauVao, mien)
+        : ben === 'ask_chat'
+          ? await chayAskChat(gocChat!, mkChat!, heThong, dauVao)
+          : ben === 'claude'
+            ? await chayClaude(kClaude!, heThong, dauVao, mien)
+            : await chayOpenAI(kOpenAI!, heThong, dauVao, mien)
 
     const [nop] = await them<{ id: string }>('ket_qua_model', {
       viec_id: viec.id,

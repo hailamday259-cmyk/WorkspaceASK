@@ -222,6 +222,25 @@ Bật `pg_cron` và `pg_net` trong Dashboard → Database → Extensions, rồi 
 Vào màn **Kaizen AI**, tick "Cho phép AI training Model". Mặc định TẮT, và chỉ
 quản trị tick được.
 
+## Dịch vụ chat của công ty không thay được bước audit
+
+Dịch vụ chat trên Railway (`ASK_CHAT_URL`) chạy được phần hiểu câu và những
+bước làm bằng chữ nghĩa, nhưng **không gọi công cụ** — nó không mở được trang
+web. Bước audit nào bắt trích bằng chứng từ dữ liệu công cụ thì app từ chối
+chạy qua nó, kèm câu nói rõ chạy bằng gì thì được.
+
+Vì sao từ chối thay vì cứ chạy: chuẩn nghề bắt cột Bằng chứng phải trích nguyên
+văn dữ liệu công cụ trả về trong lượt đó. Model không mở được trang mà vẫn bị
+bắt nộp bằng chứng thì nó chỉ còn một cách là bịa — tức là vi phạm đúng điều
+Luật cứng cấm. Một bản audit bịa nhìn y hệt bản audit thật, nên để nó chạy là
+nguy hơn để nó báo lỗi.
+
+Trong chat, khi tiến trình chỉ có trạng thái model mà không có bước tra cứu nào,
+màn hình nói thẳng: *"Model không mở trang nào. Sản phẩm dưới đây là suy đoán,
+chưa có bằng chứng từ website."* Cảnh báo này đếm **bước tra cứu**, không đếm
+tổng số bước — vì dịch vụ chat luôn trả về vài bước trạng thái, nếu đếm tổng thì
+đúng ca cần cảnh báo nhất lại im.
+
 ## Hai đường vào hàm quét, không có đường thứ ba
 
 Hàm này chạy bằng khoá bí mật của Supabase nên ghi được vào mọi bảng. Nó chỉ

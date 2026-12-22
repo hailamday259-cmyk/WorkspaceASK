@@ -30,6 +30,7 @@ const MAU_MUC: Record<LoiKaizen['muc'], string> = {
  */
 const NHAN_BEN: Record<string, string> = {
   claude: 'Claude', openai: 'OpenAI', bo_chay: 'Bộ chạy riêng',
+  ask_chat: 'Dịch vụ chat công ty',
 }
 
 export function NopBai({
@@ -258,6 +259,7 @@ export function NopBai({
               <option value="openai">OpenAI</option>
               <option value="claude">Claude</option>
               <option value="bo_chay">Bộ chạy riêng</option>
+              <option value="ask_chat">Dịch vụ chat công ty</option>
               <option value="nguoi">Người tự làm</option>
             </select>
             <input

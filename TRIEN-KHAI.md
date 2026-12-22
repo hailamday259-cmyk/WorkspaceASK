@@ -96,6 +96,7 @@ mỗi Production thì nhánh preview build ra bản demo, rất dễ tưởng l�
 | `ANTHROPIC_MODEL` / `OPENAI_MODEL` | Supabase secret |
 | `NHA_CUNG_CAP` | Supabase secret |
 | `BO_CHAY_URL` / `BO_CHAY_KHOA` | Supabase secret — xem phần «Bộ chạy riêng» |
+| `ASK_CHAT_URL` / `ASK_CHAT_MAT_KHAU` | Supabase secret — xem phần «Dịch vụ chat của công ty» |
 | `CORS_ORIGIN` | Supabase secret — xem bước 8 |
 | Secret key (`sb_secret_...`) | **không khai ở đâu cả** trong app |
 
@@ -203,6 +204,69 @@ kia viết.
 
 Ngoài ra app bắt `BO_CHAY_URL` phải là `https` (trừ `localhost` khi kiểm thử) và
 từ chối địa chỉ mạng nội bộ.
+
+## 4c. Dịch vụ chat của công ty trên Railway
+
+Đây là dịch vụ `ask-working-status-agent-ai` — trang «Thử kết nối AI». App nối
+được vào nó, nhưng **chỉ cho một việc**, và cần hiểu rõ vì sao.
+
+### Nó làm được gì và không làm được gì
+
+Dịch vụ này là một cửa chat: gửi câu sang, nó gọi OpenAI rồi trả chữ về theo
+luồng, kèm trạng thái `received → thinking → writing → done`.
+
+**Nó không gọi công cụ.** Không mở được trang web, không đọc được `robots.txt`.
+Đó chính là lý do trong ảnh anh gửi, model trả lời *"Mình không thể truy cập
+trực tiếp website theo thời gian thực từ đây"*.
+
+Nên:
+
+| Việc | Qua dịch vụ chat | Ghi chú |
+|---|---|---|
+| Hiểu câu tiếng Việt trong chat thành ý định | **Được** | Không cần công cụ. Đây là chỗ nó có giá trị nhất. |
+| Bước làm bằng chữ nghĩa thuần (`v62_2_3_plan_tong_the`) | **Được** | Không bắt trích bằng chứng. |
+| Bước audit, onpage, technical | **App từ chối** | Chuẩn bắt trích bằng chứng từ dữ liệu công cụ. Không mở được trang thì model chỉ còn cách bịa — đúng điều Luật cứng cấm. |
+
+Việc chặn nằm ở `canCongCu()` trong `_shared/askChat.ts`: nó đọc chính lời
+chuẩn, tìm các dấu hiệu «dữ liệu công cụ», «bằng chứng», «mã HTTP»,
+«robots.txt», «sitemap.xml». Không chép tay danh sách mã bước, vì nạp thêm skill
+là danh sách chép tay lạc hậu ngay — mà lạc hậu kiểu im lặng.
+
+### Khai
+
+```bash
+supabase secrets set ASK_CHAT_URL=https://ask-working-status-agent-ai-production.up.railway.app
+supabase secrets set ASK_CHAT_MAT_KHAU=<mật khẩu ứng dụng>
+supabase functions deploy agent
+supabase functions deploy lam-viec
+```
+
+Địa chỉ **không** kèm `/api/chat` — app tự ghép. Mật khẩu là cái gõ vào ô "Mật
+khẩu ứng dụng" trên trang đó, đi trong header `x-app-password`.
+
+### Thử trước khi deploy
+
+```bash
+ASK_CHAT_URL=https://ask-working-status-agent-ai-production.up.railway.app \
+ASK_CHAT_MAT_KHAU=<mật khẩu> npm run thu-ask-chat
+```
+
+Lệnh này gọi hai lần: một câu thường để xem đường truyền và luồng SSE có ổn
+không, rồi ba câu giao việc tiếng Việt để xem nó có dựng được JSON ý định đúng
+khuôn không. Mật khẩu chỉ nằm trong biến môi trường của phiên đó, không ghi ra
+file nào.
+
+Dịch vụ không có structured output, nên app phải xin JSON bằng lời rồi tự moi
+ra (`moiJSON`) và tự kiểm (`kiemYDinh`). Model trả lời sai khuôn thì thành
+"không hiểu" rồi app lui về bộ luật — chat vẫn chạy, chỉ là hiểu kém hơn. Nó
+không bao giờ thành dữ liệu rác.
+
+### Thứ tự app chọn bên
+
+`NHA_CUNG_CAP` ép một bên: `bo_chay`, `ask_chat`, `claude`, `openai`. Không ép
+thì app tự chọn theo thứ tự: bộ chạy riêng → OpenAI → Claude → dịch vụ chat.
+Dịch vụ chat đứng cuối vì nó không có công cụ.
+
 
 ## 5. Khai địa chỉ đó với Supabase
 

@@ -38,6 +38,7 @@ type Luot =
 
 const NHAN_BEN: Record<string, string> = {
   claude: 'Claude', openai: 'OpenAI', bo_chay: 'Bộ chạy riêng',
+  ask_chat: 'Dịch vụ chat công ty',
 }
 
 const GOI_Y = [
@@ -345,6 +346,9 @@ const NHAN_CONG_CU: Record<string, string> = {
   sitemap: 'Đọc sitemap.xml',
   web_search: 'Tìm trên web',
   search: 'Tìm kiếm',
+  // Không phải công cụ: là trạng thái của model. Gọi đúng tên để không ai
+  // đọc nhầm thành đã kiểm website.
+  trang_thai_model: 'Trạng thái model',
 }
 
 /**
@@ -371,6 +375,9 @@ function GiaoViecChoAI({
 }) {
   const buoc = kq?.tien_trinh ?? []
   const soHong = buoc.filter((b) => b.hong).length
+  // Bước nào là tra cứu thật (mở trang, tìm kiếm), bước nào chỉ là trạng thái của
+  // model. Chỉ bước tra cứu mới là bằng chứng.
+  const soBuocTra = buoc.filter((b) => b.cong_cu !== 'trang_thai_model').length
 
   return (
     <div className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
@@ -435,14 +442,19 @@ function GiaoViecChoAI({
             tốn {(kq.ton.vao + kq.ton.ra).toLocaleString('vi-VN')} token.
           </p>
 
-          {buoc.length === 0 ? (
+          {soBuocTra === 0 && (
             // Đây là đúng trường hợp trong ảnh chụp người dùng gửi: model trả lời
             // mà không tra gì. Nói thẳng ra, đừng để nó trông như đã kiểm.
+            //
+            // Đếm bước TRA CỨU, không đếm tổng số bước: dịch vụ chat công ty luôn
+            // trả về vài bước "trạng thái model" (đã nhận / đang nghĩ / xong), nên
+            // nếu đếm tổng thì đúng ca cần cảnh báo nhất lại không cảnh báo.
             <p className="mt-2 rounded-lg bg-gold-50 px-3 py-2 text-[12.5px] text-gold-900 dark:bg-gold-950/30 dark:text-gold-200">
               Model không mở trang nào. Sản phẩm dưới đây là suy đoán, chưa có bằng
               chứng từ website.
             </p>
-          ) : (
+          )}
+          {buoc.length > 0 && (
             <>
               <p className="mt-2.5 text-[12px] font-semibold text-zinc-600 dark:text-zinc-300">
                 Tiến trình · {buoc.length} bước

@@ -19,6 +19,7 @@
  */
 
 import { LUOC_DO_YDINH, LOI_HE_THONG } from '../_shared/yDinh.ts'
+import { goiAskChat, moiJSON } from '../_shared/askChat.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': Deno.env.get('CORS_ORIGIN') ?? '*',
@@ -36,6 +37,37 @@ interface KetQua {
   tho: unknown
   moHinh: string
   ton: { vao: number; ra: number }
+}
+
+/* ---------------------------------------- dịch vụ chat của công ty */
+
+/**
+ * Hỏi dịch vụ chat trên Railway (ASK_CHAT_URL).
+ *
+ * Khác Claude và OpenAI ở một điểm quan trọng: dịch vụ này KHÔNG có structured
+ * output, nên không ép được hình dạng JSON ở phía máy chủ. Phải xin JSON bằng
+ * lời rồi tự moi ra và tự kiểm. Client vẫn chạy kiemYDinh lần nữa, nên một câu
+ * trả lời sai hình dạng chỉ thành "không hiểu", không thành dữ liệu rác.
+ */
+async function hoiAskChat(
+  goc: string, matKhau: string, cau: string, nhacNho: string,
+): Promise<KetQua> {
+  const doi =
+    LOI_HE_THONG +
+    '\n\nTRẢ LỜI BẰNG ĐÚNG MỘT KHỐI JSON, không viết gì trước hay sau nó, ' +
+    'không bọc trong dấu nháy ba. Khuôn:\n' +
+    JSON.stringify(LUOC_DO_YDINH)
+
+  const kq = await goiAskChat(
+    { goc, matKhau },
+    [{ role: 'user', content: doi + '\n\n' + nhacNho + cau }],
+  )
+  return {
+    tho: moiJSON(kq.chu),
+    moHinh: 'ask-chat',
+    // Dịch vụ không báo token, nên để 0 chứ không đoán.
+    ton: { vao: 0, ra: 0 },
+  }
 }
 
 /* ------------------------------------------------------------- Claude */
@@ -132,10 +164,14 @@ Deno.serve(async (req) => {
   const ep = (Deno.env.get('NHA_CUNG_CAP') ?? '').toLowerCase()
   const kClaude = Deno.env.get('ANTHROPIC_API_KEY')
   const kOpenAI = Deno.env.get('OPENAI_API_KEY')
+  const gocChat = Deno.env.get('ASK_CHAT_URL')
+  const mkChat = Deno.env.get('ASK_CHAT_MAT_KHAU')
+  const coChat = !!(gocChat && mkChat)
   const ben =
-    ep === 'openai' ? (kOpenAI ? 'openai' : null)
+    ep === 'ask_chat' ? (coChat ? 'ask_chat' : null)
+    : ep === 'openai' ? (kOpenAI ? 'openai' : null)
     : ep === 'claude' ? (kClaude ? 'claude' : null)
-    : kClaude ? 'claude' : kOpenAI ? 'openai' : null
+    : kClaude ? 'claude' : kOpenAI ? 'openai' : coChat ? 'ask_chat' : null
 
   if (!ben) {
     // Nói thật là chưa cấu hình, để client lui về parser luật, chứ không giả vờ.
@@ -143,7 +179,9 @@ Deno.serve(async (req) => {
       {
         loi: 'Chưa cấu hình khoá API.',
         chua_cau_hinh: true,
-        cach_lam: 'supabase secrets set ANTHROPIC_API_KEY=... (hoặc OPENAI_API_KEY=...)',
+        cach_lam:
+          'supabase secrets set ANTHROPIC_API_KEY=... (hoặc OPENAI_API_KEY=..., ' +
+          'hoặc ASK_CHAT_URL=... kèm ASK_CHAT_MAT_KHAU=...)',
       },
       503,
     )
@@ -174,9 +212,11 @@ Deno.serve(async (req) => {
 
   try {
     const kq =
-      ben === 'claude'
-        ? await hoiClaude(kClaude!, cau, nhacNho)
-        : await hoiOpenAI(kOpenAI!, cau, nhacNho)
+      ben === 'ask_chat'
+        ? await hoiAskChat(gocChat!, mkChat!, cau, nhacNho)
+        : ben === 'claude'
+          ? await hoiClaude(kClaude!, cau, nhacNho)
+          : await hoiOpenAI(kOpenAI!, cau, nhacNho)
 
     const d = kq.tho as { tom_tat?: unknown; y_dinh?: unknown }
     return json({
