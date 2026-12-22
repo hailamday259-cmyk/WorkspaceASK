@@ -34,7 +34,7 @@ supabase link --project-ref hqrglhgilnhfjtytquav
 supabase db push
 ```
 
-Chạy 5 file trong `supabase/migrations/` theo thứ tự. **Đừng chạy
+Chạy cả 8 file trong `supabase/migrations/` theo thứ tự. **Đừng chạy
 `supabase/tests/shim_auth.sql`** — file đó chỉ dành cho máy chạy thử, đưa lên
 Supabase thật là hỏng phần xác thực.
 
