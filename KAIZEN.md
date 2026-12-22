@@ -58,23 +58,48 @@ này", anh mở ra chỉ được đúng luật nào đang chi phối, ai duyệ
 
 ## Anh cần làm gì
 
-### 1. Nạp chuẩn nghề vào `chuan_skill`
+### 1. Nạp chuẩn nghề — ĐÃ LÀM cho 3 skill đầu
 
-Chưa có chuẩn thì Kaizen không soi được gì. Mỗi hạng mục một dòng:
+Các skill nghề nằm trong `chuan-nghe/`. Chuẩn trong app sinh thẳng từ đó:
 
-```sql
-insert into chuan_skill (ma, ten, noi_dung) values
-('viet-bai', 'Viết bài chuẩn SEO', $$
-Mỗi bài phải:
-1. Có đúng một H1, chứa từ khoá chính.
-2. Mỗi H2 chứa ít nhất một LSI trong bộ đã giao.
-3. Không mở bài bằng câu sáo ("Trong thời đại ngày nay", "Ngày nay, ...").
-4. Mỗi số liệu phải kèm nguồn ngay trong câu.
-$$);
+```bash
+npm run nap-chuan
 ```
 
-Viết càng cụ thể, càng kiểm được bằng mắt, thì Claude chấm càng đúng. Tránh
-"văn phải tự nhiên" — không ai chấm được câu đó, kể cả người.
+rồi chạy `supabase/seed/chuan_skill.sql` trên Supabase. Chạy lại bao nhiêu lần
+cũng được: `on conflict (ma)` cập nhật chứ không đẻ dòng mới, và mỗi lần cập
+nhật thì `phien_ban` tăng lên một.
+
+**Không sửa tay `supabase/seed/chuan_skill.sql`.** Sửa trong `chuan-nghe/` rồi
+chạy lại script. Lý do: chép tay một ngưỡng sai một chữ ("50-60" thành "50-70")
+thì Claude chấm sai cả tháng mà không ai phát hiện.
+
+Đã nạp **12 bước** từ 3 skill:
+
+| Skill | Bước |
+|---|---|
+| `audit-technical` | `cn_technical_crawl_audit` (26 hạng mục), `cn_technical_cms_check`, `cn_technical_semantic_html`, `cn_layout_audit`, `v62_1_4_ke_hoach_onsite` |
+| `onsite` | `cn_technical_plan`, `cn_onpage_fix_spec`, `cn_technical_gate_plan`, `cn_technical_dev_execute`, `cn_onpage_apply` |
+| `plan-seo-tong-the` | `v62_2_3_plan_tong_the`, `v62_2_3_duyet` |
+
+Mỗi chuẩn gồm, theo thứ tự: **Đạt khi** (thứ Claude đối chiếu từng dòng), Phần
+bắt buộc trong kết quả, Ô người làm điền, Bẫy hay gặp, Chỉ dẫn chi tiết, LUẬT
+v6.2, Luật cứng. Ngưỡng số giữ nguyên văn — đã đối chiếu lại với file gốc.
+
+#### Mục "Kinh nghiệm đã đúc kết" thành bài học luôn
+
+Trong `SKILL.md` của anh đã có sẵn mục **"Kinh nghiệm đã đúc kết"** và **"Luật
+chung đã học (chưa đưa vào skill gốc)"**. Đó chính là vòng Kaizen anh đang chạy
+tay: người duyệt trả bài → rút ra luật → viết vào skill.
+
+Script nạp các luật đó vào `bai_hoc` ở trạng thái `dang_dung`, khớp đúng bước mà
+chúng thuộc về — **15 luật**. Nhờ thế chúng có hiệu lực ngay trong prompt, và
+những lần quét sau không rút lại cái đã có.
+
+#### Nạp thêm skill mới
+
+Chép thư mục skill vào `chuan-nghe/` (cần `SKILL.md` và
+`references/cac-buoc.md`), rồi `npm run nap-chuan`. Không phải sửa script.
 
 ### 2. Nộp sản phẩm vào hàng chờ
 
@@ -163,9 +188,29 @@ Chạy thật, không phải đọc code:
   quản trị tick được, quét được, duyệt được; 390px không tràn ngang.
 - 95 bài kiểm tự động đậu, 0 hỏng.
 
+Nạp chuẩn, chạy trên DB trắng:
+
+- 12 chuẩn và 15 bài học vào đủ; chạy lại lần hai vẫn đúng 12 và 15, `phien_ban`
+  lên 2 — không đẻ dòng trùng.
+- Ngưỡng số giữ nguyên văn: đối chiếu "Title 50-60 ký tự", "110-140 ký tự",
+  "LCP không quá 2,5 s", "CLS không quá 0,1", "priority trang chủ 1",
+  "PageSpeed Desktop tối thiểu 90" giữa file gốc và DB.
+- Quét thật một bài audit với chuẩn `cn_technical_crawl_audit`, bắt lại đúng
+  prompt gửi đi: 8.705 ký tự, đủ các mục Đạt khi / Phần bắt buộc / Bẫy / Chỉ dẫn
+  chi tiết / LUẬT v6.2 / Luật cứng, **và** 2 luật đã đúc kết của đúng bước đó.
+  Gọi `claude-opus-5-6`, effort `high`, có lược đồ JSON.
+- Luật mới rút ra vào `cho_duyet`, không tự áp dụng.
+
 ## Chỗ chưa làm
 
 - Bước 2 và 3 ở trên (nộp sản phẩm, dán luật) là hai dòng gọi hàm — em đã dựng
   sẵn hàm và kiểm, nhưng **chưa nối vào quy trình thật**, vì quy trình viết bài
   chưa nằm trong app này.
-- Chưa có màn soạn `chuan_skill` trên giao diện. Hiện nạp bằng SQL.
+- Chưa có màn soạn `chuan_skill` trên giao diện. Hiện nạp bằng `npm run nap-chuan`.
+- Các skill content (`viet-bai`, `viet-brief`, `bo-lsi`, `phan-nhom-tu-khoa`,
+  `qc-content-tieu-chuan`) **chưa nạp**: chúng trỏ tới `tieu-chuan/ky-thuat-viet-bai.md`,
+  `tieu-chuan/van-tu-nhien.md`, `tieu-chuan/html-ngu-nghia-bo-cuc-blog.md` (các mã
+  KT-xx, VTN-xx, H-xx, B-xx) mà **những file đó không có trong máy này**. Nạp
+  checklist mà thiếu nội dung các mã thì Claude sẽ tự đoán KT-07 nói gì rồi chấm
+  theo cái nó đoán — tệ hơn là không nạp. Anh gửi 3 file tiêu chuẩn đó thì em nạp
+  được ngay.

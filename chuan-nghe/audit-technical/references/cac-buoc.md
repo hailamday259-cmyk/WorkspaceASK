@@ -1,0 +1,114 @@
+# Các bước trong hệ thống — Audit Technical
+
+
+## 1.4 Audit website: 26 hạng mục kỹ thuật
+- Quy trình: GĐ2·I Phân tích & nghiên cứu
+- Mã bước: `cn_technical_crawl_audit` · AI làm
+
+AI kiểm website theo bảng Tiêu chuẩn Technical 26 hạng mục và chấm từng mục Đạt / Không đạt / Chưa kiểm được, có bằng chứng.
+
+**Phần bắt buộc trong kết quả:** Bảng 26 hạng mục kỹ thuật · Danh sách hạng mục không đạt · URL bằng chứng và bộ URL mẫu đã dùng
+
+**Đạt khi:** - Bảng đủ 26 dòng, đúng thứ tự STT của bảng Tiêu chuẩn (bảng không có STT 18, đi từ 1 tới 27).
+- Mỗi dòng Đạt / Không đạt có bằng chứng thật: URL, mã trạng thái hoặc trích HTML.
+- Ngưỡng dùng đúng cẩm nang: Title 50-60 ký tự, Description 110-140 ký tự (Tiêu chuẩn mục 17), tải trang không quá 3 giây, PageSpeed máy tính tối thiểu 90, điện thoại tối thiểu 70, LCP không quá 2,5 s, CLS không quá 0,1.
+- Sitemap không chứa URL 301/302/404; priority trang chủ 1, landing SEO 0.9, danh mục chính 0.8, bài viết 0.7-0.5, còn lại 0.4.
+- 0 link 404, 0 chuyển hướng 302, 0 chuỗi chuyển hướng là Đạt; lớn hơn 0 là Không đạt.
+- Mục cần GSC hoặc Facebook Debugger mà không có số liệu ghi «Chưa kiểm được», không phải «Đạt».
+
+**Bẫy hay gặp:** - Trang 404 đẹp nhưng trả mã 200 vẫn là Không đạt: Google sẽ index nó như trang thật.
+- PageSpeed đo một lần lệch hàng chục điểm; ít hơn 3 lần thì không dùng được.
+- Robots mẫu có dòng `Disallow: /*?` sẽ chặn cả phân trang `?page=`; soi kỹ trước khi chấm Đạt.
+
+**Chỉ dẫn chi tiết:**
+Đầu ra là MỘT bảng 26 dòng đúng thứ tự STT của bảng Tiêu chuẩn Technical (STT 1-17 rồi 19-27, bảng gốc không có 18): Hạng mục | Kết quả (Đạt / Không đạt / Chưa kiểm được) | Bằng chứng (URL, mã trạng thái, trích HTML) | Mức ưu tiên (Quan trọng / Trung bình, đúng cột của bảng). Ngưỡng: sitemap tại /sitemap.xml, không chứa URL 301/302/404, priority trang chủ 1, landing SEO 0.9 (đối chiếu danh_muc_seo), danh mục 0.8, bài 0.7-0.5, còn lại 0.4; robots.txt có dòng Sitemap:, không chặn CSS/JS, website bán hàng (loai_website = ban_hang) chặn giỏ hàng/checkout/cảm ơn/admin; link out từng link rel=nofollow; favicon vuông, bội số 48px, không bị robots chặn; html lang="vi", nếu da_ngon_ngu thì có hreflang từng phiên bản; www/non-www và http về https bằng 301 một bước, không 302, không chain; mọi URL có canonical; trang 404 trả mã 404 và có link trang chủ, danh mục, ô tìm kiếm; Title 50-60 ký tự, Description 110-140 ký tự, H1/H2/Title duy nhất; click depth theo nguong_click_depth (4: không trang nào quá 4; 3: trang quan trọng không quá 3, trang chính và sản phẩm chủ lực không quá 2); tải không quá 3 giây, PageSpeed Desktop tối thiểu 90, Mobile 70, LCP không quá 2,5 s, CLS không quá 0,1 (FID không quá 100 ms nhưng PageSpeed hiện báo INP: ghi số INP đo được, ghi rõ cẩm nang chưa có ngưỡng INP); phân trang canonical về gốc, /page/N/ có rel=next/prev; bình luận bắt buộc đăng nhập, bật duyệt; có main/nav/article/aside. Công cụ: kiem_http cho mã trạng thái, chuỗi chuyển hướng, bốn biến thể http/https www/non-www và một URL không tồn tại; robots_sitemap cho sitemap và robots; ban_do_link cho link 404, link out và click depth; pagespeed tối thiểu 3 lần mỗi thiết bị lấy trung vị trên url_mau; soi_onpage và doc_trang cho meta, heading, canonical, meta robots, OG, hreflang; kiem_schema cho schema. Mục cần GSC (khai báo sitemap, 21 hiển thị ngoài Google, 23 lỗi GSC, 26 kiểm site:domain) chỉ dùng so_lieu_gsc; trống thì gọi chua_ket_noi và ghi "Chưa kiểm được: cần GSC", mục 5 cần Facebook Debugger thì chấm theo thẻ og: đọc được và ghi rõ chưa xem preview; KHÔNG suy đoán. url_mau trống thì tự chọn mỗi loại trang một URL từ sitemap và liệt kê ra để bước QC dùng lại. Bẫy: trang 404 trả 200 bị index như trang thật; nofollow toàn cục KHÔNG đạt vì phải đặt từng link; PageSpeed một lần chạy không dùng được. Fields: so_hang_muc_dat, so_hang_muc_khong_dat, so_hang_muc_chua_kiem, so_link_404, so_redirect_302, so_redirect_chain, pagespeed_desktop, pagespeed_mobile, click_depth_max.
+
+LUẬT v6.2 (ĐÈ lên mọi chỗ mâu thuẫn phía trên):
+- ĐẾM TỪ BẢNG [7]: mọi con số tổng (số Đạt / Không đạt / Chưa kiểm được, số ticket, số mục…) phải đếm lại từ CHÍNH bảng vừa lập và cộng bằng công cụ tinh; tổng các trạng thái phải bằng đúng số dòng của bảng. Ghi vào fields đúng số đếm ấy.
+- BẰNG CHỨNG [8]: cột Bằng chứng chỉ được trích nguyên văn dữ liệu công cụ đã trả TRONG LƯỢT NÀY (mã HTTP, đoạn HTML, số đo, URL). Hạng mục không có dữ liệu công cụ thì chấm «Chưa kiểm được», không suy ra từ trí nhớ hay từ «thường thì». Khẳng định về thuộc tính một thẻ (rel=nofollow, alt, canonical…) phải trích được đúng thẻ ấy.
+- HAI CỘT CHO KHÁCH VÀ CODER [khách 28/09]: bảng CHÍNH của bước này thêm hai cột CUỐI, sau đúng các cột đã quy định ở trên: «Giải thích» — hạng mục ấy là gì và vì sao ảnh hưởng SEO, 1–2 câu cho người không chuyên đọc hiểu (không lặp lại kết quả hay bằng chứng); «Đề xuất sửa (cho coder)» — việc cụ thể để dev làm được ngay: sửa ở đâu (tệp, thiết lập CMS, plugin, thẻ HTML, cấu hình máy chủ), sửa thành gì, kèm giá trị hoặc đoạn mã mẫu ngắn khi cần; hạng mục Đạt ghi «—»; «Chưa kiểm được» ghi cách để kiểm. Đề xuất không vượt quá bằng chứng đã có. Trong ô bảng KHÔNG dùng **đậm**, *nghiêng* hay định dạng markdown khác (bảng được mở bằng bảng tính và xuất Excel, dấu * hiện nguyên); xuống dòng trong ô dùng <br>.
+## 1.4 Audit website: CMS, plugin và bảo mật
+- Quy trình: GĐ2·I Phân tích & nghiên cứu
+- Mã bước: `cn_technical_cms_check` · AI làm
+
+AI rà 6 tính năng CMS bắt buộc, đối chiếu 10 plugin khuyến nghị nếu là WordPress và soát 7 mục bảo mật vận hành.
+
+**Phần bắt buộc trong kết quả:** Bảng 6 tính năng CMS · Bảng đối chiếu plugin WordPress · Bảng 7 mục bảo mật và vận hành
+
+**Đạt khi:** - Bảng 1 đủ 6 tính năng: đăng bài (Meta Title và H1 là hai ô khác nhau, ảnh có Alt), URL tuỳ chỉnh, noindex và canonical từng bài, chèn link nofollow/dofollow và mở tab mới, 3 thẻ Meta Title/Description/Keyword, tự redirect 301/302.
+- Bảng 2 (chỉ WordPress) đủ 10 plugin của cẩm nang, ghi thiếu cái nào.
+- Bảng 3 đủ 7 mục: backup hàng tuần, hosting uy tín, đổi /wp-admin, phân quyền và mật khẩu, chỉ cài plugin trên store, tắt sửa theme/plugin sau tối ưu, đường dẫn tìm kiếm thành domain.com/tim-kiem/?=.
+- Không dòng nào kết luận «Không có» chỉ vì không nhìn thấy từ ngoài.
+
+**Bẫy hay gặp:** - HTML công khai không lộ hết plugin: «không thấy» không có nghĩa là «không có».
+- Cẩm nang không quy định độ mạnh mật khẩu hay hosting nào là uy tín; đề xuất gì thì ghi rõ là đề xuất.
+- Danh sách plugin có cả Advanced Editor Tools và TinyMCE Advanced, hai tên này rất có thể là cùng một plugin; đừng báo thiếu hai lần.
+
+**Chỉ dẫn chi tiết:**
+Ba bảng đầu ra. Bảng 1, 6 tính năng CMS bắt buộc: (1) đăng bài có khung nội dung/ảnh, lưu nháp/xoá/xuất bản, Meta Title và H1 là hai ô khác nhau, thêm được bảng, ảnh có Alt/mô tả/chú thích; (2) URL không cố định theo tiêu đề, tuỳ chỉnh được, đa ngôn ngữ tuỳ chỉnh từng phiên bản; (3) noindex và canonical từng bài; (4) chèn link chọn nofollow/dofollow và mở tab mới; (5) tuỳ chỉnh Meta Title, Meta Description, Meta Keyword; (6) quản trị viên tự redirect 301/302. Mỗi dòng: Có / Không / Chưa xác định + cách kiểm. Bảng 2 (chỉ khi cms = wordpress hoặc nhận diện được là WordPress): đối chiếu 10 plugin khuyến nghị (Really Simple SSL, Akismet, kk rating, TOCs, Advanced Editor Tools, RankMath Pro, WP Rocket, WP External Link, Google XML Sitemap, TinyMCE Advanced) với plugin đang có, ghi thiếu gì. Bảng 3, 7 mục bảo mật & vận hành: backup hàng tuần, hosting bên uy tín, đổi đường dẫn /wp-admin, phân quyền admin/BTV và mật khẩu không dễ, không cài plugin ngoài store, tắt chỉnh sửa theme/plugin sau tối ưu, đường dẫn search thành domain.com/tim-kiem/?=. Cách kiểm: doc_trang mã nguồn để nhận diện CMS và dấu vết plugin; kiem_http xem /wp-admin, /wp-login.php, /?s= còn mở không; doc_trang vài bài/sản phẩm để xem mục lục, rating, nofollow link ngoài. Mục chỉ thấy từ bên trong admin (backup, phân quyền, mật khẩu, plugin không lộ ra HTML) lấy từ ghi_chu_khach; không có thì ghi "Chưa xác định: cần quyền admin hoặc xác nhận của khách" (co_quyen_admin chỉ cho biết đội đã có quyền để tự kiểm tiếp), KHÔNG suy diễn. Bẫy: HTML public không lộ hết plugin nên "không thấy" không phải "không có"; cẩm nang không quy định độ mạnh mật khẩu hay tên hosting, đề xuất thì ghi rõ. Fields: so_tinh_nang_cms_thieu, so_plugin_thieu, so_muc_bao_mat_chua_dat, cms_nhan_dien.
+
+LUẬT v6.2 (ĐÈ lên mọi chỗ mâu thuẫn phía trên):
+- BẰNG CHỨNG [8]: cột Bằng chứng chỉ được trích nguyên văn dữ liệu công cụ đã trả TRONG LƯỢT NÀY (mã HTTP, đoạn HTML, số đo, URL). Hạng mục không có dữ liệu công cụ thì chấm «Chưa kiểm được», không suy ra từ trí nhớ hay từ «thường thì». Khẳng định về thuộc tính một thẻ (rel=nofollow, alt, canonical…) phải trích được đúng thẻ ấy.
+- HAI CỘT CHO KHÁCH VÀ CODER [khách 28/09]: bảng CHÍNH của bước này thêm hai cột CUỐI, sau đúng các cột đã quy định ở trên: «Giải thích» — hạng mục ấy là gì và vì sao ảnh hưởng SEO, 1–2 câu cho người không chuyên đọc hiểu (không lặp lại kết quả hay bằng chứng); «Đề xuất sửa (cho coder)» — việc cụ thể để dev làm được ngay: sửa ở đâu (tệp, thiết lập CMS, plugin, thẻ HTML, cấu hình máy chủ), sửa thành gì, kèm giá trị hoặc đoạn mã mẫu ngắn khi cần; hạng mục Đạt ghi «—»; «Chưa kiểm được» ghi cách để kiểm. Đề xuất không vượt quá bằng chứng đã có. Trong ô bảng KHÔNG dùng **đậm**, *nghiêng* hay định dạng markdown khác (bảng được mở bằng bảng tính và xuất Excel, dấu * hiện nguyên); xuống dòng trong ô dùng <br>.
+## 1.4 Audit website: HTML ngữ nghĩa
+- Quy trình: GĐ2·I Phân tích & nghiên cứu
+- Mã bước: `cn_technical_semantic_html` · AI làm
+
+AI đọc HTML thô của từng URL mẫu, chấm ba nhóm thẻ của tài liệu «Cách làm HTML ngữ nghĩa» và chỉ ra chỗ dùng sai thẻ.
+
+**Phần bắt buộc trong kết quả:** Bảng HTML ngữ nghĩa theo URL · Danh sách chỗ dùng sai thẻ
+
+**Đạt khi:** - Mỗi URL có bảng ba nhóm, mỗi dòng Đạt / Không đạt kèm trích đoạn HTML thật (tối đa 3 dòng) và vị trí.
+- Nhóm 1: đúng một h1; h2-h6 không nhảy bậc; đoạn văn nằm trong p; tiêu đề tóm tắt nội dung bên dưới (tốt: «Lợi ích chính của Vitamin C», xấu: «Một vài điều cần biết»).
+- Nhóm 2: danh sách dùng ul/ol/li; bảng có thead/tbody, th, td; trích dẫn dùng blockquote.
+- Nhóm 3: có main, nav, article, aside đúng vùng; anchor text mô tả trang đích.
+- Cẩm nang không đặt ngưỡng tỉ lệ thẻ đúng; chỉ chấm đúng/sai từng chỗ.
+
+**Bẫy hay gặp:** - Nhiều giao diện đặt h1 ở logo nên mỗi trang có hai h1.
+- Danh sách viết bằng dấu gạch trong thẻ p không phải ul.
+- Kết luận phải dựa trên HTML thô; bản chữ đã làm sạch mất hết thẻ.
+
+**Chỉ dẫn chi tiết:**
+Với MỖI URL trong url_mau (tối đa so_url_toi_da; url_mau trống thì dùng bộ URL mẫu bước audit đã chọn) lập một bảng ba nhóm. Nhóm 1 Cấu trúc & thứ bậc: đúng MỘT thẻ h1 chứa chủ đề chính; h2-h6 phân cấp logic, không nhảy bậc; mỗi đoạn văn nằm trong cặp p mở/đóng; tiêu đề phải TÓM TẮT nội dung bên dưới (ví dụ tốt: "Lợi ích chính của Vitamin C", ví dụ xấu: "Một vài điều cần biết"). Nhóm 2 Thẻ trích xuất: danh sách tính năng/lợi ích/bước dùng ul/ol/li; dữ liệu so sánh, thông số dùng table có thead/tbody, th cho ô tiêu đề, td cho ô dữ liệu; trích dẫn nguồn khác dùng blockquote. Nhóm 3 Phân vùng & ngữ cảnh: main bao nội dung chính, nav bao khu điều hướng, article bao bài/sản phẩm độc lập, aside cho sidebar, anchor text trong thẻ a phải mô tả trang đích. loai_trang cho biết loại trang chủ đạo để xét article có bắt buộc không. Mỗi dòng ghi Đạt / Không đạt kèm trích đoạn HTML thật (tối đa 3 dòng) và selector hoặc vị trí. Cách kiểm: doc_trang lấy HTML thô từng URL, soi_onpage đếm h1 và thứ bậc heading (KHÔNG dùng bản chữ đã làm sạch để kết luận về thẻ, vì bản ấy đã xoá thẻ); đọc nội dung để tìm chỗ nghi là danh sách/bảng đang viết bằng div hoặc p. Bẫy: div hoặc p được CSS làm giống tiêu đề không phải heading; danh sách viết bằng dấu gạch trong p không phải ul; nhiều theme để h1 ở logo nên trang có hai h1; bảng dựng bằng div lưới thì AI không đọc được. Cẩm nang không đặt ngưỡng số cho tỉ lệ thẻ đúng, chỉ chấm đúng/sai từng chỗ; nếu cần xếp mức nặng nhẹ thì ghi rõ là đề xuất. Ghi vào fields: so_url_kiem, so_url_nhieu_h1, so_url_thieu_main, so_loi_nhom1, so_loi_nhom2, so_loi_nhom3.
+
+LUẬT v6.2 (ĐÈ lên mọi chỗ mâu thuẫn phía trên):
+- BẰNG CHỨNG [8]: cột Bằng chứng chỉ được trích nguyên văn dữ liệu công cụ đã trả TRONG LƯỢT NÀY (mã HTTP, đoạn HTML, số đo, URL). Hạng mục không có dữ liệu công cụ thì chấm «Chưa kiểm được», không suy ra từ trí nhớ hay từ «thường thì». Khẳng định về thuộc tính một thẻ (rel=nofollow, alt, canonical…) phải trích được đúng thẻ ấy.
+- HAI CỘT CHO KHÁCH VÀ CODER [khách 28/09]: bảng CHÍNH của bước này thêm hai cột CUỐI, sau đúng các cột đã quy định ở trên: «Giải thích» — hạng mục ấy là gì và vì sao ảnh hưởng SEO, 1–2 câu cho người không chuyên đọc hiểu (không lặp lại kết quả hay bằng chứng); «Đề xuất sửa (cho coder)» — việc cụ thể để dev làm được ngay: sửa ở đâu (tệp, thiết lập CMS, plugin, thẻ HTML, cấu hình máy chủ), sửa thành gì, kèm giá trị hoặc đoạn mã mẫu ngắn khi cần; hạng mục Đạt ghi «—»; «Chưa kiểm được» ghi cách để kiểm. Đề xuất không vượt quá bằng chứng đã có. Trong ô bảng KHÔNG dùng **đậm**, *nghiêng* hay định dạng markdown khác (bảng được mở bằng bảng tính và xuất Excel, dấu * hiện nguyên); xuống dòng trong ô dùng <br>.
+## 1.4 Audit website: bố cục từng trang
+- Quy trình: GĐ2·I Phân tích & nghiên cứu
+- Mã bước: `cn_layout_audit` · AI làm
+
+AI đối chiếu từng trang với bảng tiêu chuẩn bố cục, ghi Đạt / Không đạt / Không kiểm được kèm bằng chứng và thiết bị.
+
+**Phần bắt buộc trong kết quả:** Bảng rà bố cục · Danh sách sai lệch
+
+**Đạt khi:** - Bảng có đủ cột: Trang, Hạng mục (số thứ tự cẩm nang), Kết quả, Bằng chứng, Thiết bị.
+- Đủ số hạng mục: trang chủ 7, menu 4, footer 3, liên hệ 4, chuyên mục 2; bài viết đủ 7 khối nội dung chính (breadcrumb, H1 duy nhất, ngày cập nhật, mục lục sau sapo, thân bài, author box, nút chia sẻ) và sidebar «5 bài viết»; giới thiệu đủ 7 yếu tố 7P.
+- Mỗi dòng Không đạt có bằng chứng cụ thể (URL, đoạn HTML), không phải nhận xét chung chung.
+- Mục chỉ xem được bằng mắt hoặc bằng cách bấm (slide chạy, form dễ dùng) ghi «Không kiểm được, cần người xem», không ghi Đạt.
+- Rubric cn-bo-cuc của quy trình đặt ngưỡng đạt 0,8; tài liệu gốc không đặt ngưỡng số.
+
+**Bẫy hay gặp:** - Logo bọc trong thẻ h1 làm trang chủ có hai H1.
+- Nofollow đặt ở meta robots của cả trang chứ không ở từng link: không tính là link nofollow.
+- Google Maps, giờ làm việc/FAQ, đánh giá Google, người đại diện là mục cẩm nang ghi «có thể», «nếu cần», «nếu có»: thiếu thì ghi chú, không vội chấm Không đạt.
+
+**Chỉ dẫn chi tiết:**
+Mục tiêu: đối chiếu site với hai bảng tiêu chuẩn bố cục, kiểm trên các thiết bị trong thiet_bi (mặc định cả máy tính lẫn điện thoại). Chỉ rà các loại trang được chọn trong loai_trang. Đầu ra: một bảng có cột Trang, Hạng mục (đúng số thứ tự trong cẩm nang), Đạt / Không đạt / Không kiểm được, Bằng chứng (URL, trích HTML hoặc mô tả), Thiết bị. Hạng mục phải rà đúng số thứ tự cẩm nang: Trang chủ 7 mục (dịch vụ chính; Tin tức dạng slide; nút Xem thêm nofollow; H1 là tên brand, so với ten_thuong_hieu; giới thiệu/điểm mạnh/dự án; tình trạng heading; đánh giá Google nếu có); Menu 4 mục (trang tĩnh nofollow; dịch vụ cần SEO dofollow, không SEO nofollow; Tin tức dofollow; nút Trang chủ); Footer 3 mục; Liên hệ 4 mục (địa chỉ, SĐT, email, social; form; Google Maps; giờ làm việc/FAQ); Chuyên mục 2 mục; Bài viết theo bố cục blog (2 cột; 7 khối main: breadcrumb, H1 duy nhất, ngày cập nhật, mục lục sau sapo, thân bài, author box, chia sẻ; sidebar 5 bài); Giới thiệu đủ 7P. Chi tiết từng mục tra rubric cn-bo-cuc. Cẩm nang viết một số mục là tuỳ chọn (Google Maps «có thể kèm theo», thông tin hỗ trợ «nếu cần thiết», đánh giá Google «nếu có», người đại diện ở footer «nếu có»): thiếu thì ghi «Tuỳ chọn theo cẩm nang, chưa có», không chấm Không đạt. Vị trí ngày cập nhật (dưới hoặc cạnh tiêu đề) và nút chia sẻ (cố định cạnh bài, trên hoặc dưới author box) là linh hoạt theo tài liệu. Công cụ: lấy URL từ trang_can_ra, thiếu loại trang nào thì ban_do_link bò site_url để tìm; soi_onpage đếm số H1-H6 từng trang; doc_trang đọc heading và link từng trang để soi rel="nofollow", thứ tự khối; danh sách dịch vụ cần SEO lấy từ dich_vu_can_seo, trống thì tra tai_san_du_an, vẫn không có thì ghi "chưa rõ dịch vụ nào cần SEO" thay vì đoán; tra_cam_nang cho tài liệu 7P. Điểm chỉ kiểm được bằng mắt trên điện thoại (slide chạy, form dễ dùng, menu điện thoại render riêng) mà không có trình duyệt thì ghi "Không kiểm được, cần người xem". Bẫy: đếm H1 sai vì logo bọc trong h1; nofollow đặt ở thẻ meta chứ không ở link; nếu loai_website là ban_hang thì trang sản phẩm/danh mục/giỏ hàng/thanh toán thuộc bộ 230 tiêu chí (quy trình 09), không chấm ở đây. Ghi vào fields: so_trang_da_ra, so_hang_muc_dat, so_hang_muc_khong_dat, so_khong_kiem_duoc.
+
+LUẬT v6.2 (ĐÈ lên mọi chỗ mâu thuẫn phía trên):
+- ĐẾM TỪ BẢNG [7]: mọi con số tổng (số Đạt / Không đạt / Chưa kiểm được, số ticket, số mục…) phải đếm lại từ CHÍNH bảng vừa lập và cộng bằng công cụ tinh; tổng các trạng thái phải bằng đúng số dòng của bảng. Ghi vào fields đúng số đếm ấy.
+- BẰNG CHỨNG [8]: cột Bằng chứng chỉ được trích nguyên văn dữ liệu công cụ đã trả TRONG LƯỢT NÀY (mã HTTP, đoạn HTML, số đo, URL). Hạng mục không có dữ liệu công cụ thì chấm «Chưa kiểm được», không suy ra từ trí nhớ hay từ «thường thì». Khẳng định về thuộc tính một thẻ (rel=nofollow, alt, canonical…) phải trích được đúng thẻ ấy.
+- HAI CỘT CHO KHÁCH VÀ CODER [khách 28/09]: bảng CHÍNH của bước này thêm hai cột CUỐI, sau đúng các cột đã quy định ở trên: «Giải thích» — hạng mục ấy là gì và vì sao ảnh hưởng SEO, 1–2 câu cho người không chuyên đọc hiểu (không lặp lại kết quả hay bằng chứng); «Đề xuất sửa (cho coder)» — việc cụ thể để dev làm được ngay: sửa ở đâu (tệp, thiết lập CMS, plugin, thẻ HTML, cấu hình máy chủ), sửa thành gì, kèm giá trị hoặc đoạn mã mẫu ngắn khi cần; hạng mục Đạt ghi «—»; «Chưa kiểm được» ghi cách để kiểm. Đề xuất không vượt quá bằng chứng đã có. Trong ô bảng KHÔNG dùng **đậm**, *nghiêng* hay định dạng markdown khác (bảng được mở bằng bảng tính và xuất Excel, dấu * hiện nguyên); xuống dòng trong ô dùng <br>.
+## 1.4 Kế hoạch onsite (Google Sheet theo form mẫu)
+- Quy trình: GĐ2·I Phân tích & nghiên cứu
+- Mã bước: `v62_1_4_ke_hoach_onsite` · Hệ thống tự chạy
+
+Hệ thống dựng file Kế hoạch onsite đúng form của đội SEO từ kết quả 4 bước audit, tạo Google Sheet trong thư mục 2. ONPAGE của folder dự án.
+
+**Đạt khi:** - Có link Google Sheet (hoặc bản .xlsx ở nút Tải về › Excel nếu chưa nối Drive).
+- Sheet Technical đủ 26 dòng đúng STT form (1-17, 19-27).
+- Mục audit chưa kiểm ghi «Chưa kiểm», trạng thái Pending.
+- Trang tính «Nguồn dữ liệu» ghi phạm vi quét.
+
+**Bẫy hay gặp:** - Lượt chạy cũ (tạo trước 28/10) không có bước này: mở dự án › Kết quả & tài liệu › ô «Kế hoạch onsite» › «Tạo từ audit đã có».
+- Cột «Mẫu sửa» và «Đề xuất mới / Lý do thay đổi» để trống cho team điền sau meeting 2.1.
