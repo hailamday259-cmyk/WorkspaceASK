@@ -25,7 +25,7 @@ const GHI = new Set(['insert', 'update', 'upsert', 'delete'])
 const CO_NGHE = new Set<string>([
   'viec', 'du_an', 'khach_hang', 'nguoi', 'ngay_nghi', 'de_xuat_lich',
   'ho_so_du_an', 'kpi', 'agent', 'agent_du_an', 'nhat_ky', 'tien_trinh',
-  'han_muc_ai', 'thanh_vien_du_an', 'lat_viec',
+  'han_muc_ai', 'thanh_vien_du_an', 'lat_viec', 'chuan_skill', 'bai_hoc',
 ])
 
 /** Vài bảng đổi thì màn khác cũng phải tải lại theo. */

@@ -53,7 +53,7 @@ export function useKpi(duAnId?: string) {
 
 export function usePhienChat() {
   const { demo } = useAuth()
-  return useQuery(() => Q.layPhienKemDem(), [], !demo)
+  return useQuery(() => Q.layPhienKemDem(), [], !demo, ['tien_trinh'])
 }
 
 export function useNhatKy(gioiHan = 100, nguoiId?: string) {
@@ -63,12 +63,12 @@ export function useNhatKy(gioiHan = 100, nguoiId?: string) {
 
 export function useChuan() {
   const { demo } = useAuth()
-  return useQuery(() => Q.layChuan(), [], !demo)
+  return useQuery(() => Q.layChuan(), [], !demo, ['chuan_skill'])
 }
 
 export function useBaiHoc() {
   const { demo } = useAuth()
-  return useQuery(() => Q.layBaiHoc(), [], !demo)
+  return useQuery(() => Q.layBaiHoc(), [], !demo, ['bai_hoc'])
 }
 
 export function useDinhMuc() {
@@ -106,7 +106,7 @@ export function useHoSoDuAn(duAnId: string | null) {
 /** Danh mục agent. Dùng chung mọi dự án nên không phụ thuộc dự án nào. */
 export function useAgent() {
   const { demo } = useAuth()
-  return useQuery(() => Q.layAgent(), [], !demo)
+  return useQuery(() => Q.layAgent(), [], !demo, ['agent'])
 }
 
 /** Agent đã chọn vào MỘT dự án. Chưa chọn dự án thì không gọi mạng. */

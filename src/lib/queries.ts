@@ -789,3 +789,46 @@ export async function hanMucMoiNhat(): Promise<HanMucDong | null> {
   if (error) throw error
   return (data?.[0] as HanMucDong) ?? null
 }
+
+/* ------------------------------------------------- Nhập skill (chuẩn nghề) */
+
+/**
+ * Thêm hoặc cập nhật một chuẩn nghề.
+ *
+ * Dùng upsert theo mã: nhập lại cùng một skill là CẬP NHẬT bản cũ, không đẻ
+ * ra bản thứ hai cùng mã. Người ta sửa tệp skill rồi nhập lại là chuyện
+ * thường, mà hai bản cùng mã thì không biết bản nào đang có hiệu lực.
+ *
+ * RLS chỉ cho quản trị và quản lý ghi. Nếu bị chặn, PostgREST trả về mảng
+ * RỖNG chứ KHÔNG báo lỗi — nên phải soát độ dài, kẻo báo "đã lưu" mà chẳng
+ * lưu gì.
+ */
+export async function luuChuan(c: {
+  ma: string; ten: string; noi_dung: string; agent_ma?: string | null
+}): Promise<void> {
+  const { data, error } = await db()
+    .from('chuan_skill')
+    .upsert({
+      ma: c.ma, ten: c.ten, noi_dung: c.noi_dung,
+      agent_ma: c.agent_ma ?? null, dang_dung: true,
+      sua_luc: new Date().toISOString(),
+    }, { onConflict: 'ma' })
+    .select()
+  if (error) throw error
+  if (!data || !data.length) {
+    throw new Error('Không lưu được skill. Chỉ quản trị và quản lý mới nhập '
+      + 'được skill — kiểm lại vai trò của tài khoản.')
+  }
+}
+
+/** Nội dung đầy đủ của vài chuẩn, để dán vào prompt khi người dùng chọn. */
+export async function layNoiDungChuan(dsMa: string[]): Promise<
+  { ma: string; ten: string; noi_dung: string }[]
+> {
+  if (!dsMa.length) return []
+  const { data, error } = await db()
+    .from('chuan_skill').select('ma,ten,noi_dung')
+    .in('ma', dsMa).eq('dang_dung', true)
+  if (error) throw error
+  return (data ?? []) as { ma: string; ten: string; noi_dung: string }[]
+}

@@ -22,7 +22,7 @@
 export type BangDuLieu =
   | 'viec' | 'du_an' | 'khach_hang' | 'nguoi' | 'ngay_nghi'
   | 'de_xuat_lich' | 'ho_so_du_an' | 'kpi' | 'agent' | 'nhat_ky'
-  | 'tien_trinh' | 'han_muc_ai'
+  | 'tien_trinh' | 'han_muc_ai' | 'chuan_skill' | 'bai_hoc'
 
 type Nghe = (bang: readonly BangDuLieu[]) => void
 

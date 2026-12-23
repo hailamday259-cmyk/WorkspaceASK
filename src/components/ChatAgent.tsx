@@ -21,6 +21,8 @@ import { nhanNgay } from '../lib/ngay'
 import { Icon } from './generated/seodoUi'
 import { duoiTep, ghepCau, nhanDuoc, type TepDinhKem } from '../lib/tepDinhKem'
 import { docExcel, laExcel } from '../lib/docExcel'
+import { ghepChuan } from '../lib/ghepChuan'
+import { useChuan } from '../hooks/useDuLieu'
 import { cauChuaMo, docLink, NHAN_LOAI, timLinkTrongCau, type LinkDrive } from '../lib/driveLink'
 import { coSupabase, db } from '../lib/supabase'
 import { thamSoHash } from '../lib/diaChi'
@@ -43,6 +45,12 @@ type Luot =
       dangChayViec?: string | null
       /** Lỗi khi chạy từng việc, hiện tại chỗ việc đó chứ không nhảy xuống cuối. */
       loiChay?: Record<string, string>
+      /**
+       * Skill đang áp dụng cho lượt này, ghi lại NGAY LÚC GỬI. Không đọc lại
+       * ô chọn lúc bấm duyệt: người ta có thể đã đổi skill cho câu tiếp theo,
+       * mà việc tạo ra phải mang đúng skill của câu đã hỏi.
+       */
+      chuanDung?: string[]
     }
 
 const GOI_Y = [
@@ -60,6 +68,10 @@ export function ChatAgentView(
   const { chiXem } = quyen(toi?.vai_tro)
   const [luot, setLuot] = useState<Luot[]>([])
   const [nhap, setNhap] = useState('')
+  // Skill người dùng chọn cho lượt này. Model sẽ làm theo tiêu chí trong đó.
+  const [chonChuan, setChonChuan] = useState<string[]>([])
+  const [hienChuan, setHienChuan] = useState(false)
+  const rChuan = useChuan()
   const [dangChay, setDangChay] = useState(false)
   const [dangGhi, setDangGhi] = useState<number | null>(null)
   const [tep, setTep] = useState<TepDinhKem[]>([])
@@ -220,10 +232,36 @@ export function ChatAgentView(
     // Gộp tệp đính kèm sẵn với tệp vừa đọc từ link trong câu. KHÔNG đọc biến
     // tep sau khi setTep — xem chú thích ở docMotLink.
     const moiTep = [...tep, ...themTuLink]
-    const nhan = moiTep.length
-      ? `${cau}\n\n📎 ${moiTep.map((t) => t.ten).join(', ')}`
-      : cau
-    const cauDayDu = ghepCau(moiTep, cau)
+    const tenChuan = (rChuan.duLieu ?? [])
+      .filter((c) => chonChuan.includes(c.ma)).map((c) => c.ten)
+    const nhan = [
+      cau,
+      tenChuan.length ? `\n\n🎯 Theo skill: ${tenChuan.join(', ')}` : '',
+      moiTep.length ? `\n\n📎 ${moiTep.map((t) => t.ten).join(', ')}` : '',
+    ].join('')
+
+    // Lấy nội dung skill ngay lúc gửi, không giữ sẵn: skill có thể vừa được
+    // người khác sửa, và giữ cả kho trong bộ nhớ mỗi lượt chat là phí.
+    let chuan: { ma: string; ten: string; noi_dung: string }[] = []
+    if (chonChuan.length) {
+      try {
+        chuan = await Q.layNoiDungChuan(chonChuan)
+      } catch (e) {
+        // Không đọc được skill thì DỪNG. Chạy tiếp mà bỏ tiêu chí là đưa ra
+        // kết quả sai chuẩn, mà người dùng lại tin là đúng chuẩn.
+        setLoiTep([`Không đọc được skill đã chọn: ${
+          e instanceof Error ? e.message : 'lỗi không rõ'}. Chưa gửi câu nào.`])
+        return
+      }
+      const thieu = chonChuan.filter((m) => !chuan.some((c) => c.ma === m))
+      if (thieu.length) {
+        setLoiTep([`Skill ${thieu.join(', ')} không còn trong kho hoặc đã tắt. `
+          + 'Bỏ chọn rồi gửi lại.'])
+        return
+      }
+    }
+
+    const cauDayDu = ghepChuan(chuan, ghepCau(moiTep, cau))
     setTep([]); setLoiTep([])
     setLuot((x) => [...x, { ai: 'nguoi', chu: nhan }])
     setDangChay(true)
@@ -245,7 +283,7 @@ export function ChatAgentView(
         }
       }
       const kq = await chayYDinh(hieu, toi.id)
-      setLuot((x) => [...x, { ai: 'agent', chu: kq.tomTat, kq }])
+      setLuot((x) => [...x, { ai: 'agent', chu: kq.tomTat, kq, chuanDung: [...chonChuan] }])
     } catch (e) {
       setLuot((x) => [
         ...x,
@@ -293,7 +331,12 @@ export function ChatAgentView(
     if (l.ai !== 'agent' || !l.kq || !toi) return
     setDangGhi(i)
     try {
-      const bao = await ganVaoLich(l.kq, toi.id)
+      // Gắn mã skill vào việc: thiếu nó thì AI KHÔNG chạy được việc (không có
+      // tiêu chí để làm theo), và Kaizen cũng không soi được kết quả — nó chỉ
+      // quét ket_qua_model có chuan_ma. Chọn đúng MỘT skill mới gắn được; chọn
+      // nhiều thì không đoán bừa skill nào là chính.
+      const chuanMa = l.chuanDung?.length === 1 ? l.chuanDung[0] : null
+      const bao = await ganVaoLich(l.kq, toi.id, chuanMa)
       setLuot((x) => x.map((y, j) => (j === i ? { ...y, xong: bao } : y)))
     } catch (e) {
       setLuot((x) => [
@@ -438,7 +481,60 @@ export function ChatAgentView(
           </div>
         )}
 
+        {hienChuan && (
+          <div className="mb-2 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
+            <p className="text-[12.5px] text-zinc-500 dark:text-zinc-400">
+              Chọn skill thì AI làm ĐÚNG tiêu chí trong đó. Không chọn thì AI làm theo
+              hiểu biết chung.
+            </p>
+            {rChuan.dangTai && <p className="mt-2 text-[13px] text-zinc-400">Đang tải…</p>}
+            {!rChuan.dangTai && !(rChuan.duLieu ?? []).length && (
+              <p className="mt-2 text-[13px] text-zinc-500 dark:text-zinc-400">
+                Kho skill đang trống. Vào <b>Cài đặt → Kho skill</b> để nhập skill,
+                hoặc chạy tệp <code>supabase/seed/chuan_skill.sql</code> để nạp 12 skill
+                nghề có sẵn.
+              </p>
+            )}
+            <div className="mt-2 max-h-52 space-y-1 overflow-y-auto">
+              {(rChuan.duLieu ?? []).map((c) => (
+                <label key={c.ma}
+                  className="flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 text-[13px] hover:bg-zinc-50 dark:hover:bg-zinc-800">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={chonChuan.includes(c.ma)}
+                    onChange={(e) => setChonChuan((cu) =>
+                      e.target.checked ? [...cu, c.ma] : cu.filter((x) => x !== c.ma))}
+                  />
+                  <span className="min-w-0">
+                    <span className="text-zinc-800 dark:text-zinc-100">{c.ten}</span>
+                    <span className="ml-1.5 text-[11.5px] text-zinc-400">{c.ma}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            {chonChuan.length > 0 && (
+              <button type="button" onClick={() => setChonChuan([])}
+                className="mt-2 text-[12.5px] text-zinc-500 underline hover:text-zinc-700 dark:text-zinc-400">
+                Bỏ chọn hết
+              </button>
+            )}
+          </div>
+        )}
+
         <div className="mt-2 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setHienChuan((v) => !v)}
+            aria-expanded={hienChuan}
+            className={`rounded-lg border px-2.5 py-1.5 text-[12.5px] transition ${
+              chonChuan.length
+                ? 'border-ask-300 bg-ask-50 text-ask-700 dark:border-ask-500/40 dark:bg-ask-950 dark:text-ask-200'
+                : 'border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800'
+            }`}
+          >
+            {chonChuan.length ? `Skill (${chonChuan.length})` : '+ Skill'}
+          </button>
           <input ref={oTep} type="file" multiple hidden
             aria-label="Chọn tệp đính kèm"
             onChange={(e) => void themTep(e.target.files)} />

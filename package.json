@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test:scheduler": "esbuild src/lib/__tests__/scheduler.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/sched.mjs && node node_modules/.tmp/sched.mjs",
     "test:agent": "esbuild src/lib/__tests__/docTiengViet.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/agent.mjs && node node_modules/.tmp/agent.mjs",
-    "test": "npm run test:scheduler && npm run test:agent && npm run test:loinhac && npm run test:gan && npm run test:chay && npm run test:tomtat && npm run test:laban && npm run test:agentda && npm run test:khach && npm run test:phong && npm run test:loi && npm run test:duanmoi && npm run test:diachi && npm run test:tep && npm run test:vico && npm run test:setup && npm run test:noi && npm run test:benh && npm run test:drive && npm run test:hanmuc && npm run test:excel && npm run test:nhatky && npm run test:tran && npm run test:trai && npm run test:loa",
+    "test": "npm run test:scheduler && npm run test:agent && npm run test:loinhac && npm run test:gan && npm run test:chay && npm run test:tomtat && npm run test:laban && npm run test:agentda && npm run test:khach && npm run test:phong && npm run test:loi && npm run test:duanmoi && npm run test:diachi && npm run test:tep && npm run test:vico && npm run test:setup && npm run test:noi && npm run test:benh && npm run test:drive && npm run test:hanmuc && npm run test:excel && npm run test:nhatky && npm run test:tran && npm run test:trai && npm run test:loa && npm run test:skill",
     "sync:agent": "node scripts/sync-agent-schema.mjs",
     "soat-khoa": "node scripts/soat-khoa.mjs",
     "test:loinhac": "esbuild src/lib/__tests__/loiNhac.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/loinhac.mjs && node node_modules/.tmp/loinhac.mjs",
@@ -39,7 +39,8 @@
     "test:nhatky": "esbuild src/lib/__tests__/nhatKy.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/nhatky.mjs && node node_modules/.tmp/nhatky.mjs",
     "test:tran": "esbuild src/lib/__tests__/gioiHanCau.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/tran.mjs && node node_modules/.tmp/tran.mjs",
     "test:trai": "esbuild src/lib/__tests__/traiNgay.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/trai.mjs && node node_modules/.tmp/trai.mjs",
-    "test:loa": "esbuild src/lib/__tests__/duLieuDoi.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/loa.mjs && node node_modules/.tmp/loa.mjs"
+    "test:loa": "esbuild src/lib/__tests__/duLieuDoi.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/loa.mjs && node node_modules/.tmp/loa.mjs",
+    "test:skill": "esbuild src/lib/__tests__/skill.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/skill.mjs && node node_modules/.tmp/skill.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",

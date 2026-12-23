@@ -363,7 +363,16 @@ export async function chayYDinh(
  * Người dùng gật đầu: ghi việc mới, ghi ngày nghỉ, rồi gửi lịch đi duyệt.
  * Việc mới tạo ở trạng thái chưa có lịch; lịch chỉ thành thật sau khi duyệt.
  */
-export async function ganVaoLich(kq: KetQuaChay, toiId: string): Promise<string> {
+/**
+ * Ghi kết quả đã duyệt vào CSDL.
+ *
+ * chuanMa: mã skill người dùng chọn cho lượt chat đó. Gắn vào từng việc, vì
+ * việc KHÔNG có chuan_ma thì nút "giao cho AI" bị khoá (không có tiêu chí để
+ * model làm theo), và Kaizen cũng bỏ qua kết quả của nó.
+ */
+export async function ganVaoLich(
+  kq: KetQuaChay, toiId: string, chuanMa: string | null = null,
+): Promise<string> {
   const s = db()
   const bao: string[] = []
 
@@ -393,6 +402,7 @@ export async function ganVaoLich(kq: KetQuaChay, toiId: string): Promise<string>
         gio_uoc: v.gio_uoc,
         han: v.han,
         uu_tien: v.uu_tien,
+        chuan_ma: chuanMa,
         tu_agent: true,
       })),
     ).select()

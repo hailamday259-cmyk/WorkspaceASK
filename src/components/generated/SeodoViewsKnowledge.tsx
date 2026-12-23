@@ -6,6 +6,7 @@ import { useBaiHoc, useChuan } from "../../hooks/useDuLieu";
 import * as Q from "../../lib/queries";
 import { ChuaNoi, DangTai, Loi } from "../TrangThai";
 import { chuanThanhThe } from "../../lib/ganDuLieu";
+import { NhapSkill } from "../NhapSkill";
 
 /* --------------------------------------------------------------- Agent */
 
@@ -48,8 +49,27 @@ export function SkillView() {
     <div>
       <PageHead
         title="Kho skill"
-        sub="Chuẩn nghề đã nạp vào bảng chuan_skill. Mỗi bước kèm các luật Kaizen đang áp dụng cho nó. Nạp thêm bằng lệnh npm run nap-chuan."
+        sub="Chuẩn nghề trong bảng chuan_skill. Mỗi bước kèm các luật Kaizen đang áp dụng cho nó. Nhập thêm bằng nút dưới đây, hoặc bằng lệnh npm run nap-chuan."
       />
+
+      {!demo && <NhapSkill daCo={the.map((c) => c.ma)} />}
+
+      {/* Kho trống KHÔNG có nghĩa là skill bị xoá: 12 skill nghề nằm sẵn trong
+          repo ở supabase/seed/chuan_skill.sql, chạy tệp đó là có. Nói thẳng,
+          kẻo người dùng tưởng mất dữ liệu. */}
+      {!demo && !rChuan.dangTai && the.length === 0 && (
+        <div className="mb-4 rounded-2xl border border-gold-200 bg-gold-50/70 p-4 text-[13px] dark:border-gold-500/30 dark:bg-gold-500/10">
+          <p className="font-medium text-zinc-800 dark:text-zinc-100">
+            Kho skill đang trống — nhưng không có gì bị xoá.
+          </p>
+          <p className="mt-1 text-zinc-600 dark:text-zinc-300">
+            12 skill nghề vẫn nằm trong mã nguồn tại{' '}
+            <code>supabase/seed/chuan_skill.sql</code>. Chạy tệp đó trên Supabase
+            (SQL Editor) là có đủ. Hoặc bấm <b>+ Nhập skill</b> để đưa skill của
+            riêng bạn vào.
+          </p>
+        </div>
+      )}
 
       {(rChuan.loi ?? rBaiHoc.loi) && <Loi loi={(rChuan.loi ?? rBaiHoc.loi)!} />}
       {!demo && rChuan.dangTai && <DangTai />}
