@@ -66,6 +66,50 @@ npx supabase functions deploy agent --use-api --remote=hqrglhgilnhfjtytquav
 Màn **Máy agent** trong app dựng sẵn đúng mấy lệnh này, đã ghim sẵn mã dự án từ những gì anh gõ,
 rồi có nút **Thử kết nối** gọi thật hàm agent.
 
+### Từ số 0 trên Windows (chưa có repo dưới máy)
+
+Lỗi `not a git repository` nghĩa là thư mục đang đứng chưa phải bản sao repo.
+Làm lần lượt trong **PowerShell**:
+
+Kiểm có Git chưa (chưa có thì tải ở https://git-scm.com/download/win rồi mở
+lại PowerShell):
+
+```powershell
+git --version
+```
+
+Về thư mục muốn chứa mã, rồi tải repo về:
+
+```powershell
+cd $HOME\Documents
+```
+
+```powershell
+git clone https://github.com/hailamday259-cmyk/WorkspaceASK.git
+```
+
+Repo để riêng tư nên Git sẽ mở trình duyệt đòi đăng nhập GitHub — đăng nhập
+bằng tài khoản `hailamday259-cmyk`.
+
+Vào trong thư mục vừa tải, rồi chuyển sang nhánh đang làm:
+
+```powershell
+cd WorkspaceASK
+```
+
+```powershell
+git checkout claude/charming-feynman-xot737
+```
+
+Soát xem đã đúng chỗ chưa — phải thấy đường dẫn hiện ra:
+
+```powershell
+dir supabase\functions\agent\index.ts
+```
+
+Thấy rồi thì chạy ba lệnh ở mục 2b. **Những lần sau** chỉ cần `cd` về thư mục
+này rồi `git pull`, không clone lại.
+
 ### Lỗi "no such file or directory: supabase/functions/agent/index.ts"
 
 Lệnh deploy đọc đường dẫn **tính từ thư mục đang đứng**, nên câu này nghĩa là
