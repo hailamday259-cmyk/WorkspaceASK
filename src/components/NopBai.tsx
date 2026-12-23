@@ -212,7 +212,7 @@ export function NopBai({
             <input
               value={mien}
               onChange={(e) => setMien(e.target.value)}
-              placeholder="tên miền dự án, ví dụ dugarco.com"
+              placeholder="tên miền dự án, ví dụ vi-du.com"
               className="min-w-0 flex-1 rounded-lg border border-ask-200 bg-white px-2.5 py-1.5 text-[12.5px] dark:border-ask-900 dark:bg-zinc-900"
             />
             <button

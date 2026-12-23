@@ -11,6 +11,7 @@ import type { Nguoi, DuAn, Viec } from '../database.types'
 import { docCau } from './docTiengViet'
 import { viCo } from './viCo'
 import { locTheoTen } from './khopTen'
+import { gomHoiLai, gomTenDuAnMoi, khoaTen, maTuTenDuAn } from './maDuAn'
 import { kiemYDinh, type KetQuaHieu, type YDinhGiaoAi, type YDinhTaoViec } from './yDinh'
 import { lapLich, taoDeXuatTuLich, type KetQuaLap } from '../lapLich'
 import { xepLich, type ViecCanXep } from '../scheduler'
@@ -168,9 +169,23 @@ function khop<T extends { id: string }>(
 
 /* -------------------------------------------------------------- kết quả */
 
+export interface DuAnMoiTuChat {
+  /** Tên nguyên văn người dùng viết. */
+  ten: string
+  /** Mã đề xuất, đã tránh trùng với mã đang có. */
+  ma: string
+}
+
 export interface ViecMoiTuChat {
   ten: string
   du_an_id: string | null
+  /**
+   * Tên dự án CHƯA CÓ trong CSDL mà việc này thuộc về.
+   *
+   * Lúc dựng đề xuất thì dự án chưa tồn tại nên chưa có id. Nối bằng tên,
+   * rồi ganVaoLich tạo dự án trước, lấy id thật, mới ghi việc.
+   */
+  du_an_ten_moi?: string | null
   nguoi_lam_id: string | null
   gio_uoc: number
   han: Ngay | null
@@ -190,6 +205,8 @@ export interface KetQuaChay {
   hoiLai: string[]
   /** Việc sẽ được tạo, chờ người xác nhận. Chưa ghi vào DB. */
   viecMoi: ViecMoiTuChat[]
+  /** Dự án chưa có, sẽ tạo cùng lúc với việc. Chưa ghi vào DB. */
+  duAnMoi: DuAnMoiTuChat[]
   /** Có cần xếp lại lịch sau khi tạo việc không. */
   xepLai: boolean
   /** Ngày nghỉ sẽ ghi, nếu người dùng báo nghỉ. */
@@ -232,6 +249,7 @@ export async function chayYDinh(
     toiModel: hieu.toiModel,
     canhBao: hieu.canhBao,
     hoiLai: [],
+    duAnMoi: [],
     viecMoi: [],
     xepLai: false,
     baoNghi: [],
@@ -272,15 +290,18 @@ export async function chayYDinh(
   const dsDuAn = (rDuAn.data ?? []) as DuAn[]
   const dsDinhMuc = rDinhMuc.data ?? []
 
+  const canTaoDuAn: string[] = []
+
   for (const y of taoViec) {
     const duAn = khop(y.du_an, dsDuAn, (d) => [d.ten, d.ma])
+    // Dự án chưa có thì ĐỀ XUẤT TẠO, chứ không chặn lại. Bản cũ đẩy ra một
+    // dòng "Không tìm thấy dự án" cho MỖI việc, nên hỏi một câu bốn dự án là
+    // màn hình đầy mười mấy dòng y hệt nhau mà chẳng làm được gì.
+    // Vẫn KHÔNG tự ghi: dự án mới nằm trong khối chờ người dùng xác nhận.
+    let tenDuAnMoi: string | null = null
     if (y.du_an && !duAn) {
-      kq.hoiLai.push(
-        `Không tìm thấy dự án «${y.du_an}». Dự án đang chạy: ${
-          dsDuAn.map((d) => d.ten).join(', ') || 'chưa có dự án nào'
-        }.`,
-      )
-      continue
+      tenDuAnMoi = y.du_an.trim()
+      canTaoDuAn.push(tenDuAnMoi)
     }
 
     const nguoi = khop(y.nguoi, dsNguoi, (n) => [n.ho_ten, n.email.split('@')[0]])
@@ -319,6 +340,7 @@ export async function chayYDinh(
       kq.viecMoi.push({
         ten: y.so_luong > 1 ? `${y.ten} (${i + 1}/${y.so_luong})` : y.ten,
         du_an_id: duAn?.id ?? null,
+        du_an_ten_moi: tenDuAnMoi,
         nguoi_lam_id: nguoi?.id ?? null,
         gio_uoc: gio,
         han: han[i] ?? null,
@@ -326,6 +348,21 @@ export async function chayYDinh(
       })
     }
   }
+
+  // Gộp tên trùng rồi mới đặt mã, để "Dự án A" nhắc ba lần chỉ ra một dự án.
+  const maDaCo = dsDuAn.map((d) => d.ma)
+  for (const ten of gomTenDuAnMoi(canTaoDuAn)) {
+    const ma = maTuTenDuAn(ten, [...maDaCo, ...kq.duAnMoi.map((d) => d.ma)])
+    if (!ma) {
+      kq.hoiLai.push(`Không đặt được mã dự án từ tên «${ten}». Đặt tên khác, `
+        + 'hoặc tạo dự án ở màn Khách hàng rồi nhắc lại.')
+      continue
+    }
+    kq.duAnMoi.push({ ten, ma })
+  }
+
+  // Bỏ dòng hỏi lại trùng nhau: mười việc cùng vướng một chuyện thì nói một lần.
+  kq.hoiLai = gomHoiLai(kq.hoiLai)
 
   kq.xepLai = coXepLai || kq.viecMoi.length > 0
 
@@ -407,11 +444,37 @@ export async function ganVaoLich(
     bao.push(`Đã ghi ${dong.length} ngày nghỉ.`)
   }
 
+  // Tạo dự án TRƯỚC việc, vì việc cần id thật của dự án. Nếu bước này hỏng
+  // thì dừng luôn, không tạo việc mồ côi không thuộc dự án nào — việc không
+  // có du_an_id là việc không ai thấy trong màn dự án.
+  const idTheoTen = new Map<string, string>()
+  if (kq.duAnMoi.length) {
+    const { data, error } = await s.from('du_an').insert(
+      kq.duAnMoi.map((d) => ({ ma: d.ma, ten: d.ten, dang_chay: true })),
+    ).select('id,ten,ma')
+    if (error) throw new Error(`Không tạo được dự án: ${error.message}`)
+    // RLS chặn thì PostgREST trả 201 với THÂN RỖNG, không có lỗi nào. Chỉ
+    // quản trị mới tạo được dự án (chính sách du_an_tao), nên phải soát độ
+    // dài, kẻo báo "đã tạo" mà chẳng tạo gì.
+    const ra = (data ?? []) as { id: string; ten: string; ma: string }[]
+    if (ra.length !== kq.duAnMoi.length) {
+      throw new Error('Không tạo được dự án. Chỉ tài khoản quản trị mới tạo '
+        + 'được dự án mới — nhờ quản trị tạo ở màn Khách hàng, rồi nhắc lại câu này.')
+    }
+    // Tra bằng KHOÁ chuẩn hoá, không bằng tên nguyên văn. Người dùng viết
+    // "Dự án A" chỗ này, "dự án a" chỗ kia — gộp thì ra một dự án, nhưng tra
+    // theo nguyên văn thì việc thứ hai không tìm thấy id, rơi vào du_an_id
+    // rỗng, và RLS chặn nguyên cả mẻ ghi việc.
+    for (const d of ra) idTheoTen.set(khoaTen(d.ten), d.id)
+    bao.push(`Đã tạo ${ra.length} dự án: ${ra.map((d) => `${d.ten} (${d.ma})`).join(', ')}.`)
+  }
+
   if (kq.viecMoi.length) {
     const { data, error } = await s.from('viec').insert(
       kq.viecMoi.map((v) => ({
         ten: v.ten,
-        du_an_id: v.du_an_id,
+        du_an_id: v.du_an_id
+          ?? (v.du_an_ten_moi ? idTheoTen.get(khoaTen(v.du_an_ten_moi)) ?? null : null),
         nguoi_lam_id: v.nguoi_lam_id ?? toiId,
         nguoi_tao_id: toiId,
         gio_uoc: v.gio_uoc,

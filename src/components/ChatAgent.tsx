@@ -636,8 +636,29 @@ function TraLoi({
         />
       ))}
 
-      {kq && (kq.viecMoi.length > 0 || kq.baoNghi.length > 0 || kq.lichThu) && (
+      {kq && (kq.viecMoi.length > 0 || kq.duAnMoi.length > 0 || kq.baoNghi.length > 0 || kq.lichThu) && (
         <div className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+          {/* Dự án mới để TRÊN danh sách việc: nó là thứ nặng hơn, tạo ra là
+              cả công ty thấy, nên người duyệt phải đọc nó trước. */}
+          {kq.duAnMoi.length > 0 && (
+            <div className="mb-3 rounded-xl border border-gold-200 bg-gold-50/70 p-3 dark:border-gold-500/30 dark:bg-gold-500/10">
+              <h3 className="text-[12.5px] font-semibold text-zinc-800 dark:text-zinc-100">
+                Dự án chưa có, sẽ tạo mới ({kq.duAnMoi.length})
+              </h3>
+              <ul className="mt-1.5 space-y-0.5">
+                {kq.duAnMoi.map((d) => (
+                  <li key={d.ma} className="text-[12.5px] text-zinc-700 dark:text-zinc-200">
+                    {d.ten} <span className="text-zinc-400">mã {d.ma}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1.5 text-[11.5px] text-zinc-500 dark:text-zinc-400">
+                Dự án mới chưa gắn khách hàng. Vào <b>Khách hàng</b> để gắn sau.
+                Chỉ tài khoản quản trị tạo được dự án.
+              </p>
+            </div>
+          )}
+
           {kq.viecMoi.length > 0 && (
             <>
               <h3 className="text-[12.5px] font-semibold text-zinc-700 dark:text-zinc-200">

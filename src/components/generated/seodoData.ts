@@ -181,7 +181,7 @@ export const SESSIONS = [
     status: "Chờ bạn",
     project: "Dự án A · SEO",
     excerpt:
-      "Em đã dời cả 15 việc về tuần này. Việc T2 và T3 của Dự án D, Dugarco, Dakhien dồn vào hôm nay, từ 15/12 đến 19/12.",
+      "Em đã dời cả 15 việc về tuần này. Việc T2 và T3 của Dự án D, Dự án E, Dự án F dồn vào hôm nay, từ 15/12 đến 19/12.",
     machine: "Máy agent VPS",
     time: "11:29 15/12/2026",
   },

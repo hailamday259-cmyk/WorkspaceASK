@@ -106,7 +106,7 @@ test('tên việc bỏ được phần thời gian và số lượng', () => {
   const v = viec('viết 3 bài cho Dự án B trước 25/12')
   dung(!/25\/12/.test(v.ten), `tên còn ngày: ${v.ten}`)
   dung(!/\b3\b/.test(v.ten), `tên còn số lượng: ${v.ten}`)
-  dung(!/hobi/i.test(v.ten), `tên còn tên dự án: ${v.ten}`)
+  dung(!/dự án b/i.test(v.ten), `tên còn tên dự án: ${v.ten}`)
 })
 
 console.log('\n=== 3. Xếp lại lịch ===')
