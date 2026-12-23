@@ -16,11 +16,7 @@
 
 import { doc, them, sua, coKhoaMayChu } from '../_shared/db.ts'
 
-const CORS = {
-  'Access-Control-Allow-Origin': Deno.env.get('CORS_ORIGIN') ?? '*',
-  'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-kaizen-secret',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-}
+import { CORS, traLoiPreflight } from '../_shared/cors.ts'
 const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), {
     status: s,
@@ -290,7 +286,7 @@ export async function chayQuet(khoaClaude: string) {
 // chạy nó như một Edge Function. Nhờ vậy bài kiểm nhập được chayQuet() mà
 // không dựng lên một máy chủ thừa.
 export const xuLy = async (req: Request): Promise<Response> => {
-  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
+  if (req.method === 'OPTIONS') return traLoiPreflight(req)
   if (req.method !== 'POST') return json({ loi: 'Chỉ nhận POST.' }, 405)
 
   // Hai đường vào: lịch tự động mang theo bí mật, hoặc quản trị bấm tay.

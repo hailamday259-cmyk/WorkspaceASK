@@ -25,11 +25,7 @@
 
 import { taiTrang } from '../_shared/web.ts'
 
-const CORS = {
-  'Access-Control-Allow-Origin': Deno.env.get('CORS_ORIGIN') ?? '*',
-  'Access-Control-Allow-Headers': 'authorization, content-type, apikey',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-}
+import { CORS, traLoiPreflight } from '../_shared/cors.ts'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -46,7 +42,7 @@ export function laTrangHtml(loai: string | null, chu: string): boolean {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
+  if (req.method === 'OPTIONS') return traLoiPreflight(req)
   if (req.method !== 'POST') return json({ loi: 'Chỉ nhận POST.' }, 405)
 
   let than: { dia_chi?: unknown; ten?: unknown }

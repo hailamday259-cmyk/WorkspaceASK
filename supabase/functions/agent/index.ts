@@ -22,11 +22,7 @@ import { LUOC_DO_YDINH, LOI_HE_THONG } from '../_shared/yDinh.ts'
 import { xepLoaiBenh } from '../_shared/benhNhaCungCap.ts'
 import { goiAskChat, moiJSON } from '../_shared/askChat.ts'
 
-const CORS = {
-  'Access-Control-Allow-Origin': Deno.env.get('CORS_ORIGIN') ?? '*',
-  'Access-Control-Allow-Headers': 'authorization, content-type, apikey',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-}
+import { CORS, traLoiPreflight } from '../_shared/cors.ts'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -183,7 +179,7 @@ async function hoiOpenAI(khoa: string, cau: string, nhacNho: string): Promise<Ke
 /* --------------------------------------------------------------- vào */
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
+  if (req.method === 'OPTIONS') return traLoiPreflight(req)
   if (req.method !== 'POST') return json({ loi: 'Chỉ nhận POST.' }, 405)
 
   // Chỉ người đã đăng nhập mới gọi được — nếu không, ai cũng đốt được credit.

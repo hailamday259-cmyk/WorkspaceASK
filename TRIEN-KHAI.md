@@ -82,12 +82,34 @@ Soát xem hàm đã lên chưa — phải thấy cả `agent` và `doc-drive` tr
 npx supabase functions list --remote=hqrglhgilnhfjtytquav
 ```
 
+Phải deploy **cả bốn** hàm, không chỉ `agent`:
+
+```bash
+npx supabase functions deploy agent doc-drive lam-viec kaizen --use-api --remote=hqrglhgilnhfjtytquav
+```
+
+`lam-viec` là hàm chạy việc bằng AI; thiếu nó thì nút Chạy ở Bảng việc không
+làm gì. `kaizen` là hàm nạp bài học.
+
 ### Lỗi "Failed to send a request to the Edge Function"
 
-Câu này nghĩa là **trình duyệt không với tới hàm**, tức là yêu cầu chưa đi tới
-Google lần nào. **Không phải lỗi quyền Google, và không liên quan gì tới OAuth
-hay credential.** Gần như luôn là hàm chưa deploy — soát bằng lệnh
-`functions list` ở trên, không thấy tên hàm thì deploy lại.
+Câu này nghĩa là **trình duyệt không với tới hàm**. Nó KHÔNG liên quan gì tới
+OAuth hay quyền Google. Có hai bệnh, và chúng giống hệt nhau khi nhìn từ app:
+
+**Một — hàm chưa deploy.** Soát bằng `functions list` ở trên.
+
+**Hai — hàm deploy rồi nhưng CORS chặn.** Bệnh này khó hơn hẳn: gọi hàm bằng
+`curl` thì chạy ngon, chỉ riêng trình duyệt là không vào được. Nguyên nhân từng
+gặp: hàm khai `Access-Control-Allow-Headers` thiếu `x-client-info`, mà
+supabase-js gắn header đó vào mọi yêu cầu — nên trình duyệt hỏi trước rồi chặn
+luôn. Đã sửa ở `supabase/functions/_shared/cors.ts`: preflight phản chiếu đúng
+danh sách header được hỏi. **Phải deploy lại cả bốn hàm thì mới ăn.**
+
+Soát bằng lệnh này — kết quả phải có `x-client-info`:
+
+```bash
+curl -s -D - -o /dev/null -X OPTIONS https://hqrglhgilnhfjtytquav.supabase.co/functions/v1/agent -H "Access-Control-Request-Headers: authorization, content-type, apikey, x-client-info" -H "Access-Control-Request-Method: POST" | grep -i allow-headers
+```
 
 Hàm doc-drive chỉ đọc tài liệu đã mở quyền **Bất kỳ ai có đường liên kết**. Tài liệu riêng
 tư thì Google trả về trang đăng nhập; app nhận ra và báo "chưa mở quyền" chứ

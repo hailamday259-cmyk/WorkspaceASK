@@ -20,11 +20,7 @@ import {
 } from '../_shared/railway.ts'
 import { canCongCu, goiAskChat, NHAN_TRANG_THAI_CHAY } from '../_shared/askChat.ts'
 
-const CORS = {
-  'Access-Control-Allow-Origin': Deno.env.get('CORS_ORIGIN') ?? '*',
-  'Access-Control-Allow-Headers': 'authorization, content-type, apikey',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-}
+import { CORS, traLoiPreflight } from '../_shared/cors.ts'
 const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), {
     status: s, headers: { ...CORS, 'Content-Type': 'application/json' },
@@ -404,7 +400,7 @@ async function chayAskChat(
 }
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
+  if (req.method === 'OPTIONS') return traLoiPreflight(req)
   if (req.method !== 'POST') return json({ loi: 'Chỉ nhận POST.' }, 405)
 
   const auth = req.headers.get('Authorization') ?? ''
