@@ -20,6 +20,8 @@ import { NHAN_CANH_BAO } from '../lib/lapLich'
 import { nhanNgay } from '../lib/ngay'
 import { Icon } from './generated/seodoUi'
 import { ghepCau, nhanDuoc, type TepDinhKem } from '../lib/tepDinhKem'
+import { cauChuaMo, docLink, NHAN_LOAI } from '../lib/driveLink'
+import { coSupabase, db } from '../lib/supabase'
 import { thamSoHash } from '../lib/diaChi'
 import { NHAN_BEN, TienTrinhChay } from './TienTrinhChay'
 
@@ -58,6 +60,9 @@ export function ChatAgentView() {
   const [loiTep, setLoiTep] = useState<string[]>([])
   const oTep = useRef<HTMLInputElement>(null)
   const cuoi = useRef<HTMLDivElement>(null)
+  const [hienDrive, setHienDrive] = useState(false)
+  const [linkDrive, setLinkDrive] = useState('')
+  const [dangTaiDrive, setDangTaiDrive] = useState(false)
 
   /**
    * Đọc tệp ngay trên trình duyệt rồi ghép vào câu hỏi dưới dạng chữ.
@@ -84,6 +89,55 @@ export function ChatAgentView() {
     setTep((cu) => [...cu.filter((t) => !moi.some((m) => m.ten === t.ten)), ...moi])
     setLoiTep(loi)
     if (oTep.current) oTep.current.value = ''
+  }
+
+  /**
+   * Đọc một tài liệu Google Drive đã mở quyền xem, đưa vào như một tệp đính kèm.
+   *
+   * Vì sao chỉ nhận LINK chứ không nối tài khoản Google: nối tài khoản là
+   * OAuth — phải dựng project trên Google Cloud, khai màn xin quyền, giữ và
+   * làm mới refresh token cho từng người. Làm nửa vời thì chỗ giữ token thành
+   * chỗ rò: ai đọc được bảng đó là đọc được Drive của cả công ty. Dán link thì
+   * không giữ gì của ai, và đủ cho tài liệu đã chia sẻ trong nhóm.
+   *
+   * KHÔNG gọi thẳng Google từ đây: Google không mở CORS cho địa chỉ export,
+   * trình duyệt gọi là bị chặn. Hàm doc-drive trên Supabase gọi hộ, và nó rào
+   * tên miền ở từng chặng chuyển hướng.
+   */
+  async function themDrive() {
+    const kq = docLink(linkDrive)
+    if ('loi' in kq) { setLoiTep([kq.loi]); return }
+    if (kq.loai === 'thu_muc') {
+      setLoiTep(['Đây là link THƯ MỤC, không phải một tài liệu. Mở thư mục, '
+        + 'vào từng tệp rồi chép link của tệp đó.'])
+      return
+    }
+    if (!coSupabase) { setLoiTep(['Chưa nối Supabase nên chưa đọc được Drive.']); return }
+    setDangTaiDrive(true)
+    setLoiTep([])
+    try {
+      const ten = `${NHAN_LOAI[kq.loai]} ${kq.id.slice(0, 8)}.${kq.duoi}`
+      const { data, error } = await db().functions.invoke('doc-drive', {
+        body: { dia_chi: kq.diaChiTai, ten },
+      })
+      if (error) throw error
+      const d = data as { chu?: string; loi?: string; dai?: number }
+      // Google trả trang đăng nhập thay vì tài liệu — hàm bên kia bắt được.
+      // Nói thẳng, đừng để AI tóm tắt trang đăng nhập rồi nghe như đã đọc.
+      if (d.loi === 'chua_mo_quyen') { setLoiTep([cauChuaMo(kq.loai)]); return }
+      if (d.loi) { setLoiTep([d.loi]); return }
+      const chu = d.chu ?? ''
+      if (!chu.trim()) { setLoiTep(['Tài liệu tải về rỗng.']); return }
+      setTep((cu) => [...cu.filter((t) => t.ten !== ten),
+                      { ten, chu, soChuGoc: d.dai ?? chu.length }])
+      setLinkDrive('')
+      setHienDrive(false)
+    } catch (e) {
+      setLoiTep([`Không đọc được Drive: ${e instanceof Error ? e.message : 'lỗi lạ'}.`
+        + ' Hàm doc-drive có thể chưa deploy — chạy: npx supabase functions deploy doc-drive --use-api'])
+    } finally {
+      setDangTaiDrive(false)
+    }
   }
 
   useEffect(() => {
@@ -273,6 +327,29 @@ export function ChatAgentView() {
           </div>
         )}
 
+        {hienDrive && (
+          <div className="mt-2 rounded-xl border border-zinc-200 p-2.5 dark:border-zinc-700">
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                value={linkDrive}
+                onChange={(e) => setLinkDrive(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void themDrive() } }}
+                placeholder="https://docs.google.com/document/d/..."
+                aria-label="Link Google Drive"
+                className="min-w-[14rem] flex-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[13px] outline-none focus:border-ask-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+              />
+              <button type="button" onClick={() => void themDrive()} disabled={dangTaiDrive}
+                className="rounded-lg bg-ask-600 px-3 py-1.5 text-[12px] font-medium text-white disabled:opacity-40">
+                {dangTaiDrive ? 'Đang đọc…' : 'Đọc'}
+              </button>
+            </div>
+            <p className="mt-1.5 text-[11.5px] text-zinc-500 dark:text-zinc-400">
+              Tài liệu phải mở quyền <b>Bất kỳ ai có đường liên kết</b> (Người xem).
+              Tài liệu riêng tư thì Google không cho tải, và app sẽ báo chứ không đoán.
+            </p>
+          </div>
+        )}
+
         <div className="mt-2 flex items-center gap-2">
           <input ref={oTep} type="file" multiple hidden
             aria-label="Chọn tệp đính kèm"
@@ -281,6 +358,11 @@ export function ChatAgentView() {
             title="Đính kèm tệp chữ: txt, md, csv, json, html… PDF và Word thì dán nội dung vào ô chat."
             className="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[12px] font-medium text-zinc-600 transition hover:border-zinc-300 dark:border-zinc-700 dark:text-zinc-300">
             + Tệp
+          </button>
+          <button type="button" onClick={() => setHienDrive((v) => !v)}
+            title="Dán link Google Tài liệu, Trang tính hoặc Trình chiếu đã mở quyền xem"
+            className="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[12px] font-medium text-zinc-600 transition hover:border-zinc-300 dark:border-zinc-700 dark:text-zinc-300">
+            + Google Drive
           </button>
           <p className="text-[11.5px] text-zinc-400">
             Agent không tự ghi gì. Bạn xác nhận, rồi quản lý duyệt.

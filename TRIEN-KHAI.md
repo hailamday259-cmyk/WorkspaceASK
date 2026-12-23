@@ -63,6 +63,16 @@ npx supabase functions deploy agent --use-api --remote=hqrglhgilnhfjtytquav
 
 `--use-api` để Supabase tự gói hàm trên máy chủ, khỏi cần Docker dưới máy.
 
+Muốn chat đọc được tài liệu Google Drive thì deploy thêm hàm này:
+
+```bash
+npx supabase functions deploy doc-drive --use-api --remote=hqrglhgilnhfjtytquav
+```
+
+Nó chỉ đọc tài liệu đã mở quyền **Bất kỳ ai có đường liên kết**. Tài liệu riêng
+tư thì Google trả về trang đăng nhập; app nhận ra và báo "chưa mở quyền" chứ
+không đưa trang đó cho AI đọc.
+
 Màn **Máy agent** trong app dựng sẵn đúng mấy lệnh này, đã ghim sẵn mã dự án từ những gì anh gõ,
 rồi có nút **Thử kết nối** gọi thật hàm agent.
 
