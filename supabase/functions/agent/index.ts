@@ -19,6 +19,7 @@
  */
 
 import { LUOC_DO_YDINH, LOI_HE_THONG } from '../_shared/yDinh.ts'
+import { xepLoaiBenh } from '../_shared/benhNhaCungCap.ts'
 import { goiAskChat, moiJSON } from '../_shared/askChat.ts'
 
 const CORS = {
@@ -116,7 +117,11 @@ async function hoiClaude(khoa: string, cau: string, nhacNho: string): Promise<Ke
 
 async function hoiOpenAI(khoa: string, cau: string, nhacNho: string): Promise<KetQua> {
   const moHinh = Deno.env.get('OPENAI_MODEL') ?? 'gpt-4o-mini'
-  const r = await fetch('https://api.openai.com/v1/chat/completions', {
+  // Đọc OPENAI_BASE_URL như hàm lam-viec vẫn làm. Trước đây chỗ này ghi cứng
+  // api.openai.com, nên ai dùng Azure OpenAI hay một cổng trung gian của công
+  // ty thì đặt biến xong vẫn không đổi gì — mà cũng không có lỗi nào báo.
+  const diaChi = Deno.env.get('OPENAI_BASE_URL') ?? 'https://api.openai.com'
+  const r = await fetch(`${diaChi}/v1/chat/completions`, {
     method: 'POST',
     headers: { authorization: `Bearer ${khoa}`, 'content-type': 'application/json' },
     body: JSON.stringify({
@@ -234,9 +239,13 @@ Deno.serve(async (req) => {
     if (m === 'KHONG_KHOP_LUOC_DO') {
       return json({ loi: 'Không dựng được kết quả đúng khuôn. Thử nói lại ngắn hơn.' }, 422)
     }
-    // Không ném nguyên văn lỗi của nhà cung cấp về client: nó có thể lộ
-    // thông tin cấu hình. Log ở server, trả câu chung ra ngoài.
+    // Không ném nguyên văn lỗi của nhà cung cấp về client: nó có thể lộ cấu
+    // hình, có khi lộ cả một phần khoá. Nhưng trả đúng một câu "Thử lại sau"
+    // cho MỌI lỗi thì khoá sai cũng chỉ hiện ra như thế — người dùng ngồi thử
+    // đến sang năm vẫn sai mà không ai nói cho biết. Nên nói đúng LOẠI bệnh,
+    // không kèm chữ nào của nhà cung cấp.
     console.error(`Lỗi gọi ${ben}:`, m)
-    return json({ loi: 'Không gọi được dịch vụ hiểu câu. Thử lại sau.' }, 502)
+    const benh = xepLoaiBenh(m, ben)
+    return json({ loi: benh.cau }, benh.ma)
   }
 })

@@ -142,6 +142,24 @@ export function NoiAIView() {
             />
           )}
 
+          {c.nha === 'openai' && (
+            <>
+              <O
+                nhanO="Model — để trống thì dùng gpt-4o-mini"
+                placeholder="gpt-4o-mini"
+                gt={c.moHinh}
+                dat={sua('moHinh')}
+              />
+              <O
+                nhanO="Địa chỉ riêng (Azure OpenAI hoặc cổng công ty) — không bắt buộc"
+                placeholder="https://…"
+                gt={c.gocRieng}
+                dat={sua('gocRieng')}
+                loi={loiCua('gocRieng')}
+              />
+            </>
+          )}
+
           {c.nha === 'ask_chat' && (
             <>
               <O

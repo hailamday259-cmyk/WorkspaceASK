@@ -24,13 +24,17 @@ export const NHAN_NHA: Record<NhaCungCap, string> = {
 export interface CauHinhNoi {
   nha: NhaCungCap
   khoa: string
+  moHinh: string
+  /** Địa chỉ riêng: Azure OpenAI, hoặc một cổng trung gian của công ty. */
+  gocRieng: string
   chatUrl: string
   chatMatKhau: string
   boChayUrl: string
 }
 
 export const TRONG: CauHinhNoi = {
-  nha: 'claude', khoa: '', chatUrl: '', chatMatKhau: '', boChayUrl: '',
+  nha: 'openai', khoa: '', moHinh: '', gocRieng: '',
+  chatUrl: '', chatMatKhau: '', boChayUrl: '',
 }
 
 export interface LoiNoi { truong: string; cau: string }
@@ -64,7 +68,8 @@ export function soatNoi(c: CauHinhNoi): LoiNoi[] {
     if (!c.chatMatKhau.trim())
       loi.push({ truong: 'chatMatKhau', cau: 'Dịch vụ chat đòi mật khẩu ứng dụng.' })
   }
-  for (const [truong, gt] of [['chatUrl', c.chatUrl], ['boChayUrl', c.boChayUrl]] as const) {
+  for (const [truong, gt] of
+       [['chatUrl', c.chatUrl], ['boChayUrl', c.boChayUrl], ['gocRieng', c.gocRieng]] as const) {
     const l = soatUrl(gt)
     if (l) loi.push({ truong, cau: l })
   }
@@ -91,6 +96,10 @@ export function lenhDatSecret(c: CauHinhNoi, thatSu = false): string[] {
     d.push(`npx supabase secrets set ANTHROPIC_API_KEY=${k(c.khoa)}`)
   if (c.nha === 'openai' && c.khoa.trim())
     d.push(`npx supabase secrets set OPENAI_API_KEY=${k(c.khoa)}`)
+  if (c.nha === 'openai' && c.moHinh.trim())
+    d.push(`npx supabase secrets set OPENAI_MODEL=${c.moHinh.trim()}`)
+  if (c.nha === 'openai' && c.gocRieng.trim())
+    d.push(`npx supabase secrets set OPENAI_BASE_URL=${c.gocRieng.trim()}`)
   if (c.nha === 'ask_chat') {
     if (c.chatUrl.trim())
       d.push(`npx supabase secrets set ASK_CHAT_URL=${c.chatUrl.trim()}`)

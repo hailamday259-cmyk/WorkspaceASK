@@ -32,12 +32,19 @@ const KHOA = 'sk-ant-api03-KHOA-GIA-CHI-DE-KIEM-9999';
 
   let t = await p.locator('main').innerText();
   la('hết sáu dòng "chưa đăng nhập" không bấm được', !/chưa đăng nhập/.test(t));
+  // Mặc định OpenAI, vì đó là bên anh đang dùng.
+  la('mặc định chọn sẵn OpenAI', (await p.locator('select[aria-label="Bên chạy model"]').inputValue()) === 'openai');
+  la('có ô chọn model', await p.locator('input[aria-label^="Model"]').count() > 0);
+  la('có ô địa chỉ riêng cho Azure/cổng công ty',
+     await p.locator('input[aria-label^="Địa chỉ riêng"]').count() > 0);
   la('có ô nhập khoá API', await p.locator('input[aria-label="Khoá API"]').count() > 0);
   la('có ô nhập địa chỉ webhook',
      await p.locator('input[aria-label^="Địa chỉ bộ chạy"]').count() > 0);
   la('có lệnh dựng sẵn', /supabase secrets set/.test(t));
 
   // --- gõ khoá, từng phím ---
+  await p.locator('select[aria-label="Bên chạy model"]').selectOption('claude');
+  await p.waitForTimeout(300);
   const oKhoa = p.locator('input[aria-label="Khoá API"]');
   await oKhoa.click();
   await p.keyboard.type(KHOA, { delay: 8 });
@@ -80,6 +87,22 @@ const KHOA = 'sk-ant-api03-KHOA-GIA-CHI-DE-KIEM-9999';
   la('bản chép đặt đúng biến Claude', kep.includes('ANTHROPIC_API_KEY='));
   la('bản chép có cả webhook', kep.includes('BO_CHAY_URL=https://vi-du.up.railway.app'));
   la('bản chép kết bằng lệnh deploy', kep.trim().endsWith('functions deploy agent'));
+
+  // --- đường OpenAI: model và địa chỉ riêng vào đúng biến ---
+  await p.locator('select[aria-label="Bên chạy model"]').selectOption('openai');
+  await p.waitForTimeout(300);
+  await p.locator('input[aria-label="Khoá API"]').fill('sk-proj-GIA-DE-KIEM-0001');
+  await p.locator('input[aria-label^="Model"]').fill('gpt-4o');
+  await p.locator('input[aria-label^="Địa chỉ riêng"]').fill('https://cong-ty.openai.azure.com');
+  await p.waitForTimeout(400);
+  await p.locator('button:has-text("Chép lệnh thật")').click();
+  await p.waitForTimeout(700);
+  const kep2 = await p.evaluate(() => navigator.clipboard.readText());
+  la('OpenAI: đặt đúng biến OPENAI_API_KEY', kep2.includes('OPENAI_API_KEY=sk-proj-GIA-DE-KIEM-0001'));
+  la('OpenAI: KHÔNG đặt nhầm biến Claude', !kep2.includes('ANTHROPIC'));
+  la('OpenAI: đặt model đã chọn', kep2.includes('OPENAI_MODEL=gpt-4o'));
+  la('OpenAI: đặt địa chỉ riêng', kep2.includes('OPENAI_BASE_URL=https://cong-ty.openai.azure.com'));
+  la('OpenAI: khai đúng nhà cung cấp', kep2.includes('NHA_CUNG_CAP=openai'));
 
   // --- thử kết nối: hàm agent đang CHẾT (404) ---
   await p.locator('button:has-text("Thử kết nối")').click();
