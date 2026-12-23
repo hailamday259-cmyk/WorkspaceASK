@@ -530,8 +530,9 @@ export function ChatAgentView(
           </div>
         )}
 
-        <div className="mt-2 flex items-center gap-2">
-          <ChonModel chon={epMoHinh} doiChon={setEpMoHinh} />
+        {/* flex-wrap để bảng chọn model (w-full) rơi xuống dòng riêng, chứ
+            không bị bóp lại trong hàng nút. */}
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setHienChuan((v) => !v)}
@@ -557,6 +558,7 @@ export function ChatAgentView(
             className="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[12px] font-medium text-zinc-600 transition hover:border-zinc-300 dark:border-zinc-700 dark:text-zinc-300">
             + Google Drive
           </button>
+          <ChonModel chon={epMoHinh} doiChon={setEpMoHinh} />
           <p className="text-[11.5px] text-zinc-400">
             Agent không tự ghi gì. Bạn xác nhận, rồi quản lý duyệt.
           </p>
