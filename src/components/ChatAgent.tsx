@@ -22,6 +22,7 @@ import { Icon } from './generated/seodoUi'
 import { duoiTep, ghepCau, nhanDuoc, type TepDinhKem } from '../lib/tepDinhKem'
 import { docExcel, laExcel } from '../lib/docExcel'
 import { ghepChuan } from '../lib/ghepChuan'
+import { ghiNhanHong, ghiNhanNoi } from '../lib/trangThaiAgent'
 import { useChuan } from '../hooks/useDuLieu'
 import { cauChuaMo, docLink, NHAN_LOAI, timLinkTrongCau, type LinkDrive } from '../lib/driveLink'
 import { coSupabase, db } from '../lib/supabase'
@@ -283,6 +284,10 @@ export function ChatAgentView(
         }
       }
       const kq = await chayYDinh(hieu, toi.id)
+      // Mỗi lượt chat đã là một lần gọi thật, nên lấy luôn kết quả đó làm
+      // trạng thái máy agent — khỏi gọi model thêm lần nữa chỉ để dò.
+      if (kq.toiModel) ghiNhanNoi(kq.moHinh ?? null)
+      else ghiNhanHong(kq.canhBao ?? 'Câu không tới được hàm agent.')
       setLuot((x) => [...x, { ai: 'agent', chu: kq.tomTat, kq, chuanDung: [...chonChuan] }])
     } catch (e) {
       setLuot((x) => [

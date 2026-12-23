@@ -85,6 +85,15 @@ export interface KetQuaHieu {
   /** Header hạn mức của chính lần gọi này, nguyên văn. Thiếu là bình thường. */
   hanMuc?: Record<string, string>
   moHinh?: string
+  /**
+   * Hàm agent CÓ trả lời hay không — khác hẳn với "hiểu được câu".
+   *
+   * Model trả lời nhưng không rút ra ý định nào thì nguon vẫn là 'luat', vì
+   * việc cuối cùng do bộ luật dựng. Nhưng đường dây tới model thì vẫn thông.
+   * Lẫn hai thứ này là báo "chưa nối" trong khi thực ra đã nối — đúng cái lỗi
+   * ở dòng trạng thái chân thanh bên.
+   */
+  toiModel?: boolean
 }
 
 /* ------------------------------------------------- lược đồ cho Claude */

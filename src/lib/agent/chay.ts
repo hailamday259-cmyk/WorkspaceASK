@@ -87,7 +87,13 @@ export async function hieuCau(
     }
     const yDinh = kiemYDinh(d.y_dinh)
     if (!yDinh.length) {
-      return { ...duPhong(), canhBao: 'Mô hình không hiểu được câu, đã dùng luật thay.' }
+      // Tới được model, chỉ là model không rút ra ý định. Đường dây vẫn thông,
+      // nên toiModel là true dù nguon lui về 'luat'.
+      return {
+        ...duPhong(),
+        canhBao: 'Mô hình không hiểu được câu, đã dùng luật thay.',
+        toiModel: true, moHinh: d.mo_hinh,
+      }
     }
     return {
       yDinh,
@@ -96,6 +102,7 @@ export async function hieuCau(
       ben: d.ben,
       hanMuc: d.han_muc,
       moHinh: d.mo_hinh,
+      toiModel: true,
     }
   } catch (e) {
     // Lui về luật, và NÓI ĐÚNG LỖI THẬT. Bản cũ lỗi gì cũng ghi "chưa cấu hình
@@ -172,6 +179,10 @@ export interface KetQuaChay {
   tomTat: string
   nguon: 'luat' | 'llm'
   ben?: string
+  /** Model đã trả lời, để dòng trạng thái nói rõ chứ không nói chung chung. */
+  moHinh?: string
+  /** Hàm agent có trả lời hay không, kể cả khi nó không hiểu được câu. */
+  toiModel?: boolean
   canhBao?: string
   /** Câu hỏi lại người dùng khi thiếu dữ kiện; có cái này thì chưa làm gì cả. */
   hoiLai: string[]
@@ -215,6 +226,8 @@ export async function chayYDinh(
     tomTat: hieu.tomTat,
     nguon: hieu.nguon,
     ben: hieu.ben,
+    moHinh: hieu.moHinh,
+    toiModel: hieu.toiModel,
     canhBao: hieu.canhBao,
     hoiLai: [],
     viecMoi: [],

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { cauTrangThai, docTrangThai, nghoTrangThai, type TrangThaiAgent } from "../../lib/trangThaiAgent";
 import { BREADCRUMB, NAV_MAIN, RECENT_CHATS, SETTINGS_NAV } from "./seodoNav";
 import { usePhienChat } from "../../hooks/useDuLieu";
 import { Icon, NAV_ICON, type TenIcon } from "./seodoUi";
@@ -80,6 +81,12 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
       }));
   const [dark, setDark] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+
+  // Trạng thái máy agent, lấy từ lần gọi thật gần nhất (nút Thử kết nối hoặc
+  // một lượt chat). Không tự gọi model để dò: mỗi lần dò là một lần tốn tiền.
+  const [tinAgent, setTinAgent] = useState<TrangThaiAgent>(() => docTrangThai());
+  useEffect(() => nghoTrangThai(setTinAgent), []);
+  const nhanAgent = cauTrangThai(tinAgent);
   const [mobileNav, setMobileNav] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -296,12 +303,17 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
             <div className="flex items-center gap-2">
               <button
                 onClick={() => go("may-agent")}
+                title={nhanAgent.nhac}
+                aria-label={nhanAgent.nhac}
                 className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1 text-left text-[11.5px] text-zinc-500 transition hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
               >
                 <span className="relative flex h-2 w-2 shrink-0">
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-zinc-400" />
+                  {tinAgent.trang === 'noi' && (
+                    <span className="absolute inline-flex h-2 w-2 animate-ping rounded-full bg-emerald-400 opacity-60" />
+                  )}
+                  <span className={`relative inline-flex h-2 w-2 rounded-full ${nhanAgent.mau}`} />
                 </span>
-                {!collapsed && <span className="truncate">Máy agent: chưa nối</span>}
+                {!collapsed && <span className="truncate">{nhanAgent.chu}</span>}
               </button>
               <button
                 onClick={() => setSettingsOpen((o) => !o)}

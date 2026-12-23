@@ -49,6 +49,8 @@ function O({
   )
 }
 
+import { ghiNhanHong, ghiNhanNoi } from '../lib/trangThaiAgent'
+
 export function NoiAIView() {
   const { toi } = useAuth()
   const [c, setC] = useState<CauHinhNoi>(TRONG)
@@ -87,13 +89,26 @@ export function NoiAIView() {
     setKetQua(null)
     try {
       const r = await hieuCau('tạo 1 việc thử tên là kiểm tra kết nối')
-      setKetQua(
-        r.canhBao
-          ? { xong: false, cau: r.canhBao }
-          : { xong: true, cau: `Nối được. Model trả lời: “${r.tomTat}”` },
-      )
+      // Mốc là toiModel: hàm agent CÓ trả lời hay không. Model trả lời mà
+      // không rút ra ý định nào thì nguon lui về 'luat', nhưng đường dây vẫn
+      // thông — lấy nguon làm mốc là báo "chưa nối" trong khi đã nối.
+      if (!r.toiModel) {
+        const vi = r.canhBao ?? 'Câu không tới được hàm agent.'
+        ghiNhanHong(vi)
+        setKetQua({ xong: false, cau: vi })
+      } else {
+        ghiNhanNoi(r.moHinh ?? null)
+        setKetQua({
+          xong: true,
+          cau: r.canhBao
+            ? `Nối được, nhưng model chưa hiểu câu thử: ${r.canhBao}`
+            : `Nối được. Model trả lời: “${r.tomTat}”`,
+        })
+      }
     } catch (e) {
-      setKetQua({ xong: false, cau: e instanceof Error ? e.message : String(e) })
+      const chu = e instanceof Error ? e.message : String(e)
+      ghiNhanHong(chu)
+      setKetQua({ xong: false, cau: chu })
     } finally {
       setDangThu(false)
     }
