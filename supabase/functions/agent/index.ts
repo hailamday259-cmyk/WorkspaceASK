@@ -20,6 +20,7 @@
 
 import { LUOC_DO_YDINH, LOI_HE_THONG } from '../_shared/yDinh.ts'
 import { xepLoaiBenh } from '../_shared/benhNhaCungCap.ts'
+import { GIOI_HAN_CAU } from '../_shared/gioiHan.ts'
 import { goiAskChat, moiJSON } from '../_shared/askChat.ts'
 
 import { CORS, traLoiPreflight } from '../_shared/cors.ts'
@@ -227,9 +228,14 @@ Deno.serve(async (req) => {
   }
 
   if (!cau) return json({ loi: 'Thiếu câu cần hiểu.' }, 400)
-  // Chặn câu dài bất thường: không ai giao việc bằng 20 nghìn ký tự, nhưng
-  // dán nhầm cả file vào thì tốn tiền thật.
-  if (cau.length > 2000) return json({ loi: 'Câu dài quá 2000 ký tự.' }, 400)
+  // Trần chống dán nhầm cả tệp lớn vào ô chat. Xem _shared/gioiHan.ts: bản cũ
+  // để 2000, chặn luôn cả câu có tệp đính kèm hợp lệ.
+  if (cau.length > GIOI_HAN_CAU) {
+    const ngan = Math.round(GIOI_HAN_CAU / 1000)
+    return json({ loi: `Câu dài ${cau.length.toLocaleString('vi-VN')} ký tự, quá `
+      + `${ngan}.000. Cắt bớt, hoặc lưu phần dài thành tệp .txt/.csv rồi đính kèm — `
+      + 'tệp đính kèm có đường đọc riêng, không bị trần này.' }, 400)
+  }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(homNay)) {
     return json({ loi: 'Thiếu hom_nay dạng YYYY-MM-DD.' }, 400)
   }
