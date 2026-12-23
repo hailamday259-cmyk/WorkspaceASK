@@ -8,18 +8,18 @@ import { useQuery } from './useQuery'
 
 export function useDuAn() {
   const { demo } = useAuth()
-  return useQuery(() => Q.layDuAn(), [], !demo)
+  return useQuery(() => Q.layDuAn(), [], !demo, ['du_an', 'khach_hang'])
 }
 
 export function useNguoi() {
   const { demo } = useAuth()
-  return useQuery(() => Q.layNguoi(), [], !demo)
+  return useQuery(() => Q.layNguoi(), [], !demo, ['nguoi'])
 }
 
 export function useViec(loc: LocViec = {}) {
   const { demo } = useAuth()
   const khoa = JSON.stringify(loc)
-  return useQuery(() => Q.layViec(loc), [khoa], !demo)
+  return useQuery(() => Q.layViec(loc), [khoa], !demo, ['viec', 'du_an', 'nguoi'])
 }
 
 export function useViecCuaToi() {
@@ -38,17 +38,17 @@ export function useViecCuaToi() {
  */
 export function useDeXuatChoDuyet() {
   const { demo, toi } = useAuth()
-  return useQuery(() => Q.layDeXuatChoDuyet(), [toi?.id], !demo && !!toi)
+  return useQuery(() => Q.layDeXuatChoDuyet(), [toi?.id], !demo && !!toi, ['de_xuat_lich', 'viec'])
 }
 
 export function useHoTroChoToi() {
   const { demo, toi } = useAuth()
-  return useQuery(() => Q.layHoTroChoToi(toi!.id), [toi?.id], !demo && !!toi)
+  return useQuery(() => Q.layHoTroChoToi(toi!.id), [toi?.id], !demo && !!toi, ['viec'])
 }
 
 export function useKpi(duAnId?: string) {
   const { demo } = useAuth()
-  return useQuery(() => Q.layKpi(duAnId), [duAnId], !demo)
+  return useQuery(() => Q.layKpi(duAnId), [duAnId], !demo, ['kpi', 'du_an'])
 }
 
 export function usePhienChat() {
@@ -58,7 +58,7 @@ export function usePhienChat() {
 
 export function useNhatKy(gioiHan = 100, nguoiId?: string) {
   const { demo } = useAuth()
-  return useQuery(() => Q.layNhatKy(gioiHan, nguoiId), [gioiHan, nguoiId], !demo)
+  return useQuery(() => Q.layNhatKy(gioiHan, nguoiId), [gioiHan, nguoiId], !demo, ['nhat_ky'])
 }
 
 export function useChuan() {
@@ -100,7 +100,7 @@ export function useMucHoSo() {
 /** Nội dung La bàn của MỘT dự án. Chưa chọn dự án thì không gọi mạng. */
 export function useHoSoDuAn(duAnId: string | null) {
   const { demo } = useAuth()
-  return useQuery(() => Q.layHoSoDuAn(duAnId!), [duAnId], !demo && !!duAnId)
+  return useQuery(() => Q.layHoSoDuAn(duAnId!), [duAnId], !demo && !!duAnId, ['ho_so_du_an'])
 }
 
 /** Danh mục agent. Dùng chung mọi dự án nên không phụ thuộc dự án nào. */
@@ -112,29 +112,29 @@ export function useAgent() {
 /** Agent đã chọn vào MỘT dự án. Chưa chọn dự án thì không gọi mạng. */
 export function useAgentDuAn(duAnId: string | null) {
   const { demo } = useAuth()
-  return useQuery(() => Q.layAgentDuAn(duAnId!), [duAnId], !demo && !!duAnId)
+  return useQuery(() => Q.layAgentDuAn(duAnId!), [duAnId], !demo && !!duAnId, ['agent', 'du_an'])
 }
 
 /** Thành viên của MỘT dự án. Chưa chọn dự án thì không gọi mạng. */
 export function useThanhVien(duAnId: string | null) {
   const { demo } = useAuth()
-  return useQuery(() => Q.layThanhVien(duAnId!), [duAnId], !demo && !!duAnId)
+  return useQuery(() => Q.layThanhVien(duAnId!), [duAnId], !demo && !!duAnId, ['du_an', 'nguoi'])
 }
 
 /** Danh sách khách hàng. RLS đã lọc: ai đăng nhập cũng đọc được. */
 export function useKhachHang() {
   const { demo } = useAuth()
-  return useQuery(() => Q.layKhachHang(), [], !demo)
+  return useQuery(() => Q.layKhachHang(), [], !demo, ['khach_hang', 'du_an'])
 }
 
 /** Hồ sơ La bàn của MỌI dự án, để tính tiến độ La bàn từng khách. */
 export function useHoSoTatCa() {
   const { demo } = useAuth()
-  return useQuery(() => Q.layHoSoTatCa(), [], !demo)
+  return useQuery(() => Q.layHoSoTatCa(), [], !demo, ['ho_so_du_an', 'du_an'])
 }
 
 /** Hạn mức AI đọc được ở lần gọi model gần nhất. */
 export function useHanMuc() {
   const { demo } = useAuth()
-  return useQuery(() => Q.hanMucMoiNhat(), [], !demo)
+  return useQuery(() => Q.hanMucMoiNhat(), [], !demo, ['han_muc_ai'])
 }

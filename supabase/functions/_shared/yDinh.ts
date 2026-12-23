@@ -31,8 +31,18 @@ export const LUOC_DO_YDINH = {
           som_nhat: { type: ['string', 'null'], description: 'Không bắt đầu trước ngày này, YYYY-MM-DD' },
           gio_uoc: { type: ['number', 'null'], description: 'Giờ cho MỘT việc; null nếu người dùng không nói' },
           uu_tien: { type: ['integer', 'null'], description: '1 gấp nhất đến 5 thong thả' },
-          tu_ngay: { type: ['string', 'null'], description: 'Với bao_nghi, YYYY-MM-DD' },
-          den_ngay: { type: ['string', 'null'], description: 'Với bao_nghi, YYYY-MM-DD' },
+          tu_ngay: {
+            type: ['string', 'null'],
+            description:
+              'YYYY-MM-DD. Với bao_nghi: ngày đầu nghỉ. Với tao_viec: ngày đầu ' +
+              'của khoảng mà các việc được trải ra, khi người dùng nói một ' +
+              'KHOẢNG thời gian ("trong 2 tuần đầu tháng 1", "từ 5/1 đến 20/1"). ' +
+              'Chỉ nói một cái hạn duy nhất thì dùng han, để trường này null.',
+          },
+          den_ngay: {
+            type: ['string', 'null'],
+            description: 'YYYY-MM-DD, ngày cuối của khoảng. Đi kèm tu_ngay.',
+          },
           ly_do: { type: ['string', 'null'] },
           ten_mien: {
             type: ['string', 'null'],

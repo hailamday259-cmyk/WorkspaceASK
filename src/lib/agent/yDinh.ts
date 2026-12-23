@@ -25,6 +25,13 @@ export interface YDinhTaoViec {
   nguoi?: string | null
   han?: Ngay | null
   som_nhat?: Ngay | null
+  /**
+   * Khoảng thời gian để TRẢI các việc ra, khi người dùng nói một khoảng chứ
+   * không phải một hạn ("tạo task cho dự án X trong 2 tuần đầu tháng 1").
+   * Có cả hai thì han bị bỏ qua và mỗi việc nhận một ngày riêng.
+   */
+  tu_ngay?: Ngay | null
+  den_ngay?: Ngay | null
   /** Giờ cho MỘT việc. null = tra định mức, không có thì báo thiếu. */
   gio_uoc?: number | null
   uu_tien?: number | null
@@ -116,8 +123,18 @@ export const LUOC_DO_YDINH = {
           som_nhat: { type: ['string', 'null'], description: 'Không bắt đầu trước ngày này, YYYY-MM-DD' },
           gio_uoc: { type: ['number', 'null'], description: 'Giờ cho MỘT việc; null nếu người dùng không nói' },
           uu_tien: { type: ['integer', 'null'], description: '1 gấp nhất đến 5 thong thả' },
-          tu_ngay: { type: ['string', 'null'], description: 'Với bao_nghi, YYYY-MM-DD' },
-          den_ngay: { type: ['string', 'null'], description: 'Với bao_nghi, YYYY-MM-DD' },
+          tu_ngay: {
+            type: ['string', 'null'],
+            description:
+              'YYYY-MM-DD. Với bao_nghi: ngày đầu nghỉ. Với tao_viec: ngày đầu ' +
+              'của khoảng mà các việc được trải ra, khi người dùng nói một ' +
+              'KHOẢNG thời gian ("trong 2 tuần đầu tháng 1", "từ 5/1 đến 20/1"). ' +
+              'Chỉ nói một cái hạn duy nhất thì dùng han, để trường này null.',
+          },
+          den_ngay: {
+            type: ['string', 'null'],
+            description: 'YYYY-MM-DD, ngày cuối của khoảng. Đi kèm tu_ngay.',
+          },
           ly_do: { type: ['string', 'null'] },
           ten_mien: {
             type: ['string', 'null'],
@@ -232,6 +249,11 @@ export function kiemYDinh(tho: unknown): YDinh[] {
           nguoi: chuoi(o.nguoi),
           han: ngay(o.han),
           som_nhat: ngay(o.som_nhat),
+          // Khoảng thời gian để trải việc ra. Model hay trả một đầu mà quên
+          // đầu kia; thiếu một đầu thì coi như không có khoảng, chứ đừng tự
+          // đoán nốt đầu còn lại.
+          tu_ngay: ngay(o.den_ngay) ? ngay(o.tu_ngay) : null,
+          den_ngay: ngay(o.tu_ngay) ? ngay(o.den_ngay) : null,
           gio_uoc: g && g > 0 ? Math.min(g, 200) : null,
           uu_tien: ut && ut >= 1 && ut <= 5 ? Math.round(ut) : null,
         })

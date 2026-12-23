@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { bocBao } from './baoGhi'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 // Supabase đã đổi sang hệ khoá mới: "publishable key" (sb_publishable_...)
@@ -25,6 +26,17 @@ export const supabase: SupabaseClient | null = coSupabase
   : null
 
 /** Dùng trong nhánh code chỉ chạy khi đã có Supabase. */
+/**
+ * Client đã bọc. Bọc ngay khi tải mô-đun, chứ không đợi lần gọi db() đầu
+ * tiên, để mọi đường đi tới CSDL — kể cả __sb phơi ra cho bộ kiểm — đều là
+ * cùng một client, cùng một hành vi.
+ */
+const daBoc: SupabaseClient | null = supabase ? (bocBao(supabase) as SupabaseClient) : null
+
+/**
+ * Client đã bọc, để mọi lệnh ghi tự báo cho các màn khác tải lại. Bọc một lần
+ * rồi dùng lại — bọc mới mỗi lần gọi thì tốn, mà cũng khó lần khi gỡ lỗi.
+ */
 export function db(): SupabaseClient {
   if (!supabase) {
     throw new Error(
@@ -32,12 +44,12 @@ export function db(): SupabaseClient {
         'VITE_SUPABASE_PUBLISHABLE_KEY trong .env.local.',
     )
   }
-  return supabase
+  return daBoc as SupabaseClient
 }
 
 // CHỈ khi chạy vite dev: phơi client ra window để bộ kiểm trình duyệt bắn được
 // sự kiện làm mới token — đúng thứ Supabase tự làm khi tab sáng lại. Bản dựng
 // cho người dùng (import.meta.env.DEV = false) không có dòng này.
-if (import.meta.env.DEV && supabase) {
-  ;(window as unknown as Record<string, unknown>).__sb = supabase
+if (import.meta.env.DEV && daBoc) {
+  ;(window as unknown as Record<string, unknown>).__sb = daBoc
 }

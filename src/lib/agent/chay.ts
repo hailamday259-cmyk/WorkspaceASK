@@ -15,6 +15,7 @@ import { kiemYDinh, type KetQuaHieu, type YDinhGiaoAi, type YDinhTaoViec } from 
 import { lapLich, taoDeXuatTuLich, type KetQuaLap } from '../lapLich'
 import { xepLich, type ViecCanXep } from '../scheduler'
 import type { Ngay } from '../ngay'
+import { traiViec } from './traiNgay'
 
 const homNay = (): Ngay => new Date().toISOString().slice(0, 10)
 
@@ -288,13 +289,24 @@ export async function chayYDinh(
       continue
     }
 
+    // Có khoảng thời gian thì TRẢI việc ra các ngày làm việc trong khoảng.
+    // Không trải thì cả chục việc rơi vào đúng một ngày, nhìn bảng việc thấy
+    // một cột dồn cục còn cả hai tuần trống — đúng thứ người dùng không muốn
+    // khi nói "tạo task trong 2 tuần của tháng 1".
+    let han: (string | null)[] = Array(y.so_luong).fill(y.han ?? null)
+    if (y.tu_ngay && y.den_ngay) {
+      const trai = traiViec(y.so_luong, y.tu_ngay, y.den_ngay)
+      if ('loi' in trai) { kq.hoiLai.push(trai.loi); continue }
+      han = trai
+    }
+
     for (let i = 0; i < y.so_luong; i++) {
       kq.viecMoi.push({
         ten: y.so_luong > 1 ? `${y.ten} (${i + 1}/${y.so_luong})` : y.ten,
         du_an_id: duAn?.id ?? null,
         nguoi_lam_id: nguoi?.id ?? null,
         gio_uoc: gio,
-        han: y.han ?? null,
+        han: han[i] ?? null,
         uu_tien: y.uu_tien ?? 3,
       })
     }
