@@ -76,6 +76,19 @@ OpenAI từ header của chính lần gọi, để màn **Hạn mức AI** có s
 npx supabase functions deploy agent --use-api --remote=hqrglhgilnhfjtytquav
 ```
 
+Soát xem hàm đã lên chưa — phải thấy cả `agent` và `doc-drive` trong danh sách:
+
+```bash
+npx supabase functions list --remote=hqrglhgilnhfjtytquav
+```
+
+### Lỗi "Failed to send a request to the Edge Function"
+
+Câu này nghĩa là **trình duyệt không với tới hàm**, tức là yêu cầu chưa đi tới
+Google lần nào. **Không phải lỗi quyền Google, và không liên quan gì tới OAuth
+hay credential.** Gần như luôn là hàm chưa deploy — soát bằng lệnh
+`functions list` ở trên, không thấy tên hàm thì deploy lại.
+
 Hàm doc-drive chỉ đọc tài liệu đã mở quyền **Bất kỳ ai có đường liên kết**. Tài liệu riêng
 tư thì Google trả về trang đăng nhập; app nhận ra và báo "chưa mở quyền" chứ
 không đưa trang đó cho AI đọc.

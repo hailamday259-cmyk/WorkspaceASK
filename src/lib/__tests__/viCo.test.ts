@@ -4,7 +4,7 @@
  * Bản cũ lỗi gì cũng ghi "chưa cấu hình khoá API". Người đọc đi chèn khoá,
  * chèn xong vẫn y nguyên, vì bệnh thật là hàm chưa deploy.
  */
-import { viCo } from '../agent/viCo'
+import { viCo, viCoHam } from '../agent/viCo'
 
 let dau = 0, hong = 0
 const la = (ten: string, that: boolean, ct = '') => {
@@ -32,6 +32,35 @@ la('bắt đúng lỗi "Failed to send a request"', /deploy/.test(viCo(new Error
 la('nêu thẳng lệnh deploy', /functions deploy agent/.test(viCo(new Error(thatSu))))
 la('KHÔNG in nguyên câu tiếng Anh ra cho người dùng',
    !viCo(new Error(thatSu)).includes('Failed to send'))
+
+// ------------------------------------------------ viCoHam: hàm Edge bất kỳ
+//
+// Người dùng gặp đúng ca này với hàm doc-drive: câu lỗi để nguyên tiếng Anh
+// rồi nối thêm một lời đoán, nên họ tưởng vướng quyền Google và định đi làm
+// OAuth — trong khi câu hỏi chưa đi tới Google lần nào.
+{
+  const kln = new Error('Failed to send a request to the Edge Function')
+  const c = viCoHam(kln, 'doc-drive')
+  la('nói đúng tên hàm', c.includes('doc-drive'))
+  la('BÁC BỎ hướng quyền Google', /KHÔNG phải/.test(c) && /quyền Google/.test(c))
+  la('nói rõ chưa đi tới Google lần nào', /chưa đi tới Google/.test(c))
+  la('mách cách soát trước khi deploy', c.includes('functions list'))
+  la('mách đúng lệnh deploy', c.includes('npx supabase functions deploy doc-drive --use-api'))
+  la('KHÔNG nhắc OAuth hay credential', !/oauth|credential/i.test(c))
+
+  const g = viCoHam(kln, 'doc-drive', 'hqrglhgilnhfjtytquav')
+  la('có mã dự án thì ghim vào cả hai lệnh',
+       (g.match(/--remote=hqrglhgilnhfjtytquav/g) || []).length === 2)
+  la('không có mã thì không ghim bừa', !c.includes('--remote='))
+
+  la('404 nói hàm không có', viCoHam(new Error('404 Not Found'), 'doc-drive').includes('không có hàm doc-drive'))
+  la('401 nói phiên đăng nhập', /đăng nhập/.test(viCoHam(new Error('401'), 'doc-drive')))
+  la('timeout nói tài liệu quá lớn', /quá lớn/.test(viCoHam(new Error('aborted'), 'doc-drive')))
+  la('lỗi lạ thì in nguyên văn chứ không bịa bệnh',
+       viCoHam(new Error('chuyện gì đó'), 'doc-drive').includes('chuyện gì đó'))
+  la('hàm agent vẫn dùng viCo riêng, có đuôi bộ luật',
+       viCo(kln).includes('bộ luật') && !viCoHam(kln, 'agent').includes('bộ luật'))
+}
 
 console.log(`vì cớ: ${dau} đậu, ${hong} hỏng`)
 if (hong) process.exit(1)

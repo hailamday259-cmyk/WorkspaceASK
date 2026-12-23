@@ -24,6 +24,8 @@ import { cauChuaMo, docLink, NHAN_LOAI } from '../lib/driveLink'
 import { coSupabase, db } from '../lib/supabase'
 import { thamSoHash } from '../lib/diaChi'
 import { coSo, docHeader } from '../lib/hanMuc'
+import { viCoHam } from '../lib/agent/viCo'
+import { maDuAn } from '../lib/noiAI'
 import { NHAN_BEN, TienTrinhChay } from './TienTrinhChay'
 
 type Luot =
@@ -134,8 +136,13 @@ export function ChatAgentView() {
       setLinkDrive('')
       setHienDrive(false)
     } catch (e) {
-      setLoiTep([`Không đọc được Drive: ${e instanceof Error ? e.message : 'lỗi lạ'}.`
-        + ' Hàm doc-drive có thể chưa deploy — chạy: npx supabase functions deploy doc-drive --use-api'])
+      // "Failed to send a request to the Edge Function" nghĩa là trình duyệt
+      // KHÔNG với tới hàm — câu hỏi chưa đi tới Google lần nào. Trước đây câu
+      // báo lỗi để nguyên tiếng Anh rồi nối thêm một lời đoán, nên người đọc
+      // dễ tưởng là vướng quyền Google và đi làm OAuth, trong khi bệnh thật
+      // chỉ là hàm chưa deploy.
+      setLoiTep([viCoHam(e, 'doc-drive',
+        maDuAn(import.meta.env.VITE_SUPABASE_URL as string | undefined))])
     } finally {
       setDangTaiDrive(false)
     }
