@@ -34,9 +34,77 @@ supabase link --project-ref hqrglhgilnhfjtytquav
 supabase db push
 ```
 
-Chạy cả 8 file trong `supabase/migrations/` theo thứ tự. **Đừng chạy
+Chạy cả 11 file trong `supabase/migrations/` theo thứ tự. **Đừng chạy
 `supabase/tests/shim_auth.sql`** — file đó chỉ dành cho máy chạy thử, đưa lên
 Supabase thật là hỏng phần xác thực.
+
+## 2b. Deploy hàm agent (bắt buộc, nếu muốn chat hiểu câu)
+
+Chat chỉ gọi được model khi hàm `agent` đã nằm trên Supabase. Chưa deploy thì
+app lui về bộ luật, chỉ hiểu vài mẫu câu quen.
+
+Dùng OpenAI:
+
+```bash
+npx supabase secrets set OPENAI_API_KEY=sk-proj-...
+```
+
+```bash
+npx supabase secrets set NHA_CUNG_CAP=openai
+```
+
+Hai biến không bắt buộc: `OPENAI_MODEL` (bỏ trống thì `gpt-4o-mini`) và
+`OPENAI_BASE_URL` (chỉ cần khi dùng Azure OpenAI hoặc cổng trung gian).
+
+```bash
+npx supabase functions deploy agent
+```
+
+Màn **Máy agent** trong app dựng sẵn đúng mấy lệnh này từ những gì anh gõ,
+rồi có nút **Thử kết nối** gọi thật hàm agent.
+
+### Lỗi "no such file or directory: supabase/functions/agent/index.ts"
+
+Lệnh deploy đọc đường dẫn **tính từ thư mục đang đứng**, nên câu này nghĩa là
+cửa sổ dòng lệnh đang không ở thư mục dự án. Kiểm bằng:
+
+```bash
+ls supabase/functions/agent/index.ts
+```
+
+Không thấy thì `cd` về thư mục chứa repo rồi chạy lại. Chưa tải repo về máy
+thì:
+
+```bash
+git clone https://github.com/hailamday259-cmyk/WorkspaceASK.git && cd WorkspaceASK
+```
+
+Đã có repo rồi thì vẫn phải **kéo nhánh mới nhất về**, không thì deploy đúng
+bản cũ mà cứ tưởng đã cập nhật:
+
+```bash
+git fetch origin && git checkout claude/charming-feynman-xot737 && git pull
+```
+
+`WARNING: Docker is not running` chỉ là lời nhắc cho phần chạy Supabase dưới
+máy; deploy lên Supabase thật không cần Docker.
+
+### Coi chừng deploy nhầm dự án
+
+Lệnh deploy hỏi `Deploy 1 Function on project <tên> (<mã>)`. **Mã đó phải
+trùng với mã trong `VITE_SUPABASE_URL` của app.** Deploy sang dự án khác thì
+lệnh báo thành công mà app vẫn không thấy hàm đâu, vì nó gọi sang dự án kia.
+Xem app đang trỏ vào đâu:
+
+```bash
+npx supabase projects list
+```
+
+Sai thì nối lại:
+
+```bash
+npx supabase link --project-ref <mã-dự-án-app-đang-dùng>
+```
 
 ## 3. Nối Cloudflare với GitHub
 
