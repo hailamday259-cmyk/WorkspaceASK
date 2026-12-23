@@ -23,6 +23,7 @@ import { ghepCau, nhanDuoc, type TepDinhKem } from '../lib/tepDinhKem'
 import { cauChuaMo, docLink, NHAN_LOAI } from '../lib/driveLink'
 import { coSupabase, db } from '../lib/supabase'
 import { thamSoHash } from '../lib/diaChi'
+import { coSo, docHeader } from '../lib/hanMuc'
 import { NHAN_BEN, TienTrinhChay } from './TienTrinhChay'
 
 type Luot =
@@ -173,6 +174,21 @@ export function ChatAgentView() {
     setDangChay(true)
     try {
       const hieu = await hieuCau(cauDayDu, tep.length > 0)
+      // Ghi lại hạn mức đọc được từ chính lần gọi này. OpenAI không có đường
+      // nào hỏi "còn bao nhiêu" mà không tốn thêm một lần gọi, nên đây là chỗ
+      // duy nhất lấy được miễn phí. Ghi lặng lẽ: hỏng thì thôi, đừng làm hỏng
+      // lượt chat của người ta.
+      if (hieu.hanMuc && toi) {
+        const hm = docHeader((t) => hieu.hanMuc?.[t] ?? null)
+        if (coSo(hm)) {
+          void Q.ghiHanMuc({
+            nha: hieu.ben ?? 'openai', mo_hinh: hieu.moHinh ?? null,
+            con_luot: hm.conLuot, tong_luot: hm.tongLuot, hoi_luot_giay: hm.hoiLuotGiay,
+            con_token: hm.conToken, tong_token: hm.tongToken, hoi_token_giay: hm.hoiTokenGiay,
+            ton_vao: null, ton_ra: null, nguoi_id: toi.id,
+          })
+        }
+      }
       const kq = await chayYDinh(hieu, toi.id)
       setLuot((x) => [...x, { ai: 'agent', chu: kq.tomTat, kq }])
     } catch (e) {

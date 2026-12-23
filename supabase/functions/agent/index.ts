@@ -38,6 +38,33 @@ interface KetQua {
   tho: unknown
   moHinh: string
   ton: { vao: number; ra: number }
+  /**
+   * Hạn mức OpenAI đọc từ header của chính lần gọi này.
+   *
+   * OpenAI không có đường nào hỏi "còn bao nhiêu hạn mức" mà không tốn một
+   * lần gọi. Thứ duy nhất không tốn thêm gì là mấy header đi kèm lần gọi vừa
+   * rồi. Tài liệu ghi "Responses CAN include", nên thiếu là bình thường.
+   *
+   * Gửi về client để client ghi vào bảng dưới quyền của chính người dùng —
+   * hàm này không ghi bảng nào, RLS vẫn là lớp chặn thật.
+   */
+  hanMuc?: Record<string, string>
+}
+
+/** Đúng sáu header hạn mức, không ôm cả gói header về client. */
+const TEN_HAN_MUC = [
+  'x-ratelimit-limit-requests', 'x-ratelimit-remaining-requests',
+  'x-ratelimit-reset-requests', 'x-ratelimit-limit-tokens',
+  'x-ratelimit-remaining-tokens', 'x-ratelimit-reset-tokens',
+] as const
+
+function nhatHanMuc(h: Headers): Record<string, string> | undefined {
+  const o: Record<string, string> = {}
+  for (const t of TEN_HAN_MUC) {
+    const v = h.get(t)
+    if (v !== null) o[t] = v
+  }
+  return Object.keys(o).length ? o : undefined
 }
 
 /* ---------------------------------------- dịch vụ chat của công ty */
@@ -149,6 +176,7 @@ async function hoiOpenAI(khoa: string, cau: string, nhacNho: string): Promise<Ke
     tho: JSON.parse(tn.content),
     moHinh: d.model ?? moHinh,
     ton: { vao: d.usage?.prompt_tokens ?? 0, ra: d.usage?.completion_tokens ?? 0 },
+    hanMuc: nhatHanMuc(r.headers),
   }
 }
 
@@ -232,6 +260,7 @@ Deno.serve(async (req) => {
       ben,
       mo_hinh: kq.moHinh,
       ton: kq.ton,
+      han_muc: kq.hanMuc,
     })
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e)

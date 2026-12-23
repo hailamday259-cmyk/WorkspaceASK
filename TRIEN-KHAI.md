@@ -34,7 +34,7 @@ supabase link --project-ref hqrglhgilnhfjtytquav
 supabase db push
 ```
 
-Chạy cả 11 file trong `supabase/migrations/` theo thứ tự. **Đừng chạy
+Chạy cả 12 file trong `supabase/migrations/` theo thứ tự. **Đừng chạy
 `supabase/tests/shim_auth.sql`** — file đó chỉ dành cho máy chạy thử, đưa lên
 Supabase thật là hỏng phần xác thực.
 
@@ -69,7 +69,14 @@ Muốn chat đọc được tài liệu Google Drive thì deploy thêm hàm này
 npx supabase functions deploy doc-drive --use-api --remote=hqrglhgilnhfjtytquav
 ```
 
-Nó chỉ đọc tài liệu đã mở quyền **Bất kỳ ai có đường liên kết**. Tài liệu riêng
+Và deploy lại hàm agent sau khi kéo nhánh mới — bản mới đọc thêm hạn mức
+OpenAI từ header của chính lần gọi, để màn **Hạn mức AI** có số thật:
+
+```bash
+npx supabase functions deploy agent --use-api --remote=hqrglhgilnhfjtytquav
+```
+
+Hàm doc-drive chỉ đọc tài liệu đã mở quyền **Bất kỳ ai có đường liên kết**. Tài liệu riêng
 tư thì Google trả về trang đăng nhập; app nhận ra và báo "chưa mở quyền" chứ
 không đưa trang đó cho AI đọc.
 

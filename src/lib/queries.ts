@@ -746,3 +746,41 @@ export async function ganKhachChoDuAn(
   }
   return data[0] as DuAn
 }
+
+/* --------------------------------------------------------- hạn mức AI */
+
+export interface HanMucDong {
+  id: string
+  luc: string
+  nha: string
+  mo_hinh: string | null
+  con_luot: number | null
+  tong_luot: number | null
+  hoi_luot_giay: number | null
+  con_token: number | null
+  tong_token: number | null
+  hoi_token_giay: number | null
+  ton_vao: number | null
+  ton_ra: number | null
+}
+
+/**
+ * Ghi lại hạn mức đọc được từ lần gọi model vừa rồi.
+ *
+ * Ghi lặng lẽ: hỏng thì thôi, không được làm hỏng lượt chat. Đây là số phụ để
+ * xem cho biết, không phải việc người dùng đang làm.
+ */
+export async function ghiHanMuc(
+  d: Omit<HanMucDong, 'id' | 'luc'> & { nguoi_id: string },
+): Promise<void> {
+  const { error } = await db().from('han_muc_ai').insert(d)
+  if (error) console.warn('Không ghi được hạn mức:', error.message)
+}
+
+/** Dòng mới nhất. Không có dòng nào thì trả null, đừng dựng số rỗng. */
+export async function hanMucMoiNhat(): Promise<HanMucDong | null> {
+  const { data, error } = await db()
+    .from('han_muc_ai').select('*').order('luc', { ascending: false }).limit(1)
+  if (error) throw error
+  return (data?.[0] as HanMucDong) ?? null
+}

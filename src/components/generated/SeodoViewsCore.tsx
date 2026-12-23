@@ -5,6 +5,7 @@ import { useAuth } from "../../lib/auth";
 import { useDinhMuc, useDuAn, useHoSoTatCa, useMucHoSo, usePhienChat, useViec, useViecCuaToi } from "../../hooks/useDuLieu";
 import { demViec, phongTheoNhom } from "../../lib/ganDuLieu";
 import { tienDoSetup } from "../../lib/khachHang";
+import { HanMucAI } from "../HanMucAI";
 import { duongDan } from "../../lib/diaChi";
 import { DangTai, Loi } from "../TrangThai";
 import { NopBai } from "../NopBai";
@@ -28,6 +29,7 @@ export function HomeView({
   const [msg, setMsg] = useState("");
   const [project, setProject] = useState("Agent tự chọn theo nội dung");
   const [model, setModel] = useState("Model mặc định");
+  const [hienHanMuc, setHienHanMuc] = useState(false);
   const [agent, setAgent] = useState("Agent tự chọn");
   const [sent, setSent] = useState<string[]>([]);
 
@@ -171,9 +173,18 @@ export function HomeView({
             <Select value={project} onChange={setProject} options={PROJECT_OPTIONS} />
             <Select value={model} onChange={setModel} options={["Model mặc định", "Opus 5.5", "Sonnet 5.5", "Haiku 5.5"]} />
             <Select value={agent} onChange={setAgent} options={AGENT_OPTIONS} className="hidden md:block" />
-            {/* Bản mẫu có đồng hồ "5 giờ 41% · tuần 26%" — hạn mức dùng model.
-                Không bảng nào ghi số giờ đã tiêu, nên con số đó là bịa. Bỏ hẳn
-                còn hơn để một cái đồng hồ chạy số giả. */}
+            {/* Bản mẫu có đồng hồ "5 giờ 41% · tuần 26%". Con số đó bịa:
+                OpenAI không có khái niệm cửa sổ 5 giờ hay phần trăm tuần. Nay
+                thay bằng số THẬT — hạn mức theo phút, đọc từ header của lần
+                gọi model gần nhất — và nói rõ số đọc lúc nào. */}
+            <button
+              type="button"
+              onClick={() => setHienHanMuc((v) => !v)}
+              aria-expanded={hienHanMuc}
+              className="rounded-lg px-2.5 py-1.5 text-[12.5px] text-zinc-500 transition hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+            >
+              Hạn mức AI
+            </button>
             <button
               onClick={send}
               disabled={!msg.trim()}
@@ -183,6 +194,15 @@ export function HomeView({
             </button>
           </div>
         </Card>
+
+        {hienHanMuc && (
+          <Card className="mt-2 p-3.5">
+            <p className="text-[13px] font-medium text-zinc-800 dark:text-zinc-100">
+              Hạn mức AI
+            </p>
+            <HanMucAI />
+          </Card>
+        )}
 
         <p className="mt-2 text-xs text-zinc-400 dark:text-zinc-500">
           Enter để gửi · Shift + Enter xuống dòng · / để xem lệnh · @ để nhắc đồng nghiệp hoặc chọn agent

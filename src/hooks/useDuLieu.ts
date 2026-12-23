@@ -132,3 +132,9 @@ export function useHoSoTatCa() {
   const { demo } = useAuth()
   return useQuery(() => Q.layHoSoTatCa(), [], !demo)
 }
+
+/** Hạn mức AI đọc được ở lần gọi model gần nhất. */
+export function useHanMuc() {
+  const { demo } = useAuth()
+  return useQuery(() => Q.hanMucMoiNhat(), [], !demo)
+}

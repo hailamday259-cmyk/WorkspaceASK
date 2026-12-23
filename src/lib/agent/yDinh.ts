@@ -75,6 +75,9 @@ export interface KetQuaHieu {
   nguon: 'luat' | 'llm'
   /** Tên nhà cung cấp khi nguon là llm, để giao diện nói rõ. */
   ben?: string
+  /** Header hạn mức của chính lần gọi này, nguyên văn. Thiếu là bình thường. */
+  hanMuc?: Record<string, string>
+  moHinh?: string
 }
 
 /* ------------------------------------------------- lược đồ cho Claude */

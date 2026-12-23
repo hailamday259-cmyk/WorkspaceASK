@@ -80,7 +80,10 @@ export async function hieuCau(
     // lấy mã số và lời hàm tự khai.
     if (error) throw await moLoi(error)
 
-    const d = data as { tom_tat?: string; y_dinh?: unknown; ben?: string }
+    const d = data as {
+      tom_tat?: string; y_dinh?: unknown; ben?: string
+      han_muc?: Record<string, string>; mo_hinh?: string
+    }
     const yDinh = kiemYDinh(d.y_dinh)
     if (!yDinh.length) {
       return { ...duPhong(), canhBao: 'Mô hình không hiểu được câu, đã dùng luật thay.' }
@@ -90,6 +93,8 @@ export async function hieuCau(
       tomTat: d.tom_tat?.trim() || 'Đã hiểu yêu cầu.',
       nguon: 'llm',
       ben: d.ben,
+      hanMuc: d.han_muc,
+      moHinh: d.mo_hinh,
     }
   } catch (e) {
     // Lui về luật, và NÓI ĐÚNG LỖI THẬT. Bản cũ lỗi gì cũng ghi "chưa cấu hình
