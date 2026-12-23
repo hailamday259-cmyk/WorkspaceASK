@@ -23,6 +23,13 @@ const MAU = [
 // no-reply) thì bỏ qua — vi-du.vn là tên miền ví dụ của chính repo này, dùng
 // khi dọn email thật khỏi lịch sử git.
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
+// Bộ kiểm cần một chuỗi ĐÚNG DẠNG khoá, không thì không kiểm được phần soát
+// dạng khoá. Nên cho phép đúng một dấu: khoá nào mang chữ này thì bỏ qua.
+// KHÔNG nới mẫu nhận khoá, và không tách chuỗi ra để lách — khoá thật sinh
+// ngẫu nhiên, không đời nào chứa đúng mấy chữ này, nên dấu này không giấu
+// nổi khoá thật.
+const DAU_KHOA_GIA = 'KHOA-GIA-CHI-DE-KIEM'
+
 const EMAIL_BO_QUA = /@(ask\.vn|ask\.local|vi-du\.vn|example\.(com|org|net)|localhost)$|^(no-?reply|demo|test)@/i
 const CHO_PHEP_EMAIL = new Set(['scripts/soat-khoa.mjs', '.env.example'])
 
@@ -54,7 +61,14 @@ for (const f of files) {
   catch {
     try { t = readFileSync(f, 'utf8') } catch { continue }
   }
-  for (const m of MAU) if (m.re.test(t)) bo.push(`${f}: có thể chứa khoá ${m.ten}`)
+  for (const m of MAU) {
+    // Lấy MỌI chỗ khớp: chỉ bỏ qua khi tất cả đều mang dấu khoá giả. Một tệp
+    // vừa có khoá giả vừa có khoá thật thì vẫn phải chặn.
+    const thay = t.match(new RegExp(m.re.source, 'g'))
+    if (!thay) continue
+    if (thay.every((x) => x.includes(DAU_KHOA_GIA))) continue
+    bo.push(`${f}: có thể chứa khoá ${m.ten}`)
+  }
   bo.push(...soatEmail(f, t))
 }
 

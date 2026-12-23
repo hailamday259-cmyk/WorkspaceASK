@@ -1,0 +1,252 @@
+/**
+ * Màn "Máy agent": ô nhập nơi nối AI, và nút thử kết nối thật.
+ *
+ * KHÔNG lưu gì vào CSDL, cố ý. Hàm Edge đọc cấu hình từ Supabase secrets —
+ * chỗ duy nhất trình duyệt không với tới. Lưu khoá vào một bảng thì AI CÓ
+ * CHẠY, nên nhìn như làm đúng; nhưng bảng nào trình duyệt đọc được thì khoá
+ * cũng theo về máy từng người. Mà lưu cả ĐỊA CHỈ vào bảng cũng vô ích: hàm
+ * Edge không đọc bảng đó, nên lưu xong là tưởng đã nối mà thật ra chưa.
+ *
+ * Nên ô ở đây dựng sẵn lệnh để dán, và nút Thử kết nối gọi thật hàm agent rồi
+ * nói đúng nó trả về gì.
+ */
+
+import { useState } from 'react'
+import { quyen, useAuth } from '../lib/auth'
+import { hieuCau } from '../lib/agent/chay'
+import {
+  cheKhoa, lenhDatSecret, NHAN_NHA, soatNoi, TRONG,
+  type CauHinhNoi, type NhaCungCap,
+} from '../lib/noiAI'
+import { Card, Icon, PageHead } from './generated/seodoUi'
+
+/** PHẢI khai ngoài thân component: khai trong thì gõ một ký tự là mất nét. */
+function O({
+  nhanO, gt, dat, loi, ...r
+}: {
+  nhanO: string
+  gt: string
+  dat: (v: string) => void
+  loi?: string
+} & React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-[12.5px] font-medium text-zinc-600 dark:text-zinc-300">
+        {nhanO}
+      </span>
+      <input
+        {...r}
+        value={gt}
+        onChange={(e) => dat(e.target.value)}
+        aria-label={nhanO}
+        className={`w-full rounded-lg border px-3 py-2 text-[13.5px] outline-none transition
+          focus:ring-2 focus:ring-ask-100 dark:bg-zinc-900
+          ${loi ? 'border-rose-300 dark:border-rose-500/50'
+                : 'border-zinc-200 focus:border-ask-400 dark:border-zinc-700'}`}
+      />
+      {loi && <span className="mt-1 block text-[12px] text-rose-600 dark:text-rose-400">{loi}</span>}
+    </label>
+  )
+}
+
+export function NoiAIView() {
+  const { toi } = useAuth()
+  const [c, setC] = useState<CauHinhNoi>(TRONG)
+  const [daGui, setDaGui] = useState(false)
+  const [dangThu, setDangThu] = useState(false)
+  const [ketQua, setKetQua] = useState<{ xong: boolean; cau: string } | null>(null)
+  const [daChep, setDaChep] = useState(false)
+
+  const sua = (k: keyof CauHinhNoi) => (v: string) =>
+    setC((x) => ({ ...x, [k]: v }))
+  const loi = soatNoi(c)
+  const loiCua = (t: string) => (daGui ? loi.find((l) => l.truong === t)?.cau : undefined)
+  const laQuanTri = quyen(toi?.vai_tro).laQuanTri
+
+  const lenhHien = lenhDatSecret(c).join('\n')
+  const lenhThat = lenhDatSecret(c, true).join('\n')
+
+  async function chep() {
+    if (loi.length) { setDaGui(true); return }
+    try {
+      await navigator.clipboard.writeText(lenhThat)
+      setDaChep(true)
+      setTimeout(() => setDaChep(false), 2500)
+    } catch {
+      setDaChep(false)
+    }
+  }
+
+  /** Gọi THẬT hàm agent, rồi nói đúng nó trả về gì. */
+  async function thu() {
+    setDangThu(true)
+    setKetQua(null)
+    try {
+      const r = await hieuCau('tạo 1 việc thử tên là kiểm tra kết nối')
+      setKetQua(
+        r.canhBao
+          ? { xong: false, cau: r.canhBao }
+          : { xong: true, cau: `Nối được. Model trả lời: “${r.tomTat}”` },
+      )
+    } catch (e) {
+      setKetQua({ xong: false, cau: e instanceof Error ? e.message : String(e) })
+    } finally {
+      setDangThu(false)
+    }
+  }
+
+  return (
+    <div>
+      <PageHead
+        title="Máy agent & tài khoản AI"
+        sub="Khai nơi nối AI, dựng sẵn lệnh để dán, rồi bấm thử xem có thông không."
+      />
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Card className="space-y-4">
+          <div>
+            <h3 className="text-[14px] font-semibold text-zinc-900 dark:text-zinc-50">
+              Nối AI
+            </h3>
+            <p className="mt-1 text-[12.5px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+              Chọn bên chạy model, điền khoá hoặc địa chỉ. Phần mềm dựng sẵn lệnh
+              bên dưới cho bạn dán vào cửa sổ dòng lệnh.
+            </p>
+          </div>
+
+          <label className="block">
+            <span className="mb-1 block text-[12.5px] font-medium text-zinc-600 dark:text-zinc-300">
+              Bên chạy model
+            </span>
+            <select
+              aria-label="Bên chạy model"
+              value={c.nha}
+              onChange={(e) => setC((x) => ({ ...x, nha: e.target.value as NhaCungCap }))}
+              className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-[13.5px] outline-none focus:border-ask-400 dark:border-zinc-700 dark:bg-zinc-900"
+            >
+              {(Object.keys(NHAN_NHA) as NhaCungCap[]).map((n) => (
+                <option key={n} value={n}>{NHAN_NHA[n]}</option>
+              ))}
+            </select>
+          </label>
+
+          {c.nha !== 'ask_chat' && (
+            <O
+              nhanO="Khoá API"
+              type="password"
+              autoComplete="off"
+              placeholder={c.nha === 'claude' ? 'sk-ant-api03-…' : 'sk-proj-…'}
+              gt={c.khoa}
+              dat={sua('khoa')}
+              loi={loiCua('khoa')}
+            />
+          )}
+
+          {c.nha === 'ask_chat' && (
+            <>
+              <O
+                nhanO="Địa chỉ dịch vụ chat"
+                placeholder="https://…up.railway.app"
+                gt={c.chatUrl}
+                dat={sua('chatUrl')}
+                loi={loiCua('chatUrl')}
+              />
+              <O
+                nhanO="Mật khẩu ứng dụng"
+                type="password"
+                autoComplete="off"
+                gt={c.chatMatKhau}
+                dat={sua('chatMatKhau')}
+                loi={loiCua('chatMatKhau')}
+              />
+            </>
+          )}
+
+          <O
+            nhanO="Địa chỉ bộ chạy việc (webhook) — không bắt buộc"
+            placeholder="https://…up.railway.app"
+            gt={c.boChayUrl}
+            dat={sua('boChayUrl')}
+            loi={loiCua('boChayUrl')}
+          />
+
+          {/* Nói thẳng chỗ khoá đi về đâu. Người dùng có quyền biết trước khi gõ. */}
+          <p className="rounded-lg bg-amber-50 px-3 py-2.5 text-[12px] leading-relaxed text-amber-900 dark:bg-amber-500/10 dark:text-amber-300">
+            <b>Khoá không được lưu ở đâu cả.</b> Nó chỉ nằm trong ô này cho tới khi
+            bạn đóng tab, và đi vào lệnh bên cạnh để bạn dán. Lưu khoá vào cơ sở dữ
+            liệu thì AI vẫn chạy, nên nhìn như làm đúng — nhưng bảng nào trình duyệt
+            đọc được thì khoá cũng theo về máy từng người trong công ty.
+          </p>
+        </Card>
+
+        <Card className="space-y-4">
+          <div>
+            <h3 className="text-[14px] font-semibold text-zinc-900 dark:text-zinc-50">
+              Lệnh để dán
+            </h3>
+            <p className="mt-1 text-[12.5px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+              Mở cửa sổ dòng lệnh ở thư mục dự án rồi dán. Khoá hiện dưới đây bị che
+              — bấm Chép mới lấy bản thật.
+            </p>
+          </div>
+
+          <pre className="overflow-x-auto rounded-lg bg-zinc-900 px-3 py-3 text-[12px] leading-relaxed text-zinc-100">
+            {lenhHien}
+          </pre>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void chep()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-ask-600 px-3.5 py-2 text-[13px] font-medium text-white transition hover:bg-ask-700"
+            >
+              <Icon name="book" className="h-3.5 w-3.5" />
+              {daChep ? 'Đã chép' : 'Chép lệnh thật'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void thu()}
+              disabled={dangThu}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-3.5 py-2 text-[13px] font-medium text-zinc-700 transition enabled:hover:border-zinc-300 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-200"
+            >
+              {dangThu ? 'Đang thử…' : 'Thử kết nối'}
+            </button>
+          </div>
+
+          {daGui && loi.length > 0 && (
+            <p className="text-[12.5px] text-rose-600 dark:text-rose-400">
+              Còn {loi.length} ô chưa đúng, sửa xong mới chép được.
+            </p>
+          )}
+
+          {/* Nút này gọi THẬT hàm agent chứ không kiểm hình thức chuỗi khoá.
+              Kiểm hình thức thì khoá sai vẫn "đạt", đến lúc dùng mới hỏng. */}
+          {ketQua && (
+            <div
+              role="status"
+              className={`rounded-lg px-3 py-2.5 text-[12.5px] leading-relaxed ${
+                ketQua.xong
+                  ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300'
+                  : 'bg-rose-50 text-rose-800 dark:bg-rose-500/10 dark:text-rose-300'
+              }`}
+            >
+              {ketQua.cau}
+            </div>
+          )}
+
+          {!laQuanTri && (
+            <p className="text-[12px] text-zinc-500 dark:text-zinc-400">
+              Chỉ quản trị mới chạy được các lệnh này trên Supabase của công ty.
+            </p>
+          )}
+        </Card>
+      </div>
+
+      {c.khoa.trim() !== '' && (
+        <p className="mt-4 text-[12px] text-zinc-500 dark:text-zinc-400">
+          Khoá đang gõ: <code>{cheKhoa(c.khoa)}</code> — chưa gửi đi đâu.
+        </p>
+      )}
+    </div>
+  )
+}

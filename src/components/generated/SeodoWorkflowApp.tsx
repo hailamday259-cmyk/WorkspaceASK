@@ -26,6 +26,7 @@ import { tachHash } from "../../lib/diaChi";
 import { useViecCuaToi } from "../../hooks/useDuLieu";
 import { XepLichView } from "../XepLich";
 import { ChatAgentView } from "../ChatAgent";
+import { NoiAIView } from "../NoiAIView";
 import { GanttView } from "../Gantt";
 import { KaizenAIView } from "../KaizenAI";
 
@@ -142,7 +143,9 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
     "kho-skill": <SkillView />,
     "tu-dong": <AutomationView />,
     "day-skill": <TeachView />,
-    "may-agent": <MachineView />,
+    // MachineView là bản mẫu: sáu dòng "chưa đăng nhập" không bấm được, và
+    // một ô máy VPS không có chỗ nhập gì. Chỗ này cần ô để KHAI nơi nối AI.
+    "may-agent": demo ? <MachineView /> : <NoiAIView />,
     "huong-dan": <GuideView />,
     kaizen: <KaizenView />,
     "quan-ly-du-an": <KpiView />,
