@@ -56,9 +56,9 @@ export function usePhienChat() {
   return useQuery(() => Q.layPhienKemDem(), [], !demo)
 }
 
-export function useNhatKy(gioiHan = 50) {
+export function useNhatKy(gioiHan = 100, nguoiId?: string) {
   const { demo } = useAuth()
-  return useQuery(() => Q.layNhatKy(gioiHan), [gioiHan], !demo)
+  return useQuery(() => Q.layNhatKy(gioiHan, nguoiId), [gioiHan, nguoiId], !demo)
 }
 
 export function useChuan() {

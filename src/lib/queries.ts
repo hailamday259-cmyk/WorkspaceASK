@@ -458,17 +458,22 @@ export async function layPhienKemDem(gioiHan = 30): Promise<PhienCoDem[]> {
 export interface DongNhatKy {
   id: number
   bang: string
-  viec_lam: string
+  /** Cột trong CSDL tên là hanh_dong. Bản cũ chọn 'viec_lam' — cột không hề
+   *  tồn tại, nên mọi lần gọi đều hỏng. Không ai thấy vì chưa màn nào dùng. */
+  hanh_dong: string
   ban_ghi_id: string | null
   nguoi_id: string | null
   boi_agent: boolean
   tao_luc: string
 }
 
-export async function layNhatKy(gioiHan = 50): Promise<DongNhatKy[]> {
-  const { data, error } = await db()
-    .from('nhat_ky').select('id,bang,viec_lam,ban_ghi_id,nguoi_id,boi_agent,tao_luc')
+/** Nhật ký của MỘT tài khoản. Không truyền nguoiId thì lấy của mọi người. */
+export async function layNhatKy(gioiHan = 100, nguoiId?: string): Promise<DongNhatKy[]> {
+  let q = db()
+    .from('nhat_ky').select('id,bang,hanh_dong,ban_ghi_id,nguoi_id,boi_agent,tao_luc')
     .order('tao_luc', { ascending: false }).limit(gioiHan)
+  if (nguoiId) q = q.eq('nguoi_id', nguoiId)
+  const { data, error } = await q
   if (error) throw error
   return (data ?? []) as DongNhatKy[]
 }

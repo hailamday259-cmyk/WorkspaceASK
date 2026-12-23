@@ -15,6 +15,10 @@
 export const DUOI_DOC_DUOC = [
   'txt', 'md', 'markdown', 'csv', 'tsv', 'json', 'yaml', 'yml',
   'html', 'htm', 'xml', 'log', 'sql', 'ts', 'tsx', 'js', 'jsx', 'css',
+  // Excel đọc được từ khi có docExcel.ts: mỗi sheet thành một khối CSV. Báo
+  // cáo của công ty toàn .xlsx, bắt người ta xuất tay từng sheet sang .csv là
+  // đẩy việc sang cho họ — mà .csv cũng chỉ chứa được một sheet.
+  'xlsx', 'xls', 'xlsm',
 ] as const
 
 /** Tệp người ta hay thả vào mà KHÔNG đọc được, kèm lời khuyên cụ thể. */
@@ -22,8 +26,6 @@ const KHONG_DOC_DUOC: Record<string, string> = {
   pdf: 'PDF chưa đọc được. Mở PDF, bôi đen nội dung rồi dán thẳng vào ô chat.',
   doc: 'Word chưa đọc được. Lưu lại dạng .txt hoặc dán nội dung vào ô chat.',
   docx: 'Word chưa đọc được. Lưu lại dạng .txt hoặc dán nội dung vào ô chat.',
-  xls: 'Excel chưa đọc được. Lưu lại dạng .csv rồi đính kèm.',
-  xlsx: 'Excel chưa đọc được. Lưu lại dạng .csv rồi đính kèm.',
   png: 'Ảnh chưa đọc được. AI ở đây chỉ nhận chữ.',
   jpg: 'Ảnh chưa đọc được. AI ở đây chỉ nhận chữ.',
   jpeg: 'Ảnh chưa đọc được. AI ở đây chỉ nhận chữ.',

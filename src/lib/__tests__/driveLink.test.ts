@@ -6,7 +6,7 @@
  * Nuốt im cái đó là AI tóm tắt trang đăng nhập của Google rồi nói như thể đã
  * đọc tài liệu của khách. nhanLaTrang() phải bắt được mọi dạng đó.
  */
-import { cauChuaMo, diaChiXuat, docLink, nhanLaTrang } from '../driveLink'
+import { cauChuaMo, diaChiXuat, docLink, nhanLaTrang, timLinkTrongCau } from '../driveLink'
 
 let dau = 0, hong = 0
 const la = (ten: string, that: boolean, ct = '') => {
@@ -77,6 +77,41 @@ la('câu mách nói rõ là CHƯA ĐỌC ĐƯỢC GÌ', /KHÔNG đọc được 
 la('câu mách chỉ đúng nút cần bấm', c.includes('Chia sẻ') && c.includes('Bất kỳ ai có đường liên kết'))
 la('câu mách gọi đúng tên loại', c.includes('Google Tài liệu'))
 la('câu mách của trang tính gọi đúng tên', cauChuaMo('trang_tinh').includes('Google Trang tính'))
+
+
+// ------------------------------------- link dán LẪN trong câu người dùng gõ
+{
+  // Mã tài liệu dưới đây là mã GIẢ. Đừng dán mã tài liệu thật của ai vào bộ
+  // kiểm: tệp kiểm nằm trong repo, mà mã tài liệu Google là thứ chỉ cần có là
+  // mở được nếu tài liệu để chế độ "ai có link".
+  const mot = timLinkTrongCau(
+    'Soan cong viec theo timeline trong link sau https://docs.google.com/spreadsheets/d/1ThuNghiemGiaKhongPhaiTaiLieuThat01/edit?gid=2075042186#gid=2075042186 giup t')
+  la('nhặt được link Sheets lẫn trong câu', mot.length === 1, String(mot.length))
+  la('lấy đúng id', mot[0]?.id === '1ThuNghiemGiaKhongPhaiTaiLieuThat01', mot[0]?.id)
+  la('biết là trang tính', mot[0]?.loai === 'trang_tinh', mot[0]?.loai)
+
+  la('câu không có link thì ra rỗng',
+     timLinkTrongCau('viet 3 bai cho du an A truoc thu 6').length === 0)
+  la('link KHÔNG phải Google thì bỏ qua',
+     timLinkTrongCau('xem https://vi-du.vn/tai-lieu nhe').length === 0)
+  la('link thư mục Drive bỏ qua, vì không đọc được',
+     timLinkTrongCau('https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOp').length === 0)
+
+  la('hai link khác nhau thì lấy cả hai', timLinkTrongCau(
+     'https://docs.google.com/document/d/1AAAAAAAAAAAAAAAAAAAA/edit va '
+     + 'https://docs.google.com/spreadsheets/d/1BBBBBBBBBBBBBBBBBBBB/edit').length === 2)
+  la('cùng một tài liệu dán hai lần thì chỉ lấy một', timLinkTrongCau(
+     'https://docs.google.com/document/d/1AAAAAAAAAAAAAAAAAAAA/edit '
+     + 'https://docs.google.com/document/d/1AAAAAAAAAAAAAAAAAAAA/edit?usp=sharing').length === 1)
+
+  // Người ta hay dán link rồi gõ dấu câu ngay sau.
+  la('dấu chấm dính cuối link vẫn đọc được', timLinkTrongCau(
+     'Doc file nay https://docs.google.com/document/d/1AAAAAAAAAAAAAAAAAAAA/edit.').length === 1)
+  la('link trong ngoặc vẫn đọc được', timLinkTrongCau(
+     '(https://docs.google.com/document/d/1AAAAAAAAAAAAAAAAAAAA/edit)').length === 1)
+  la('http thường cũng nhặt, để docLink tự từ chối sau',
+     timLinkTrongCau('http://docs.google.com/document/d/1AAAAAAAAAAAAAAAAAAAA/edit').length === 0)
+}
 
 console.log(`\nlink Drive: ${dau} đậu, ${hong} hỏng`)
 if (hong) process.exit(1)

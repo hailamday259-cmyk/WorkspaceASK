@@ -6,12 +6,12 @@ import { useDinhMuc, useDuAn, useHoSoTatCa, useMucHoSo, usePhienChat, useViec, u
 import { demViec, phongTheoNhom } from "../../lib/ganDuLieu";
 import { tienDoSetup } from "../../lib/khachHang";
 import { HanMucAI } from "../HanMucAI";
-import { duongDan } from "../../lib/diaChi";
+import { ChatAgentView } from "../ChatAgent";
 import { DangTai, Loi } from "../TrangThai";
 import { NopBai } from "../NopBai";
 import * as Q from "../../lib/queries";
 import type { TrangThaiViec, Viec } from "../../lib/database.types";
-import { AGENT_OPTIONS, HOME_ROOMS, PROJECT_OPTIONS } from "./seodoNav";
+import { HOME_ROOMS, PROJECT_OPTIONS } from "./seodoNav";
 
 type Go = (id: string) => void;
 
@@ -26,12 +26,10 @@ export function HomeView({
   explain?: boolean;
   onToggleExplain?: () => void;
 }) {
-  const [msg, setMsg] = useState("");
-  const [project, setProject] = useState("Agent tự chọn theo nội dung");
-  const [model, setModel] = useState("Model mặc định");
+  // Ô soạn, danh sách dự án/model/agent và mảng "đã gửi" của bản mẫu đã bỏ:
+  // chat THẬT nằm ngay trên trang này rồi, nó tự giữ lời thoại và tệp đính
+  // kèm. Nuôi hai ô soạn song song là hai chỗ phải sửa, rồi lệch nhau.
   const [hienHanMuc, setHienHanMuc] = useState(false);
-  const [agent, setAgent] = useState("Agent tự chọn");
-  const [sent, setSent] = useState<string[]>([]);
 
   // Bốn ô thống kê và danh sách phòng trước đây là hằng số chép tay (0, 2, 0,
   // 0) — nhìn như số thật. Giờ đếm từ bảng việc.
@@ -65,24 +63,7 @@ export function HomeView({
     "Lập báo cáo SEO tháng 12 gửi khách DA-B",
   ];
 
-  /**
-   * Chuyển câu sang màn Chat rồi gửi luôn ở đó.
-   *
-   * Bản cũ chỉ nhét câu vào một mảng trong bộ nhớ rồi xoá ô đi: không gọi AI,
-   * không tạo việc, không có tiến trình nào. Gõ xong thấy ô trống nên tưởng
-   * đã gửi, mà thật ra không có gì xảy ra cả.
-   *
-   * Không dựng lại bộ chat ở đây: màn Chat đã có đủ hiểu câu, xác nhận, chạy
-   * việc và hiện tiến trình từng bước. Hai bộ chat song song là hai chỗ phải
-   * sửa, rồi lệch nhau.
-   */
-  function send() {
-    const cau = msg.trim();
-    if (!cau) return;
-    setSent((s) => [cau, ...s]);
-    setMsg("");
-    window.location.hash = duongDan("chat", { hoi: cau });
-  }
+
 
   return (
     <div className="space-y-6">
@@ -143,60 +124,24 @@ export function HomeView({
           )}
         </div>
 
-        <Card pad={false} className="overflow-hidden">
-          <textarea
-            value={msg}
-            onChange={(e) => setMsg(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                send();
-              }
-            }}
-            rows={3}
-            placeholder="Ví dụ: Lên kế hoạch 4 bài SEO tháng này cho dự án Dự án D, giao cho @content1 bài đầu tiên."
-            className="w-full resize-none bg-transparent px-5 pt-5 text-[15px] leading-relaxed text-zinc-800 outline-none placeholder:text-zinc-400 dark:text-zinc-100 dark:placeholder:text-zinc-600"
-          />
-          <div className="flex flex-wrap items-center gap-2 border-t border-zinc-100 px-3 py-2.5 dark:border-zinc-800">
-            {/* Đính kèm tệp nằm ở màn Chat, nơi đọc được tệp và hiện tên ra.
-                Bản mẫu để nút này không làm gì, bấm vào không có phản hồi. */}
-            <button
-              type="button"
-              onClick={() => { window.location.hash = duongDan("chat", { hoi: msg.trim() || undefined }); }}
-              title="Đính kèm tệp ở màn Chat"
-              className="rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Thêm tệp">
-              <Icon name="plus" />
-            </button>
-            <button className="rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Nói thay gõ">
-              <Icon name="mic" />
-            </button>
-            <Select value={project} onChange={setProject} options={PROJECT_OPTIONS} />
-            <Select value={model} onChange={setModel} options={["Model mặc định", "Opus 5.5", "Sonnet 5.5", "Haiku 5.5"]} />
-            <Select value={agent} onChange={setAgent} options={AGENT_OPTIONS} className="hidden md:block" />
-            {/* Bản mẫu có đồng hồ "5 giờ 41% · tuần 26%". Con số đó bịa:
-                OpenAI không có khái niệm cửa sổ 5 giờ hay phần trăm tuần. Nay
-                thay bằng số THẬT — hạn mức theo phút, đọc từ header của lần
-                gọi model gần nhất — và nói rõ số đọc lúc nào. */}
-            <button
-              type="button"
-              onClick={() => setHienHanMuc((v) => !v)}
-              aria-expanded={hienHanMuc}
-              className="rounded-lg px-2.5 py-1.5 text-[12.5px] text-zinc-500 transition hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
-            >
-              Hạn mức AI
-            </button>
-            <button
-              onClick={send}
-              disabled={!msg.trim()}
-              className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-ask-600 px-3.5 py-2 text-[13px] font-medium text-white transition enabled:hover:bg-ask-700 disabled:cursor-not-allowed disabled:opacity-40 lg:ml-0"
-            >
-              <Icon name="send" className="h-3.5 w-3.5" /> Gửi
-            </button>
-          </div>
-        </Card>
+        {/* TRƯỚC ĐÂY chỗ này là ô soạn của bản mẫu: gõ xong thì nhảy sang
+            tab Chat, và muốn đính kèm tệp cũng phải sang đó. Người dùng bảo
+            "đính kèm ngay ở trang chủ", nên nay đặt thẳng chat THẬT vào đây —
+            ô nhập, nút + Tệp, nút + Google Drive và cả lời thoại, cùng một
+            chỗ. Bỏ luôn ô soạn giả, đỡ phải nuôi hai ô làm cùng một việc. */}
+        <div className="mb-2 flex justify-end">
+          <button
+            type="button"
+            onClick={() => setHienHanMuc((v) => !v)}
+            aria-expanded={hienHanMuc}
+            className="rounded-lg px-2.5 py-1.5 text-[12.5px] text-zinc-500 transition hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+          >
+            Hạn mức AI
+          </button>
+        </div>
 
         {hienHanMuc && (
-          <Card className="mt-2 p-3.5">
+          <Card className="mb-2 p-3.5">
             <p className="text-[13px] font-medium text-zinc-800 dark:text-zinc-100">
               Hạn mức AI
             </p>
@@ -204,36 +149,10 @@ export function HomeView({
           </Card>
         )}
 
-        <p className="mt-2 text-xs text-zinc-400 dark:text-zinc-500">
-          Enter để gửi · Shift + Enter xuống dòng · / để xem lệnh · @ để nhắc đồng nghiệp hoặc chọn agent
-        </p>
+        <Card className="overflow-hidden">
+          <ChatAgentView nhung goiY={samples} />
+        </Card>
 
-        <div className="mt-3 flex flex-wrap gap-2">
-          {samples.map((s) => (
-            <button
-              key={s}
-              onClick={() => setMsg(s)}
-              className="rounded-full border border-zinc-200 px-3 py-1.5 text-[12px] text-zinc-600 transition hover:border-ask-300 hover:text-ask-700 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-ask-500/40 dark:hover:text-ask-300"
-            >
-              {s.length > 58 ? s.slice(0, 58) + "…" : s}
-            </button>
-          ))}
-        </div>
-
-        {sent.length > 0 && (
-          <Card className="mt-4">
-            <SectionTitle title="Vừa giao" sub="Trợ lý đọc lại cho bạn và chờ bạn đồng ý trước khi tạo." />
-            <ul className="space-y-2">
-              {sent.map((s, i) => (
-                <li key={i} className="flex items-start gap-2.5 rounded-xl bg-zinc-50 px-3 py-2.5 text-[13px] dark:bg-zinc-800/60">
-                  <Icon name="spark" className="mt-0.5 h-4 w-4 shrink-0 text-ask-500" />
-                  <span className="text-zinc-700 dark:text-zinc-200">{s}</span>
-                  <Badge tone="violet" className="ml-auto shrink-0">AI đang chạy</Badge>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

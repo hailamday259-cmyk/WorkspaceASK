@@ -30,8 +30,10 @@ la('TỪ CHỐI pdf và nói cách khác', !nhanDuoc('a.pdf', 10).nhan
 la('từ chối docx kèm lời khuyên', !nhanDuoc('a.docx', 10).nhan
    && /\.txt/.test(nhanDuoc('a.docx', 10).vi_sao ?? ''))
 la('từ chối ảnh', !nhanDuoc('a.png', 10).nhan)
-la('từ chối xlsx và mách đổi sang csv',
-   /csv/.test(nhanDuoc('a.xlsx', 10).vi_sao ?? ''))
+// Trước đây app từ chối Excel và mách "lưu lại dạng .csv". Từ khi có
+// docExcel.ts thì đọc thẳng được, mỗi sheet một khối CSV — xem docExcel.test.
+la('NHẬN xlsx, không còn mách đổi sang csv', nhanDuoc('a.xlsx', 10).nhan === true)
+la('NHẬN xls', nhanDuoc('a.xls', 10).nhan === true)
 la('từ chối tệp rỗng', !nhanDuoc('a.txt', 0).nhan)
 la('từ chối tệp quá to', !nhanDuoc('a.txt', GIOI_HAN_BYTE + 1).nhan)
 la('nói rõ bao nhiêu MB khi quá to',

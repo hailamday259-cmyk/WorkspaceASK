@@ -96,3 +96,31 @@ export function cauChuaMo(loai: LoaiDrive): string {
     + 'Vào Drive, bấm Chia sẻ, đổi "Quyền truy cập chung" thành "Bất kỳ ai có đường liên kết" '
     + '(vai trò Người xem), rồi dán lại link. KHÔNG đọc được gì từ tài liệu này.'
 }
+
+/**
+ * Nhặt link Google Drive/Docs/Sheets nằm LẪN trong câu người dùng gõ.
+ *
+ * Người dùng dán thẳng link vào ô chat rồi bảo "đọc timeline trong link này".
+ * Trước đây app chỉ đọc link khi bấm nút "+ Google Drive", nên câu có link đi
+ * thẳng lên model, và model trả lời "tôi không đọc được link" — đúng, nhưng
+ * người dùng đọc câu đó thì tưởng app hỏng.
+ *
+ * Chỉ nhặt link Google. Link khác bỏ qua, để nguyên trong câu.
+ */
+export function timLinkTrongCau(cau: string): LinkDrive[] {
+  const ra: LinkDrive[] = []
+  const thay = new Set<string>()
+  // Cắt ở khoảng trắng và ở các dấu hay dính vào cuối link khi người ta dán.
+  for (const mau of cau.split(/[\s<>"']+/)) {
+    // Bỏ dấu dính hai đầu: người ta hay viết "(link)" hoặc "link." Không bỏ
+    // thì cái dấu đó làm link không khớp, và app lặng lẽ bỏ qua tài liệu.
+    const sach = mau.replace(/^[([{]+/, '').replace(/[.,;:)\]}]+$/, '')
+    if (!/^https?:\/\/(docs|drive)\.google\.com\//i.test(sach)) continue
+    const kq = docLink(sach)
+    if ('loi' in kq || kq.loai === 'thu_muc') continue
+    if (thay.has(kq.id)) continue
+    thay.add(kq.id)
+    ra.push(kq)
+  }
+  return ra
+}

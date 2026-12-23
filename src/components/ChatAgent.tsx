@@ -19,8 +19,9 @@ import type { KetQuaChayViec } from '../lib/queries'
 import { NHAN_CANH_BAO } from '../lib/lapLich'
 import { nhanNgay } from '../lib/ngay'
 import { Icon } from './generated/seodoUi'
-import { ghepCau, nhanDuoc, type TepDinhKem } from '../lib/tepDinhKem'
-import { cauChuaMo, docLink, NHAN_LOAI } from '../lib/driveLink'
+import { duoiTep, ghepCau, nhanDuoc, type TepDinhKem } from '../lib/tepDinhKem'
+import { docExcel, laExcel } from '../lib/docExcel'
+import { cauChuaMo, docLink, NHAN_LOAI, timLinkTrongCau, type LinkDrive } from '../lib/driveLink'
 import { coSupabase, db } from '../lib/supabase'
 import { thamSoHash } from '../lib/diaChi'
 import { coSo, docHeader } from '../lib/hanMuc'
@@ -52,7 +53,9 @@ const GOI_Y = [
   'tôi xin nghỉ thứ 5',
 ]
 
-export function ChatAgentView() {
+export function ChatAgentView(
+  { nhung = false, goiY = [] }: { nhung?: boolean; goiY?: string[] } = {},
+) {
   const { toi } = useAuth()
   const { chiXem } = quyen(toi?.vai_tro)
   const [luot, setLuot] = useState<Luot[]>([])
@@ -82,7 +85,12 @@ export function ChatAgentView() {
       const kq = nhanDuoc(f.name, f.size)
       if (!kq.nhan) { loi.push(`${f.name}: ${kq.vi_sao}`); continue }
       try {
-        const chu = await f.text()
+        // Excel không đọc bằng f.text() được — nó là tệp nén nhị phân. Phải
+        // lấy ArrayBuffer rồi đổi từng sheet thành CSV.
+        const chu = laExcel(duoiTep(f.name))
+          ? docExcel(await f.arrayBuffer()).chu
+          : await f.text()
+        if (!chu.trim()) { loi.push(`${f.name}: đọc được nhưng không có nội dung.`); continue }
         moi.push({ ten: f.name, chu, soChuGoc: chu.length })
       } catch (e) {
         loi.push(`${f.name}: không đọc được (${e instanceof Error ? e.message : 'lỗi lạ'})`)
@@ -107,6 +115,43 @@ export function ChatAgentView() {
    * trình duyệt gọi là bị chặn. Hàm doc-drive trên Supabase gọi hộ, và nó rào
    * tên miền ở từng chặng chuyển hướng.
    */
+  /**
+   * Đọc MỘT link Drive đã phân tích xong. Dùng chung cho nút "+ Google Drive"
+   * và cho link người dùng dán thẳng vào câu.
+   *
+   * Trả về tệp đọc được, hoặc câu lỗi. KHÔNG tự setTep: người gọi phải cầm
+   * được nội dung ngay trong lượt này. setTep là hàng đợi của React, giá trị
+   * mới KHÔNG có ngay — nếu hàm này tự set rồi gui() đọc biến tep, gui() sẽ
+   * lấy phải bản cũ và gửi lên model một câu rỗng ruột.
+   */
+  async function docMotLink(
+    kq: LinkDrive,
+  ): Promise<{ loi: string } | { tep: TepDinhKem }> {
+    try {
+      const ten = `${NHAN_LOAI[kq.loai]} ${kq.id.slice(0, 8)}.${kq.duoi}`
+      const { data, error } = await db().functions.invoke('doc-drive', {
+        body: { dia_chi: kq.diaChiTai, ten },
+      })
+      if (error) throw error
+      const d = data as { chu?: string; loi?: string; dai?: number }
+      // Google trả trang đăng nhập thay vì tài liệu — hàm bên kia bắt được.
+      // Nói thẳng, đừng để AI tóm tắt trang đăng nhập rồi nghe như đã đọc.
+      if (d.loi === 'chua_mo_quyen') return { loi: cauChuaMo(kq.loai) }
+      if (d.loi) return { loi: d.loi }
+      const chu = d.chu ?? ''
+      if (!chu.trim()) return { loi: 'Tài liệu tải về rỗng.' }
+      return { tep: { ten, chu, soChuGoc: d.dai ?? chu.length } }
+    } catch (e) {
+      // "Failed to send a request to the Edge Function" nghĩa là trình duyệt
+      // KHÔNG với tới hàm — câu hỏi chưa đi tới Google lần nào. Trước đây câu
+      // báo lỗi để nguyên tiếng Anh rồi nối thêm một lời đoán, nên người đọc
+      // dễ tưởng là vướng quyền Google và đi làm OAuth, trong khi bệnh thật
+      // chỉ là hàm chưa deploy.
+      return { loi: viCoHam(e, 'doc-drive',
+        maDuAn(import.meta.env.VITE_SUPABASE_URL as string | undefined)) }
+    }
+  }
+
   async function themDrive() {
     const kq = docLink(linkDrive)
     if ('loi' in kq) { setLoiTep([kq.loi]); return }
@@ -119,30 +164,11 @@ export function ChatAgentView() {
     setDangTaiDrive(true)
     setLoiTep([])
     try {
-      const ten = `${NHAN_LOAI[kq.loai]} ${kq.id.slice(0, 8)}.${kq.duoi}`
-      const { data, error } = await db().functions.invoke('doc-drive', {
-        body: { dia_chi: kq.diaChiTai, ten },
-      })
-      if (error) throw error
-      const d = data as { chu?: string; loi?: string; dai?: number }
-      // Google trả trang đăng nhập thay vì tài liệu — hàm bên kia bắt được.
-      // Nói thẳng, đừng để AI tóm tắt trang đăng nhập rồi nghe như đã đọc.
-      if (d.loi === 'chua_mo_quyen') { setLoiTep([cauChuaMo(kq.loai)]); return }
-      if (d.loi) { setLoiTep([d.loi]); return }
-      const chu = d.chu ?? ''
-      if (!chu.trim()) { setLoiTep(['Tài liệu tải về rỗng.']); return }
-      setTep((cu) => [...cu.filter((t) => t.ten !== ten),
-                      { ten, chu, soChuGoc: d.dai ?? chu.length }])
+      const kt = await docMotLink(kq)
+      if ('loi' in kt) { setLoiTep([kt.loi]); return }
+      setTep((cu) => [...cu.filter((t) => t.ten !== kt.tep.ten), kt.tep])
       setLinkDrive('')
       setHienDrive(false)
-    } catch (e) {
-      // "Failed to send a request to the Edge Function" nghĩa là trình duyệt
-      // KHÔNG với tới hàm — câu hỏi chưa đi tới Google lần nào. Trước đây câu
-      // báo lỗi để nguyên tiếng Anh rồi nối thêm một lời đoán, nên người đọc
-      // dễ tưởng là vướng quyền Google và đi làm OAuth, trong khi bệnh thật
-      // chỉ là hàm chưa deploy.
-      setLoiTep([viCoHam(e, 'doc-drive',
-        maDuAn(import.meta.env.VITE_SUPABASE_URL as string | undefined))])
     } finally {
       setDangTaiDrive(false)
     }
@@ -170,17 +196,39 @@ export function ChatAgentView() {
     const cau = (cauVao ?? nhap).trim()
     if (!cau || !toi || dangChay) return
     setNhap('')
+
+    // Link Drive dán thẳng trong câu: đọc hộ luôn, đừng bắt người ta bấm thêm
+    // nút. Trước đây câu có link đi thẳng lên model, model đáp "tôi không đọc
+    // được link" — đúng với model, nhưng người dùng đọc thì tưởng app hỏng.
+    const link = timLinkTrongCau(cau)
+    const themTuLink: TepDinhKem[] = []
+    if (link.length && coSupabase) {
+      setDangTaiDrive(true)
+      const loi: string[] = []
+      try {
+        for (const l of link) {
+          const kt = await docMotLink(l)
+          if ('loi' in kt) loi.push(kt.loi); else themTuLink.push(kt.tep)
+        }
+      } finally { setDangTaiDrive(false) }
+      // Đọc không nổi thì DỪNG, đừng gửi câu rỗng ruột lên model rồi để nó
+      // đoán bừa về một tài liệu nó chưa từng thấy.
+      if (loi.length) { setLoiTep(loi); return }
+    }
     // Hiện trong khung chat là CÂU của người dùng kèm tên tệp, chứ không đổ
     // cả nội dung tệp ra màn hình — gửi đi mới là bản đầy đủ.
-    const nhan = tep.length
-      ? `${cau}\n\n📎 ${tep.map((t) => t.ten).join(', ')}`
+    // Gộp tệp đính kèm sẵn với tệp vừa đọc từ link trong câu. KHÔNG đọc biến
+    // tep sau khi setTep — xem chú thích ở docMotLink.
+    const moiTep = [...tep, ...themTuLink]
+    const nhan = moiTep.length
+      ? `${cau}\n\n📎 ${moiTep.map((t) => t.ten).join(', ')}`
       : cau
-    const cauDayDu = ghepCau(tep, cau)
+    const cauDayDu = ghepCau(moiTep, cau)
     setTep([]); setLoiTep([])
     setLuot((x) => [...x, { ai: 'nguoi', chu: nhan }])
     setDangChay(true)
     try {
-      const hieu = await hieuCau(cauDayDu, tep.length > 0)
+      const hieu = await hieuCau(cauDayDu, moiTep.length > 0)
       // Ghi lại hạn mức đọc được từ chính lần gọi này. OpenAI không có đường
       // nào hỏi "còn bao nhiêu" mà không tốn thêm một lần gọi, nên đây là chỗ
       // duy nhất lấy được miễn phí. Ghi lặng lẽ: hỏng thì thôi, đừng làm hỏng
@@ -258,8 +306,12 @@ export function ChatAgentView() {
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pb-4">
+    // nhung = đặt trong Trang chủ: không chiếm hết chiều cao, và khung lời
+    // thoại tự co theo nội dung thay vì cuộn riêng.
+    <div className={nhung ? 'flex flex-col' : 'flex h-full flex-col'}>
+      <div className={nhung
+        ? 'space-y-4 pb-4'
+        : 'min-h-0 flex-1 space-y-4 overflow-y-auto pb-4'}>
         {luot.length === 0 && (
           <div className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
             <h2 className="text-[15px] font-semibold">Nói việc cần làm, bằng tiếng Việt bình thường</h2>
@@ -370,6 +422,19 @@ export function ChatAgentView() {
               Tài liệu phải mở quyền <b>Bất kỳ ai có đường liên kết</b> (Người xem).
               Tài liệu riêng tư thì Google không cho tải, và app sẽ báo chứ không đoán.
             </p>
+          </div>
+        )}
+
+        {/* Câu mẫu ở ngay trên ô nhập, và chỉ hiện khi chưa nói gì — gợi ý
+            cho người mới, nhưng không chắn đường khi đang làm việc. */}
+        {goiY.length > 0 && luot.length === 0 && (
+          <div className="mb-2 flex flex-wrap gap-2">
+            {goiY.map((g) => (
+              <button key={g} type="button" onClick={() => setNhap(g)}
+                className="rounded-full border border-zinc-200 px-3 py-1.5 text-[12px] text-zinc-600 transition hover:border-ask-300 hover:text-ask-700 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-ask-500/40 dark:hover:text-ask-300">
+                {g.length > 58 ? g.slice(0, 58) + '…' : g}
+              </button>
+            ))}
           </div>
         )}
 

@@ -27,6 +27,7 @@ import { useViecCuaToi } from "../../hooks/useDuLieu";
 import { XepLichView } from "../XepLich";
 import { ChatAgentView } from "../ChatAgent";
 import { NoiAIView } from "../NoiAIView";
+import { NhatKyView } from "../NhatKyView";
 import { GanttView } from "../Gantt";
 import { KaizenAIView } from "../KaizenAI";
 
@@ -120,7 +121,10 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
     // chỉ nằm ở "chat-495"/"chat-298", hai id phiên bịa sẵn, phải bấm trúng mới
     // tới. Nên ai bấm Chat rồi gõ cũng không thấy AI làm gì — vì chưa từng
     // chạm được vào chat thật.
-    chat: demo ? <ChatView /> : <ChatAgentView />,
+    // Chat THẬT đã chuyển lên Trang chủ — gõ câu, đính kèm tệp và xem trả
+    // lời cùng một chỗ, theo đúng yêu cầu. Tab này nay là nhật ký hoạt động
+    // của tài khoản đang đăng nhập.
+    chat: demo ? <ChatView /> : <NhatKyView />,
     "chat-ds": <ChatView />,
     "chat-495": demo ? <AgentChatView /> : <ChatAgentView />,
     "chat-298": demo ? <AgentChatView /> : <ChatAgentView />,
