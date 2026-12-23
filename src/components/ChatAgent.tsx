@@ -23,6 +23,7 @@ import { duoiTep, ghepCau, nhanDuoc, type TepDinhKem } from '../lib/tepDinhKem'
 import { docExcel, laExcel } from '../lib/docExcel'
 import { ghepChuan } from '../lib/ghepChuan'
 import { ghiNhanHong, ghiNhanNoi } from '../lib/trangThaiAgent'
+import { ChonModel } from './ChonModel'
 import { useChuan } from '../hooks/useDuLieu'
 import { cauChuaMo, docLink, NHAN_LOAI, timLinkTrongCau, type LinkDrive } from '../lib/driveLink'
 import { coSupabase, db } from '../lib/supabase'
@@ -72,6 +73,8 @@ export function ChatAgentView(
   // Skill người dùng chọn cho lượt này. Model sẽ làm theo tiêu chí trong đó.
   const [chonChuan, setChonChuan] = useState<string[]>([])
   const [hienChuan, setHienChuan] = useState(false)
+  // Model người dùng ép cho lượt chat. Rỗng = để hàm agent dùng mặc định của nó.
+  const [epMoHinh, setEpMoHinh] = useState('')
   const rChuan = useChuan()
   const [dangChay, setDangChay] = useState(false)
   const [dangGhi, setDangGhi] = useState<number | null>(null)
@@ -267,7 +270,7 @@ export function ChatAgentView(
     setLuot((x) => [...x, { ai: 'nguoi', chu: nhan }])
     setDangChay(true)
     try {
-      const hieu = await hieuCau(cauDayDu, moiTep.length > 0)
+      const hieu = await hieuCau(cauDayDu, moiTep.length > 0, epMoHinh)
       // Ghi lại hạn mức đọc được từ chính lần gọi này. OpenAI không có đường
       // nào hỏi "còn bao nhiêu" mà không tốn thêm một lần gọi, nên đây là chỗ
       // duy nhất lấy được miễn phí. Ghi lặng lẽ: hỏng thì thôi, đừng làm hỏng
@@ -528,6 +531,7 @@ export function ChatAgentView(
         )}
 
         <div className="mt-2 flex items-center gap-2">
+          <ChonModel chon={epMoHinh} doiChon={setEpMoHinh} />
           <button
             type="button"
             onClick={() => setHienChuan((v) => !v)}

@@ -95,10 +95,58 @@ async function hoiAskChat(
   }
 }
 
+/* --------------------------------------------------- Liệt kê model */
+
+/**
+ * Hỏi nhà cung cấp xem khoá này thấy những model nào.
+ *
+ * Trả NGUYÊN danh sách, không lọc. App lọc, vì app mới biết nó cần model để
+ * trò chuyện hay để làm gì khác — và danh sách model đổi liên tục, lọc cứng
+ * ở đây là mai lại thiếu.
+ *
+ * Khoá KHÔNG bao giờ nằm trong thứ trả về.
+ */
+async function lietKeModel(
+  ben: string, kClaude?: string, kOpenAI?: string,
+): Promise<Record<string, unknown>> {
+  if (ben === 'ask_chat') {
+    return {
+      ben, khong_liet_ke_duoc: true,
+      ly_do: 'Cổng ASK chat không có đường liệt kê model. Model do chính cổng đó chọn.',
+      data: [],
+    }
+  }
+
+  if (ben === 'claude') {
+    const r = await fetch('https://api.anthropic.com/v1/models?limit=100', {
+      headers: { 'x-api-key': kClaude ?? '', 'anthropic-version': '2023-06-01' },
+    })
+    const chu = await r.text()
+    if (!r.ok) throw new Error(`Anthropic trả ${r.status}: ${chu.slice(0, 300)}`)
+    return {
+      ben, mac_dinh: Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-opus-5-6',
+      ...JSON.parse(chu),
+    }
+  }
+
+  const diaChi = Deno.env.get('OPENAI_BASE_URL') ?? 'https://api.openai.com'
+  const r = await fetch(`${diaChi}/v1/models`, {
+    headers: { authorization: `Bearer ${kOpenAI ?? ''}` },
+  })
+  const chu = await r.text()
+  if (!r.ok) throw new Error(`OpenAI trả ${r.status}: ${chu.slice(0, 300)}`)
+  return {
+    ben, mac_dinh: Deno.env.get('OPENAI_MODEL') ?? 'gpt-4o-mini',
+    ...JSON.parse(chu),
+  }
+}
+
 /* ------------------------------------------------------------- Claude */
 
-async function hoiClaude(khoa: string, cau: string, nhacNho: string): Promise<KetQua> {
-  const moHinh = Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-opus-5-6'
+async function hoiClaude(
+  khoa: string, cau: string, nhacNho: string, ep = '',
+): Promise<KetQua> {
+  const moHinh = ep || Deno.env.get('ANTHROPIC_MODEL') || 'claude-opus-5-6'
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -139,8 +187,10 @@ async function hoiClaude(khoa: string, cau: string, nhacNho: string): Promise<Ke
 
 /* ------------------------------------------------------------- OpenAI */
 
-async function hoiOpenAI(khoa: string, cau: string, nhacNho: string): Promise<KetQua> {
-  const moHinh = Deno.env.get('OPENAI_MODEL') ?? 'gpt-4o-mini'
+async function hoiOpenAI(
+  khoa: string, cau: string, nhacNho: string, ep = '',
+): Promise<KetQua> {
+  const moHinh = ep || Deno.env.get('OPENAI_MODEL') || 'gpt-4o-mini'
   // Đọc OPENAI_BASE_URL như hàm lam-viec vẫn làm. Trước đây chỗ này ghi cứng
   // api.openai.com, nên ai dùng Azure OpenAI hay một cổng trung gian của công
   // ty thì đặt biến xong vẫn không đổi gì — mà cũng không có lỗi nào báo.
@@ -218,13 +268,32 @@ Deno.serve(async (req) => {
   }
 
   let cau = '', homNay = '', boiCanh: unknown = null
+  let lietKe = false, moHinhChon = ''
   try {
     const b = await req.json()
     cau = typeof b.cau === 'string' ? b.cau.trim() : ''
     homNay = typeof b.hom_nay === 'string' ? b.hom_nay : ''
     boiCanh = b.boi_canh ?? null
+    lietKe = b.liet_ke_model === true
+    moHinhChon = typeof b.mo_hinh === 'string' ? b.mo_hinh.trim() : ''
   } catch {
     return json({ loi: 'Thân yêu cầu không phải JSON hợp lệ.' }, 400)
+  }
+
+  // Liệt kê model mà CHÍNH khoá đang gán vào app nhìn thấy. Trình duyệt không
+  // giữ khoá, nên chỉ hàm này hỏi nhà cung cấp được. Trả về nguyên danh sách,
+  // không lọc ở đây: phía app mới biết nó đang cần model để làm gì.
+  if (lietKe) {
+    try {
+      return json(await lietKeModel(ben, kClaude, kOpenAI))
+    } catch (e) {
+      return json({ loi: e instanceof Error ? e.message : String(e) }, 502)
+    }
+  }
+
+  // Tên model dài bất thường thì chặn ngay, đừng chuyển tiếp cho nhà cung cấp.
+  if (moHinhChon.length > 200) {
+    return json({ loi: 'Tên model quá dài.' }, 400)
   }
 
   if (!cau) return json({ loi: 'Thiếu câu cần hiểu.' }, 400)
@@ -250,8 +319,8 @@ Deno.serve(async (req) => {
       ben === 'ask_chat'
         ? await hoiAskChat(gocChat!, mkChat!, cau, nhacNho)
         : ben === 'claude'
-          ? await hoiClaude(kClaude!, cau, nhacNho)
-          : await hoiOpenAI(kOpenAI!, cau, nhacNho)
+          ? await hoiClaude(kClaude!, cau, nhacNho, moHinhChon)
+          : await hoiOpenAI(kOpenAI!, cau, nhacNho, moHinhChon)
 
     const d = kq.tho as { tom_tat?: unknown; y_dinh?: unknown }
     return json({

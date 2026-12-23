@@ -832,3 +832,31 @@ export async function layNoiDungChuan(dsMa: string[]): Promise<
   if (error) throw error
   return (data ?? []) as { ma: string; ten: string; noi_dung: string }[]
 }
+
+/* ------------------------------------------------- Danh sách model AI */
+
+/**
+ * Hỏi hàm agent xem khoá API đang gán vào app nhìn thấy những model nào.
+ *
+ * Trình duyệt KHÔNG giữ khoá — khoá nằm trong secret của Supabase — nên chỉ
+ * hàm agent hỏi nhà cung cấp được. Đây chỉ là đường nhờ nó hỏi hộ.
+ *
+ * Cần hàm agent đã deploy bản mới. Chưa deploy thì lỗi nói rõ như vậy, chứ
+ * không hiện một ô chọn trống để người dùng ngồi đoán.
+ */
+export async function layDanhSachModel(): Promise<{
+  ben: string; macDinh: string | null; tho: unknown; khongLietKeDuoc: boolean; lyDo: string | null
+}> {
+  const { data, error } = await db().functions.invoke('agent', {
+    body: { liet_ke_model: true },
+  })
+  if (error) throw new Error(await doLoiHam(error))
+  const d = (data ?? {}) as Record<string, unknown>
+  return {
+    ben: typeof d.ben === 'string' ? d.ben : '',
+    macDinh: typeof d.mac_dinh === 'string' ? d.mac_dinh : null,
+    tho: d,
+    khongLietKeDuoc: d.khong_liet_ke_duoc === true,
+    lyDo: typeof d.ly_do === 'string' ? d.ly_do : null,
+  }
+}

@@ -63,7 +63,7 @@ export async function khopViecDeGiao(y: YDinhGiaoAi): Promise<GiaoAiCanChay | nu
  * giao diện hiện cho người dùng biết câu được hiểu bằng cách nào.
  */
 export async function hieuCau(
-  cau: string, coTep = false,
+  cau: string, coTep = false, epMoHinh = '',
 ): Promise<KetQuaHieu & { canhBao?: string }> {
   const nay = homNay()
   const duPhong = () => docCau(cau, nay, coTep)
@@ -73,7 +73,9 @@ export async function hieuCau(
   try {
     const s = db()
     const { data, error } = await s.functions.invoke('agent', {
-      body: { cau, hom_nay: nay },
+      // epMoHinh rỗng thì hàm agent dùng model mặc định của nó. Không gửi
+      // chuỗi rỗng lên, kẻo nhà cung cấp hiểu là tên model rỗng.
+      body: { cau, hom_nay: nay, ...(epMoHinh ? { mo_hinh: epMoHinh } : {}) },
     })
     // supabase-js gói lỗi HTTP thành một câu duy nhất: "Edge Function returned
     // a non-2xx status code". 404 (chưa deploy) và 503 (deploy rồi nhưng thiếu
