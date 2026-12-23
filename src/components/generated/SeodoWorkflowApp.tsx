@@ -114,7 +114,13 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
 
   const VIEWS: Record<string, React.ReactNode> = {
     "trang-chu": <HomeView go={go} explain={explain} onToggleExplain={() => setExplain((e) => !e)} />,
-    chat: <ChatView />,
+    // Nút "Chat" ở thanh bên TRƯỚC ĐÂY mở ChatView — màn danh sách phiên của
+    // bản mẫu, có dòng "Máy agent: chưa nối" và không có ô nhập nào. Chat thật
+    // chỉ nằm ở "chat-495"/"chat-298", hai id phiên bịa sẵn, phải bấm trúng mới
+    // tới. Nên ai bấm Chat rồi gõ cũng không thấy AI làm gì — vì chưa từng
+    // chạm được vào chat thật.
+    chat: demo ? <ChatView /> : <ChatAgentView />,
+    "chat-ds": <ChatView />,
     "chat-495": demo ? <AgentChatView /> : <ChatAgentView />,
     "chat-298": demo ? <AgentChatView /> : <ChatAgentView />,
     "viec-cua-toi": <MyTasksView />,

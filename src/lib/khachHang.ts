@@ -117,3 +117,31 @@ export function raCsv(ds: KhachHang[], nguoi: Nguoi[] = []): string {
   // \ufeff để Excel nhận ra UTF-8; thiếu nó thì tiếng Việt ra ký tự lạ.
   return '\ufeff' + [dau, ...dong].map((d) => d.map(oCsv).join(',')).join('\r\n')
 }
+
+export interface TienDoSetup { phanTram: number; conLai: number; tong: number }
+
+/**
+ * Tiến độ setup THẬT: bao nhiêu mục hồ sơ của mọi dự án đã được duyệt.
+ *
+ * Thanh ở Trang chủ trước đây ghi cứng "17% · còn 5 việc" — một con số bịa,
+ * không đổi dù có bao nhiêu dự án hay đã duyệt bao nhiêu mục. Nhìn như số
+ * thật nên không ai nghĩ để mà nghi.
+ *
+ * Chưa có dự án nào thì trả null, chứ không ghi 0% — 0% đọc ra thành "đã mở
+ * ra mà chưa làm gì", còn sự thật là chưa có gì để làm.
+ */
+export function tienDoSetup(
+  duAn: DuAn[], hoSo: HoSoDuAn[], soMuc: number,
+): TienDoSetup | null {
+  if (duAn.length === 0 || soMuc === 0) return null
+  const trong = new Set(duAn.map((d) => d.id))
+  const tong = soMuc * duAn.length
+  const daDuyet = hoSo.filter(
+    (h) => trong.has(h.du_an_id) && h.trang_thai === 'da_duyet',
+  ).length
+  return {
+    phanTram: Math.round((daDuyet / tong) * 100),
+    conLai: tong - daDuyet,
+    tong,
+  }
+}

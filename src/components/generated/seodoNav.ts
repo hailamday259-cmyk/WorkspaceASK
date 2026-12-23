@@ -19,7 +19,7 @@ export const NAV_MAIN: NavItem[] = [
 
 export const RECENT_CHATS = [
   { id: "chat-495", code: "#495", title: "# KẾ HOẠCH CÔNG VIỆC TUẦN — 4 DỰ ÁN SEO", waiting: true },
-  { id: "chat-298", code: "#298", title: 't cần viết bài cho từ khóa chính "how hoodies are made" cho dự án Dugarco', waiting: true },
+  { id: "chat-298", code: "#298", title: 't cần viết bài cho từ khóa chính "how hoodies are made" cho dự án Dự án C', waiting: true },
 ];
 
 export const BREADCRUMB: Record<string, string[]> = {
@@ -140,7 +140,7 @@ export const CHAT_THREAD: ChatBlock[] = [
     time: "15/12 10:49",
     label: "Hỏi bạn",
     paras: [
-      "Em chưa thể tạo 15 việc của kế hoạch tuần này vì danh sách dự án em xem được đang trống, nên chưa gắn được vào Dự án A, Dakhien, Dugarco, Dự án D.",
+      "Em chưa thể tạo 15 việc của kế hoạch tuần này vì danh sách dự án em xem được đang trống, nên chưa gắn được vào Dự án A, Dự án B, Dự án C, Dự án D.",
       "Anh chọn giúp em: (1) tạo hết trên bảng Công việc chung của công ty, ghi rõ tên dự án trong tên việc, hay (2) anh thêm em vào 4 dự án trước rồi em tạo đúng từng dự án?",
     ],
   },
@@ -162,7 +162,7 @@ export const CHAT_THREAD: ChatBlock[] = [
     model: "Sonnet 5.5",
     time: "15/12 11:29",
     paras: [
-      "Em đã dời cả 15 việc về tuần này. Việc T2 và T3 của Dự án D, Dugarco, Dakhien dồn vào hôm nay, từ 15/12 đến 19/12.",
+      "Em đã dời cả 15 việc về tuần này. Việc T2 và T3 của Dự án D, Dự án C, Dự án B dồn vào hôm nay, từ 15/12 đến 19/12.",
     ],
     table: {
       head: ["Dự án", "Việc", "Hạn mới"],

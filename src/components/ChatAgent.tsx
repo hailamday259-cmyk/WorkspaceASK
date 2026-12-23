@@ -19,6 +19,8 @@ import type { KetQuaChayViec } from '../lib/queries'
 import { NHAN_CANH_BAO } from '../lib/lapLich'
 import { nhanNgay } from '../lib/ngay'
 import { Icon } from './generated/seodoUi'
+import { ghepCau, nhanDuoc, type TepDinhKem } from '../lib/tepDinhKem'
+import { thamSoHash } from '../lib/diaChi'
 import { NHAN_BEN, TienTrinhChay } from './TienTrinhChay'
 
 type Luot =
@@ -52,20 +54,71 @@ export function ChatAgentView() {
   const [nhap, setNhap] = useState('')
   const [dangChay, setDangChay] = useState(false)
   const [dangGhi, setDangGhi] = useState<number | null>(null)
+  const [tep, setTep] = useState<TepDinhKem[]>([])
+  const [loiTep, setLoiTep] = useState<string[]>([])
+  const oTep = useRef<HTMLInputElement>(null)
   const cuoi = useRef<HTMLDivElement>(null)
+
+  /**
+   * Đọc tệp ngay trên trình duyệt rồi ghép vào câu hỏi dưới dạng chữ.
+   *
+   * Dịch vụ chat trên Railway không có đường nhận tệp — chỉ /api/chat và
+   * /api/lessons, cả hai nhận JSON. Đọc ở đây thì chạy với mọi bên, vì rốt
+   * cuộc chỉ là chữ trong câu hỏi.
+   */
+  async function themTep(ds: FileList | null) {
+    if (!ds || ds.length === 0) return
+    const loi: string[] = []
+    const moi: TepDinhKem[] = []
+    for (const f of Array.from(ds)) {
+      const kq = nhanDuoc(f.name, f.size)
+      if (!kq.nhan) { loi.push(`${f.name}: ${kq.vi_sao}`); continue }
+      try {
+        const chu = await f.text()
+        moi.push({ ten: f.name, chu, soChuGoc: chu.length })
+      } catch (e) {
+        loi.push(`${f.name}: không đọc được (${e instanceof Error ? e.message : 'lỗi lạ'})`)
+      }
+    }
+    // Trùng tên thì thay bản cũ, đừng gửi hai lần cùng một tệp.
+    setTep((cu) => [...cu.filter((t) => !moi.some((m) => m.ten === t.ten)), ...moi])
+    setLoiTep(loi)
+    if (oTep.current) oTep.current.value = ''
+  }
 
   useEffect(() => {
     cuoi.current?.scrollIntoView({ behavior: 'smooth' })
   }, [luot, dangChay])
 
+  // Ô chat ở Trang chủ chuyển câu sang đây bằng #/chat?hoi=... rồi gửi luôn.
+  // Trước đây ô đó chỉ xoá chữ đi chứ không gọi ai, nên gõ xong không thấy gì.
+  const daGuiSan = useRef(false)
+  useEffect(() => {
+    if (daGuiSan.current || !toi) return
+    const hoi = thamSoHash('hoi')
+    if (!hoi) return
+    daGuiSan.current = true
+    // Xoá khỏi địa chỉ, không thì F5 là gửi lại lần nữa.
+    window.history.replaceState(null, '', '#/chat')
+    void gui(hoi)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toi])
+
   async function gui(cauVao?: string) {
     const cau = (cauVao ?? nhap).trim()
     if (!cau || !toi || dangChay) return
     setNhap('')
-    setLuot((x) => [...x, { ai: 'nguoi', chu: cau }])
+    // Hiện trong khung chat là CÂU của người dùng kèm tên tệp, chứ không đổ
+    // cả nội dung tệp ra màn hình — gửi đi mới là bản đầy đủ.
+    const nhan = tep.length
+      ? `${cau}\n\n📎 ${tep.map((t) => t.ten).join(', ')}`
+      : cau
+    const cauDayDu = ghepCau(tep, cau)
+    setTep([]); setLoiTep([])
+    setLuot((x) => [...x, { ai: 'nguoi', chu: nhan }])
     setDangChay(true)
     try {
-      const hieu = await hieuCau(cau)
+      const hieu = await hieuCau(cauDayDu)
       const kq = await chayYDinh(hieu, toi.id)
       setLuot((x) => [...x, { ai: 'agent', chu: kq.tomTat, kq }])
     } catch (e) {
@@ -193,7 +246,42 @@ export function ChatAgentView() {
           placeholder="Ví dụ: viết 3 bài cho dự án A trước thứ 6"
           className="w-full resize-none rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-[13.5px] outline-none transition focus:border-ask-400 focus:ring-2 focus:ring-ask-100 dark:border-zinc-700 dark:bg-zinc-900"
         />
-        <div className="mt-2 flex items-center">
+        {(tep.length > 0 || loiTep.length > 0) && (
+          <div className="mt-2 space-y-1.5">
+            {tep.map((t) => (
+              <div key={t.ten}
+                className="flex items-center gap-2 rounded-lg bg-zinc-100 px-2.5 py-1.5 text-[12px] dark:bg-zinc-800">
+                <Icon name="folder" className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                <span className="truncate text-zinc-700 dark:text-zinc-200">{t.ten}</span>
+                <span className="shrink-0 text-zinc-400">
+                  {t.soChuGoc.toLocaleString('vi-VN')} ký tự
+                </span>
+                <button type="button" aria-label={`Bỏ ${t.ten}`}
+                  onClick={() => setTep((cu) => cu.filter((x) => x.ten !== t.ten))}
+                  className="ml-auto shrink-0 rounded px-1.5 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-700">
+                  ✕
+                </button>
+              </div>
+            ))}
+            {/* Tệp không nhận được thì nói THẲNG ra và mách cách khác. Nuốt
+                lặng lẽ thì người dùng tưởng AI đã đọc rồi mới trả lời. */}
+            {loiTep.map((l) => (
+              <p key={l} className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-[12px] text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+                {l}
+              </p>
+            ))}
+          </div>
+        )}
+
+        <div className="mt-2 flex items-center gap-2">
+          <input ref={oTep} type="file" multiple hidden
+            aria-label="Chọn tệp đính kèm"
+            onChange={(e) => void themTep(e.target.files)} />
+          <button type="button" onClick={() => oTep.current?.click()}
+            title="Đính kèm tệp chữ: txt, md, csv, json, html… PDF và Word thì dán nội dung vào ô chat."
+            className="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[12px] font-medium text-zinc-600 transition hover:border-zinc-300 dark:border-zinc-700 dark:text-zinc-300">
+            + Tệp
+          </button>
           <p className="text-[11.5px] text-zinc-400">
             Agent không tự ghi gì. Bạn xác nhận, rồi quản lý duyệt.
           </p>

@@ -2,8 +2,10 @@ import { useMemo, useState } from "react";
 import { Badge, Card, Empty, Icon, PageHead, Progress, SectionTitle, Select, Stat, Tabs } from "./seodoUi";
 import { MY_TASKS, SESSIONS } from "./seodoData";
 import { useAuth } from "../../lib/auth";
-import { useDinhMuc, useDuAn, usePhienChat, useViec, useViecCuaToi } from "../../hooks/useDuLieu";
+import { useDinhMuc, useDuAn, useHoSoTatCa, useMucHoSo, usePhienChat, useViec, useViecCuaToi } from "../../hooks/useDuLieu";
 import { demViec, phongTheoNhom } from "../../lib/ganDuLieu";
+import { tienDoSetup } from "../../lib/khachHang";
+import { duongDan } from "../../lib/diaChi";
 import { DangTai, Loi } from "../TrangThai";
 import { NopBai } from "../NopBai";
 import * as Q from "../../lib/queries";
@@ -35,6 +37,13 @@ export function HomeView({
   const rViec = useViec();
   const rDuAn = useDuAn();
   const rDinhMuc = useDinhMuc();
+  const rHoSo = useHoSoTatCa();
+  const rMuc = useMucHoSo();
+  // Thanh này trước đây ghi cứng "17% · còn 5 việc" — số bịa, không đổi dù có
+  // bao nhiêu dự án hay đã duyệt bao nhiêu mục. Giờ đếm từ bảng hồ sơ.
+  const tienDo = tienDoSetup(
+    rDuAn.duLieu ?? [], rHoSo.duLieu ?? [], (rMuc.duLieu ?? []).length,
+  );
   const homNay = new Date().toISOString().slice(0, 10);
   const viecThat = rViec.duLieu ?? [];
   const dem = demViec(viecThat, homNay);
@@ -54,10 +63,23 @@ export function HomeView({
     "Lập báo cáo SEO tháng 12 gửi khách DA-B",
   ];
 
+  /**
+   * Chuyển câu sang màn Chat rồi gửi luôn ở đó.
+   *
+   * Bản cũ chỉ nhét câu vào một mảng trong bộ nhớ rồi xoá ô đi: không gọi AI,
+   * không tạo việc, không có tiến trình nào. Gõ xong thấy ô trống nên tưởng
+   * đã gửi, mà thật ra không có gì xảy ra cả.
+   *
+   * Không dựng lại bộ chat ở đây: màn Chat đã có đủ hiểu câu, xác nhận, chạy
+   * việc và hiện tiến trình từng bước. Hai bộ chat song song là hai chỗ phải
+   * sửa, rồi lệch nhau.
+   */
   function send() {
-    if (!msg.trim()) return;
-    setSent((s) => [msg.trim(), ...s]);
+    const cau = msg.trim();
+    if (!cau) return;
+    setSent((s) => [cau, ...s]);
     setMsg("");
+    window.location.hash = duongDan("chat", { hoi: cau });
   }
 
   return (
@@ -69,11 +91,20 @@ export function HomeView({
         <Icon name="route" className="h-5 w-5 shrink-0 text-gold-600 dark:text-gold-400" />
         <div className="min-w-0 flex-1">
           <div className="text-[13px] font-medium text-gold-900 dark:text-gold-200">
-            Lộ trình setup: <span className="tabular-nums">17%</span> · còn 5 việc
+            {tienDo ? (
+              <>
+                Lộ trình setup: <span className="tabular-nums">{tienDo.phanTram}%</span>
+                {" · còn "}{tienDo.conLai}/{tienDo.tong} mục hồ sơ chưa duyệt
+              </>
+            ) : (
+              "Lộ trình setup: chưa có dự án nào để điền hồ sơ"
+            )}
           </div>
-          <div className="mt-1.5 max-w-sm">
-            <Progress value={17} tone="amber" />
-          </div>
+          {tienDo && (
+            <div className="mt-1.5 max-w-sm">
+              <Progress value={tienDo.phanTram} tone="amber" />
+            </div>
+          )}
         </div>
         <span className="hidden shrink-0 text-[13px] font-medium text-gold-700 dark:text-gold-300 sm:inline">
           Xem việc còn thiếu →
@@ -125,7 +156,13 @@ export function HomeView({
             className="w-full resize-none bg-transparent px-5 pt-5 text-[15px] leading-relaxed text-zinc-800 outline-none placeholder:text-zinc-400 dark:text-zinc-100 dark:placeholder:text-zinc-600"
           />
           <div className="flex flex-wrap items-center gap-2 border-t border-zinc-100 px-3 py-2.5 dark:border-zinc-800">
-            <button className="rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Thêm tệp">
+            {/* Đính kèm tệp nằm ở màn Chat, nơi đọc được tệp và hiện tên ra.
+                Bản mẫu để nút này không làm gì, bấm vào không có phản hồi. */}
+            <button
+              type="button"
+              onClick={() => { window.location.hash = duongDan("chat", { hoi: msg.trim() || undefined }); }}
+              title="Đính kèm tệp ở màn Chat"
+              className="rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Thêm tệp">
               <Icon name="plus" />
             </button>
             <button className="rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Nói thay gõ">
@@ -134,9 +171,9 @@ export function HomeView({
             <Select value={project} onChange={setProject} options={PROJECT_OPTIONS} />
             <Select value={model} onChange={setModel} options={["Model mặc định", "Opus 5.5", "Sonnet 5.5", "Haiku 5.5"]} />
             <Select value={agent} onChange={setAgent} options={AGENT_OPTIONS} className="hidden md:block" />
-            <span className="ml-auto hidden items-center gap-1.5 rounded-lg bg-zinc-100 px-2.5 py-1.5 text-[12px] font-medium tabular-nums text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400 lg:inline-flex">
-              <Icon name="clock" className="h-3.5 w-3.5" /> 5 giờ 41% · tuần 26%
-            </span>
+            {/* Bản mẫu có đồng hồ "5 giờ 41% · tuần 26%" — hạn mức dùng model.
+                Không bảng nào ghi số giờ đã tiêu, nên con số đó là bịa. Bỏ hẳn
+                còn hơn để một cái đồng hồ chạy số giả. */}
             <button
               onClick={send}
               disabled={!msg.trim()}

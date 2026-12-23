@@ -9,6 +9,7 @@
 import { db, coSupabase } from '../supabase'
 import type { Nguoi, DuAn, Viec } from '../database.types'
 import { docCau } from './docTiengViet'
+import { viCo } from './viCo'
 import { locTheoTen } from './khopTen'
 import { kiemYDinh, type KetQuaHieu, type YDinhGiaoAi, type YDinhTaoViec } from './yDinh'
 import { lapLich, taoDeXuatTuLich, type KetQuaLap } from '../lapLich'
@@ -84,16 +85,16 @@ export async function hieuCau(cau: string): Promise<KetQuaHieu & { canhBao?: str
       nguon: 'llm',
       ben: d.ben,
     }
-  } catch {
-    // Chưa cấu hình khoá, mất mạng, hết hạn mức — đều lui về luật, và nói rõ.
-    return {
-      ...duPhong(),
-      canhBao:
-        'Chưa cấu hình khoá API nên câu được đọc bằng bộ luật, chỉ hiểu các mẫu ' +
-        'thường gặp. Chạy ./supabase/dat-khoa.sh để chèn khoá.',
-    }
+  } catch (e) {
+    // Lui về luật, và NÓI ĐÚNG LỖI THẬT. Bản cũ lỗi gì cũng ghi "chưa cấu hình
+    // khoá API": hàm agent chưa deploy, mất mạng, hết hạn mức, CORS — tất cả
+    // đều hiện một câu đó. Người đọc đi chèn khoá, chèn xong vẫn y nguyên, mà
+    // không biết là mình chữa nhầm bệnh.
+    return { ...duPhong(), canhBao: viCo(e) }
   }
 }
+
+
 
 /* ------------------------------------------------------- khớp tên với DB */
 
