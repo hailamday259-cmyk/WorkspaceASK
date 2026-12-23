@@ -39,6 +39,26 @@ export const TRONG: CauHinhNoi = {
 
 export interface LoiNoi { truong: string; cau: string }
 
+/**
+ * Moi mã dự án Supabase ra từ địa chỉ app đang gọi.
+ *
+ * Để ghim mọi lệnh vào ĐÚNG dự án app đang dùng. Không ghim thì lệnh chạy
+ * trên dự án mà máy đang "link" — và link sang dự án khác là lỗi im lặng
+ * nhất: deploy báo thành công, secret đặt xong, mà app vẫn không thấy hàm
+ * đâu, vì nó gọi sang dự án kia.
+ *
+ * Tên miền riêng hoặc Supabase tự dựng thì không moi được mã — trả null, và
+ * lệnh bỏ cờ ghim thay vì đoán một mã sai.
+ */
+export function maDuAn(url: string | undefined): string | null {
+  if (!url) return null
+  try {
+    const h = new URL(url).hostname
+    const m = /^([a-z]{20})\.supabase\.(co|in|red)$/.exec(h)
+    return m ? m[1] : null
+  } catch { return null }
+}
+
 /** Địa chỉ phải là https, và không được trỏ vào máy nội bộ. */
 export function soatUrl(u: string): string | null {
   if (!u.trim()) return null
@@ -89,25 +109,32 @@ export function cheKhoa(k: string): string {
  * HIỆN LÊN MÀN HÌNH, vì khoá hiện nguyên vẹn là ai đứng sau lưng cũng đọc
  * được, và ảnh chụp màn hình thì đi khắp nơi.
  */
-export function lenhDatSecret(c: CauHinhNoi, thatSu = false): string[] {
+export function lenhDatSecret(
+  c: CauHinhNoi, thatSu = false, ma: string | null = null,
+): string[] {
   const k = (gt: string) => (thatSu ? gt.trim() : cheKhoa(gt))
-  const d: string[] = [`npx supabase secrets set NHA_CUNG_CAP=${c.nha}`]
+  // Ghim vào đúng dự án app đang gọi. Cờ của Supabase CLI là --remote, không
+  // phải --project-ref (đã soát bằng `supabase functions deploy --help`).
+  const ghim = ma ? ` --remote=${ma}` : ''
+  const d: string[] = [`npx supabase secrets set NHA_CUNG_CAP=${c.nha}${ghim}`]
   if (c.nha === 'claude' && c.khoa.trim())
-    d.push(`npx supabase secrets set ANTHROPIC_API_KEY=${k(c.khoa)}`)
+    d.push(`npx supabase secrets set ANTHROPIC_API_KEY=${k(c.khoa)}${ghim}`)
   if (c.nha === 'openai' && c.khoa.trim())
-    d.push(`npx supabase secrets set OPENAI_API_KEY=${k(c.khoa)}`)
+    d.push(`npx supabase secrets set OPENAI_API_KEY=${k(c.khoa)}${ghim}`)
   if (c.nha === 'openai' && c.moHinh.trim())
-    d.push(`npx supabase secrets set OPENAI_MODEL=${c.moHinh.trim()}`)
+    d.push(`npx supabase secrets set OPENAI_MODEL=${c.moHinh.trim()}${ghim}`)
   if (c.nha === 'openai' && c.gocRieng.trim())
-    d.push(`npx supabase secrets set OPENAI_BASE_URL=${c.gocRieng.trim()}`)
+    d.push(`npx supabase secrets set OPENAI_BASE_URL=${c.gocRieng.trim()}${ghim}`)
   if (c.nha === 'ask_chat') {
     if (c.chatUrl.trim())
-      d.push(`npx supabase secrets set ASK_CHAT_URL=${c.chatUrl.trim()}`)
+      d.push(`npx supabase secrets set ASK_CHAT_URL=${c.chatUrl.trim()}${ghim}`)
     if (c.chatMatKhau.trim())
-      d.push(`npx supabase secrets set ASK_CHAT_MAT_KHAU=${k(c.chatMatKhau)}`)
+      d.push(`npx supabase secrets set ASK_CHAT_MAT_KHAU=${k(c.chatMatKhau)}${ghim}`)
   }
   if (c.boChayUrl.trim())
-    d.push(`npx supabase secrets set BO_CHAY_URL=${c.boChayUrl.trim()}`)
-  d.push('npx supabase functions deploy agent')
+    d.push(`npx supabase secrets set BO_CHAY_URL=${c.boChayUrl.trim()}${ghim}`)
+  // --use-api để Supabase tự gói hàm trên máy chủ: máy anh không chạy Docker
+  // thì không có cờ này là hỏng.
+  d.push(`npx supabase functions deploy agent --use-api${ghim}`)
   return d
 }

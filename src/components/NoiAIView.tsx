@@ -15,7 +15,7 @@ import { useState } from 'react'
 import { quyen, useAuth } from '../lib/auth'
 import { hieuCau } from '../lib/agent/chay'
 import {
-  cheKhoa, lenhDatSecret, NHAN_NHA, soatNoi, TRONG,
+  cheKhoa, lenhDatSecret, maDuAn, NHAN_NHA, soatNoi, TRONG,
   type CauHinhNoi, type NhaCungCap,
 } from '../lib/noiAI'
 import { Card, Icon, PageHead } from './generated/seodoUi'
@@ -63,8 +63,12 @@ export function NoiAIView() {
   const loiCua = (t: string) => (daGui ? loi.find((l) => l.truong === t)?.cau : undefined)
   const laQuanTri = quyen(toi?.vai_tro).laQuanTri
 
-  const lenhHien = lenhDatSecret(c).join('\n')
-  const lenhThat = lenhDatSecret(c, true).join('\n')
+  // App biết nó đang gọi dự án Supabase nào, nên ghim luôn mọi lệnh vào dự án
+  // đó. Deploy nhầm dự án là lỗi im lặng nhất: lệnh báo thành công, mà app vẫn
+  // không thấy hàm đâu.
+  const ma = maDuAn(import.meta.env.VITE_SUPABASE_URL as string | undefined)
+  const lenhHien = lenhDatSecret(c, false, ma).join('\n')
+  const lenhThat = lenhDatSecret(c, true, ma).join('\n')
 
   async function chep() {
     if (loi.length) { setDaGui(true); return }
@@ -203,14 +207,29 @@ export function NoiAIView() {
               Lệnh để dán
             </h3>
             <p className="mt-1 text-[12.5px] leading-relaxed text-zinc-500 dark:text-zinc-400">
-              Mở cửa sổ dòng lệnh ở thư mục dự án rồi dán. Khoá hiện dưới đây bị che
-              — bấm Chép mới lấy bản thật.
+              Mở cửa sổ dòng lệnh <b>ở thư mục chứa repo</b> rồi dán. Khoá hiện dưới
+              đây bị che — bấm Chép mới lấy bản thật.
             </p>
           </div>
 
           <pre className="overflow-x-auto rounded-lg bg-zinc-900 px-3 py-3 text-[12px] leading-relaxed text-zinc-100">
             {lenhHien}
           </pre>
+
+          {ma ? (
+            <p className="text-[12px] text-zinc-500 dark:text-zinc-400">
+              Lệnh đã ghim vào dự án <code>{ma}</code> — đúng dự án app này đang
+              gọi, nên không deploy nhầm sang dự án khác được.
+            </p>
+          ) : (
+            /* Không moi được mã thì nói ra, chứ đừng im lặng bỏ cờ ghim: im
+               lặng thì người dùng tưởng đã ghim rồi. */
+            <p className="text-[12px] text-amber-700 dark:text-amber-400">
+              Chưa đọc được mã dự án từ địa chỉ Supabase, nên lệnh không ghim dự
+              án. Kiểm xem máy đang nối đúng dự án chưa:{" "}
+              <code>npx supabase projects list</code>.
+            </p>
+          )}
 
           <div className="flex flex-wrap items-center gap-2">
             <button

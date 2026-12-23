@@ -43,24 +43,27 @@ Supabase thật là hỏng phần xác thực.
 Chat chỉ gọi được model khi hàm `agent` đã nằm trên Supabase. Chưa deploy thì
 app lui về bộ luật, chỉ hiểu vài mẫu câu quen.
 
-Dùng OpenAI:
+Dùng OpenAI. **Ghim `--remote` vào đúng mã dự án app đang gọi** — xem mục
+"Coi chừng deploy nhầm dự án" bên dưới:
 
 ```bash
-npx supabase secrets set OPENAI_API_KEY=sk-proj-...
+npx supabase secrets set OPENAI_API_KEY=sk-proj-... --remote=hqrglhgilnhfjtytquav
 ```
 
 ```bash
-npx supabase secrets set NHA_CUNG_CAP=openai
+npx supabase secrets set NHA_CUNG_CAP=openai --remote=hqrglhgilnhfjtytquav
 ```
 
 Hai biến không bắt buộc: `OPENAI_MODEL` (bỏ trống thì `gpt-4o-mini`) và
 `OPENAI_BASE_URL` (chỉ cần khi dùng Azure OpenAI hoặc cổng trung gian).
 
 ```bash
-npx supabase functions deploy agent
+npx supabase functions deploy agent --use-api --remote=hqrglhgilnhfjtytquav
 ```
 
-Màn **Máy agent** trong app dựng sẵn đúng mấy lệnh này từ những gì anh gõ,
+`--use-api` để Supabase tự gói hàm trên máy chủ, khỏi cần Docker dưới máy.
+
+Màn **Máy agent** trong app dựng sẵn đúng mấy lệnh này, đã ghim sẵn mã dự án từ những gì anh gõ,
 rồi có nút **Thử kết nối** gọi thật hàm agent.
 
 ### Lỗi "no such file or directory: supabase/functions/agent/index.ts"
@@ -100,11 +103,15 @@ Xem app đang trỏ vào đâu:
 npx supabase projects list
 ```
 
-Sai thì nối lại:
+Cờ ghim dự án của Supabase CLI là `--remote=<mã>`, **không phải**
+`--project-ref` (đã soát bằng `supabase functions deploy --help`).
+`--project-ref` chỉ dùng cho lệnh `link`:
 
 ```bash
 npx supabase link --project-ref <mã-dự-án-app-đang-dùng>
 ```
+
+Ghim `--remote` vào từng lệnh thì khỏi phụ thuộc máy đang link vào đâu.
 
 ## 3. Nối Cloudflare với GitHub
 

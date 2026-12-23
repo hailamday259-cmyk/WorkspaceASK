@@ -6,7 +6,7 @@
  * người. Nên ở đây khoá chỉ đi vào một chuỗi lệnh để dán, và khi hiện lên màn
  * hình thì phải bị che.
  */
-import { cheKhoa, lenhDatSecret, soatNoi, soatUrl, TRONG } from '../noiAI'
+import { cheKhoa, lenhDatSecret, maDuAn, soatNoi, soatUrl, TRONG } from '../noiAI'
 
 let dau = 0, hong = 0
 const la = (ten: string, that: boolean, ct = '') => {
@@ -70,7 +70,7 @@ la('bộ chạy http cũng bị chặn',
   la('KHÔNG đặt nhầm biến OpenAI', !that.includes('OPENAI_API_KEY'))
   la('có khai nhà cung cấp', that.includes('NHA_CUNG_CAP=claude'))
   la('kết bằng lệnh deploy, không thì đặt xong vẫn chưa chạy',
-     lenhDatSecret(c, true).at(-1) === 'npx supabase functions deploy agent')
+     lenhDatSecret(c, true).at(-1)?.startsWith('npx supabase functions deploy agent'))
 }
 {
   const that = lenhDatSecret(
@@ -86,6 +86,38 @@ la('bộ chạy có thì mới đặt',
    lenhDatSecret(co({ boChayUrl: 'https://b.com' }), true).some((d) => d.includes('BO_CHAY_URL=')))
 la('bộ chạy không có thì không đặt',
    !lenhDatSecret(TRONG, true).some((d) => d.includes('BO_CHAY_URL')))
+
+// --------------------------------------------------- ghim đúng dự án
+//
+// Deploy nhầm dự án là lỗi im lặng nhất: lệnh báo thành công, secret đặt
+// xong, mà app vẫn không thấy hàm đâu vì nó gọi sang dự án kia.
+la('moi được mã từ địa chỉ Supabase',
+   maDuAn('https://hqrglhgilnhfjtytquav.supabase.co') === 'hqrglhgilnhfjtytquav')
+la('có dấu / ở cuối vẫn moi được',
+   maDuAn('https://hqrglhgilnhfjtytquav.supabase.co/') === 'hqrglhgilnhfjtytquav')
+la('không có địa chỉ thì trả null', maDuAn(undefined) === null)
+la('địa chỉ bừa thì trả null, KHÔNG đoán', maDuAn('abc xyz') === null)
+la('tên miền riêng thì trả null chứ không bịa mã',
+   maDuAn('https://csdl.cong-ty.vn') === null)
+la('localhost khi chạy thử cũng null', maDuAn('http://localhost:54401') === null)
+
+{
+  const c = co({ nha: 'openai', khoa: 'sk-proj-abc', moHinh: 'gpt-4o' })
+  const ghim = lenhDatSecret(c, true, 'hqrglhgilnhfjtytquav')
+  la('MỌI lệnh đều mang cờ ghim, không sót dòng nào',
+     ghim.every((d) => d.includes('--remote=hqrglhgilnhfjtytquav')),
+     ghim.find((d) => !d.includes('--remote')))
+  la('cờ đúng là --remote (đã soát bằng supabase --help)',
+     ghim[0].includes('--remote=') && !ghim[0].includes('--project-ref'))
+  la('lệnh deploy có --use-api, vì máy không chạy Docker',
+     ghim.at(-1)?.includes('--use-api'))
+
+  const khong = lenhDatSecret(c, true, null)
+  la('không có mã thì bỏ cờ, chứ không ghim một mã sai',
+     khong.every((d) => !d.includes('--remote')))
+  la('bỏ cờ rồi lệnh vẫn chạy được', khong[0].startsWith('npx supabase secrets set'))
+  la('bỏ cờ vẫn giữ --use-api', khong.at(-1)?.includes('--use-api'))
+}
 
 console.log(`nối AI: ${dau} đậu, ${hong} hỏng`)
 if (hong) process.exit(1)

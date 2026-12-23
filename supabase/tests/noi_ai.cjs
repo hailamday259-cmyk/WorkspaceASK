@@ -86,7 +86,7 @@ const KHOA = 'sk-ant-api03-KHOA-GIA-CHI-DE-KIEM-9999';
   la('bản CHÉP mới có khoá thật', kep.includes(KHOA));
   la('bản chép đặt đúng biến Claude', kep.includes('ANTHROPIC_API_KEY='));
   la('bản chép có cả webhook', kep.includes('BO_CHAY_URL=https://vi-du.up.railway.app'));
-  la('bản chép kết bằng lệnh deploy', kep.trim().endsWith('functions deploy agent'));
+  la('bản chép kết bằng lệnh deploy', /functions deploy agent/.test(kep.trim().split('\n').at(-1)));
 
   // --- đường OpenAI: model và địa chỉ riêng vào đúng biến ---
   await p.locator('select[aria-label="Bên chạy model"]').selectOption('openai');
@@ -103,6 +103,12 @@ const KHOA = 'sk-ant-api03-KHOA-GIA-CHI-DE-KIEM-9999';
   la('OpenAI: đặt model đã chọn', kep2.includes('OPENAI_MODEL=gpt-4o'));
   la('OpenAI: đặt địa chỉ riêng', kep2.includes('OPENAI_BASE_URL=https://cong-ty.openai.azure.com'));
   la('OpenAI: khai đúng nhà cung cấp', kep2.includes('NHA_CUNG_CAP=openai'));
+  // Máy chạy thử trỏ vào localhost nên KHÔNG moi được mã dự án — và lúc đó
+  // phải nói ra, chứ im lặng bỏ cờ ghim thì người dùng tưởng đã ghim rồi.
+  la('không moi được mã thì KHÔNG ghim bừa', !kep2.includes('--remote='));
+  la('và nói thẳng ra là chưa ghim',
+     /Chưa đọc được mã dự án/.test(await p.locator('main').innerText()));
+  la('lệnh deploy có --use-api để khỏi cần Docker', kep2.includes('--use-api'));
 
   // --- thử kết nối: hàm agent đang CHẾT (404) ---
   await p.locator('button:has-text("Thử kết nối")').click();
