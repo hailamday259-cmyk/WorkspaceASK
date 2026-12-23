@@ -61,9 +61,11 @@ export async function khopViecDeGiao(y: YDinhGiaoAi): Promise<GiaoAiCanChay | nu
  * gọi được. Lui về chứ KHÔNG im lặng bỏ qua — kết quả luôn ghi rõ nguồn, và
  * giao diện hiện cho người dùng biết câu được hiểu bằng cách nào.
  */
-export async function hieuCau(cau: string): Promise<KetQuaHieu & { canhBao?: string }> {
+export async function hieuCau(
+  cau: string, coTep = false,
+): Promise<KetQuaHieu & { canhBao?: string }> {
   const nay = homNay()
-  const duPhong = () => docCau(cau, nay)
+  const duPhong = () => docCau(cau, nay, coTep)
 
   if (!coSupabase) return duPhong()
 
@@ -72,7 +74,11 @@ export async function hieuCau(cau: string): Promise<KetQuaHieu & { canhBao?: str
     const { data, error } = await s.functions.invoke('agent', {
       body: { cau, hom_nay: nay },
     })
-    if (error) throw error
+    // supabase-js gói lỗi HTTP thành một câu duy nhất: "Edge Function returned
+    // a non-2xx status code". 404 (chưa deploy) và 503 (deploy rồi nhưng thiếu
+    // khoá) đọc ra y hệt nhau, mà hai bệnh ấy chữa khác hẳn. Mở Response ra
+    // lấy mã số và lời hàm tự khai.
+    if (error) throw await moLoi(error)
 
     const d = data as { tom_tat?: string; y_dinh?: unknown; ben?: string }
     const yDinh = kiemYDinh(d.y_dinh)
@@ -95,6 +101,24 @@ export async function hieuCau(cau: string): Promise<KetQuaHieu & { canhBao?: str
 }
 
 
+
+/**
+ * Bóc Response mà supabase-js đính kèm trong lỗi, để biết mã số thật.
+ *
+ * Không bóc thì mọi lỗi HTTP đều là một câu tiếng Anh như nhau, và lời khuyên
+ * đưa ra chỉ là đoán.
+ */
+async function moLoi(e: unknown): Promise<Error> {
+  const ctx = (e as { context?: unknown })?.context
+  if (!(ctx instanceof Response)) return e instanceof Error ? e : new Error(String(e))
+  let khai = ''
+  try {
+    const o = JSON.parse(await ctx.clone().text()) as Record<string, unknown>
+    if (o.chua_cau_hinh) khai = ' chua_cau_hinh'
+    if (typeof o.loi === 'string') khai += ` ${o.loi}`
+  } catch { /* không phải JSON thì thôi */ }
+  return new Error(`${ctx.status}${khai}`)
+}
 
 /* ------------------------------------------------------- khớp tên với DB */
 

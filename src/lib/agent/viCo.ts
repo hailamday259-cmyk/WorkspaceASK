@@ -9,6 +9,12 @@
 export function viCo(e: unknown): string {
   const chu = (e instanceof Error ? e.message : String(e)).toLowerCase()
   const duoi = ' Câu vẫn được đọc bằng bộ luật, chỉ hiểu các mẫu thường gặp.'
+  // supabase-js ném đúng câu này khi trình duyệt KHÔNG VỚI TỚI hàm: chưa
+  // deploy lần nào, hoặc CORS chặn. Bản đầu không bắt mẫu này nên rơi xuống
+  // nhánh cuối, in nguyên câu tiếng Anh mà không mách làm gì.
+  if (/failed to send a request to the edge function/.test(chu))
+    return 'Không với tới hàm agent trên Supabase — nhiều khả năng chưa deploy ' +
+      'lần nào. Chạy: npx supabase functions deploy agent.' + duoi
   if (/not found|404/.test(chu))
     return 'Hàm agent chưa được deploy lên Supabase. ' +
       'Chạy: npx supabase functions deploy agent.' + duoi

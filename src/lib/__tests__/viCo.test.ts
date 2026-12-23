@@ -26,5 +26,12 @@ la('MỌI lỗi đều nói rõ vẫn đọc bằng luật',
 la('không ném khi nhận thứ không phải Error', typeof viCo({ a: 1 }) === 'string')
 la('không ném khi nhận null', typeof viCo(null) === 'string')
 
+// --- lỗi anh gặp thật trên Supabase ---
+const thatSu = 'Failed to send a request to the Edge Function'
+la('bắt đúng lỗi "Failed to send a request"', /deploy/.test(viCo(new Error(thatSu))))
+la('nêu thẳng lệnh deploy', /functions deploy agent/.test(viCo(new Error(thatSu))))
+la('KHÔNG in nguyên câu tiếng Anh ra cho người dùng',
+   !viCo(new Error(thatSu)).includes('Failed to send'))
+
 console.log(`vì cớ: ${dau} đậu, ${hong} hỏng`)
 if (hong) process.exit(1)

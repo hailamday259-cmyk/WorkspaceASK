@@ -118,7 +118,7 @@ export function ChatAgentView() {
     setLuot((x) => [...x, { ai: 'nguoi', chu: nhan }])
     setDangChay(true)
     try {
-      const hieu = await hieuCau(cauDayDu)
+      const hieu = await hieuCau(cauDayDu, tep.length > 0)
       const kq = await chayYDinh(hieu, toi.id)
       setLuot((x) => [...x, { ai: 'agent', chu: kq.tomTat, kq }])
     } catch (e) {

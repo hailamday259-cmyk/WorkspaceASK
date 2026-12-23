@@ -395,6 +395,33 @@ kiem('mã lạ thì giữ nguyên văn, không đoán bừa',
   loiDocDuoc({ code: '99999', message: 'connection reset' }) === 'connection reset')
 kiem('không phải object cũng không vỡ', loiDocDuoc('hỏng mạng') === 'hỏng mạng')
 
+// ---------------------------------------- có tệp thì ĐỪNG đoán bừa
+//
+// Câu thật anh gửi: "lên lịch tháng 12 dựa theo file đính kèm ở mục Timeline
+// tổng thể dự kiến 2026". Bộ luật dính chữ "lên lịch" rồi trả về "Xếp lại
+// lịch TOÀN BỘ việc chưa xong" — một việc khác hẳn, nói chắc nịch, mà cái
+// tệp thì không ai đọc.
+{
+  const cauThat = 'lên lịch tháng 12 dựa theo file đính kèm ở mục Timeline tổng thể dự kiến 2026'
+  const khongTep = docCau(cauThat, T2)
+  kiem('KHÔNG tệp: vẫn hiểu là xếp lịch như cũ',
+     khongTep.yDinh[0]?.loai === 'xep_lai_lich')
+
+  const coTep = docCau(cauThat, T2, true)
+  kiem('CÓ tệp: không nhận là xếp lại lịch nữa',
+     coTep.yDinh[0]?.loai === 'khong_hieu', coTep.yDinh[0]?.loai)
+  kiem('CÓ tệp: nói thẳng là chưa đọc được tệp',
+     /CHƯA ĐƯỢC ĐỌC/.test(JSON.stringify(coTep)))
+  kiem('CÓ tệp: mách rằng cần hàm agent',
+     /hàm agent/.test(JSON.stringify(coTep)))
+  kiem('CÓ tệp: tóm tắt không hứa hão',
+     !/Xếp lại lịch/.test(coTep.tomTat), coTep.tomTat)
+  kiem('CÓ tệp: câu nào cũng vậy, không riêng câu này',
+     docCau('tạo 3 việc cho dự án A', T2, true).yDinh[0]?.loai === 'khong_hieu')
+  kiem('CÓ tệp: không bao giờ trả về việc để ghi vào CSDL',
+     docCau('xoá hết việc tuần này', T2, true).yDinh.every((y) => y.loai === 'khong_hieu'))
+}
+
+
 console.log(`\n===== ${pass} pass / ${fail} fail =====`)
 if (fail) { console.log('\nLỗi:'); loi.forEach(l => console.log(' - ' + l)); process.exit(1) }
-

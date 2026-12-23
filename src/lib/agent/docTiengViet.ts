@@ -262,9 +262,27 @@ function docTenViec(cauGoc: string): string | null {
 
 /* --------------------------------------------------------------- vào */
 
-export function docCau(cauGoc: string, homNay: Ngay): KetQuaHieu {
+export function docCau(cauGoc: string, homNay: Ngay, coTep = false): KetQuaHieu {
   const cau = cauGoc.trim()
   const c = chuan(cau)
+
+  // BỘ LUẬT KHÔNG ĐỌC ĐƯỢC TỆP. Nó chỉ dò vài mẫu câu quen, không mở nổi file
+  // đính kèm. Có tệp mà vẫn đoán bừa theo chữ trong câu thì ra thứ như lần
+  // anh gặp: "lên lịch tháng 12 dựa theo file đính kèm" dính chữ "lên lịch",
+  // bộ luật trả về "Xếp lại lịch TOÀN BỘ việc chưa xong" — một việc khác hẳn,
+  // nói chắc nịch, mà cái tệp thì không ai đọc.
+  if (coTep) {
+    return {
+      yDinh: [{
+        loai: 'khong_hieu',
+        ly_do:
+          'Bộ luật không mở được tệp đính kèm — chỉ hàm agent (model) mới đọc ' +
+          'được. Tệp này CHƯA ĐƯỢC ĐỌC, nên đừng tin kết quả nào ở đây.',
+      }],
+      tomTat: 'Chưa đọc được tệp đính kèm.',
+      nguon: 'luat',
+    }
+  }
 
   if (!c) {
     return {
