@@ -12,6 +12,7 @@ import { docCau } from './docTiengViet'
 import { viCo } from './viCo'
 import { locTheoTen } from './khopTen'
 import { gomHoiLai, gomTenDuAnMoi, khoaTen, maTuTenDuAn } from './maDuAn'
+import { docKhoangTuan } from './khoangTuan'
 import { kiemYDinh, type KetQuaHieu, type YDinhGiaoAi, type YDinhTaoViec } from './yDinh'
 import { lapLich, taoDeXuatTuLich, type KetQuaLap } from '../lapLich'
 import { xepLich, type ViecCanXep } from '../scheduler'
@@ -63,11 +64,35 @@ export async function khopViecDeGiao(y: YDinhGiaoAi): Promise<GiaoAiCanChay | nu
  * gọi được. Lui về chứ KHÔNG im lặng bỏ qua — kết quả luôn ghi rõ nguồn, và
  * giao diện hiện cho người dùng biết câu được hiểu bằng cách nào.
  */
+/**
+ * Điền khoảng thời gian cho các việc mà model không tính ra ngày.
+ *
+ * Model hay bỏ trống tu_ngay/den_ngay khi người dùng nói "tuần đầu tháng 12"
+ * — nó không biết hôm nay là ngày nào, và tuần đầu của tháng là tuần nào.
+ * Bộ luật ở đây tính được, nên tính hộ.
+ *
+ * CHỈ ĐIỀN KHI CÒN TRỐNG. Model đã nói ngày thì tin model: người dùng có
+ * thể đã ghi ngày cụ thể trong câu, mà mình đè lên là sai ý họ.
+ */
+function themKhoangTuTuan(kq: KetQuaHieu, cau: string, nay: string): KetQuaHieu {
+  const k = docKhoangTuan(cau, nay)
+  if (!k) return kq
+  return {
+    ...kq,
+    yDinh: kq.yDinh.map((y) =>
+      y.loai === 'tao_viec' && !y.tu_ngay && !y.den_ngay && !y.han
+        ? { ...y, tu_ngay: k.tu_ngay as YDinhTaoViec['tu_ngay'],
+            den_ngay: k.den_ngay as YDinhTaoViec['den_ngay'] }
+        : y,
+    ),
+  }
+}
+
 export async function hieuCau(
   cau: string, coTep = false, epMoHinh = '',
 ): Promise<KetQuaHieu & { canhBao?: string }> {
   const nay = homNay()
-  const duPhong = () => docCau(cau, nay, coTep)
+  const duPhong = () => themKhoangTuTuan(docCau(cau, nay, coTep), cau, nay)
 
   if (!coSupabase) return duPhong()
 
@@ -99,7 +124,7 @@ export async function hieuCau(
       }
     }
     return {
-      yDinh,
+      ...themKhoangTuTuan({ yDinh, tomTat: '', nguon: 'llm' }, cau, nay),
       tomTat: d.tom_tat?.trim() || 'Đã hiểu yêu cầu.',
       nguon: 'llm',
       ben: d.ben,
@@ -176,6 +201,15 @@ export interface DuAnMoiTuChat {
   ma: string
 }
 
+/**
+ * Giờ mặc định khi không biết việc mất bao lâu.
+ *
+ * Hai giờ là nửa buổi: đủ để lịch không vỡ, và đủ nhỏ để người duyệt thấy
+ * ngay là mình cần sửa. Không lấy số lớn, vì một con số lớn nhìn như đã
+ * được cân nhắc.
+ */
+export const GIO_TAM_TINH = 2
+
 export interface ViecMoiTuChat {
   ten: string
   du_an_id: string | null
@@ -188,6 +222,8 @@ export interface ViecMoiTuChat {
   du_an_ten_moi?: string | null
   nguoi_lam_id: string | null
   gio_uoc: number
+  /** Giờ do app tạm tính, không phải người dùng nói hay bảng định mức. */
+  gio_tam_tinh?: boolean
   han: Ngay | null
   uu_tien: number
 }
@@ -291,6 +327,8 @@ export async function chayYDinh(
   const dsDinhMuc = rDinhMuc.data ?? []
 
   const canTaoDuAn: string[] = []
+  /** khoảng "tu|den" → chỉ số các việc trong kq.viecMoi thuộc khoảng đó. */
+  const choTrai = new Map<string, number[]>()
 
   for (const y of taoViec) {
     const duAn = khop(y.du_an, dsDuAn, (d) => [d.ten, d.ma])
@@ -317,24 +355,31 @@ export async function chayYDinh(
         (d) => [d.ten, d.ma])
       if (dm) gio = Number((dm as unknown as { gio_uoc: number }).gio_uoc)
     }
-    if (!gio) {
-      kq.hoiLai.push(
-        `Chưa biết «${y.ten}» mất bao nhiêu giờ. Nói rõ số giờ, ` +
-        `hoặc thêm loại việc này vào bảng định mức.`,
-      )
-      continue
-    }
+    // Không biết giờ thì TẠM TÍNH, chứ KHÔNG bỏ việc.
+    //
+    // Bản cũ bỏ hẳn việc rồi đẩy ra một dòng "Chưa biết mất bao nhiêu giờ".
+    // Bảng định mức đang trống, nên dán một kế hoạch 15 việc vào chat là ra
+    // 15 dòng than và 0 việc — người dùng chẳng làm được gì với cái đó.
+    //
+    // Tạm tính KHÔNG phải là bịa lén: con số hiện rõ trong khối xác nhận,
+    // kèm chữ "tạm tính", và chưa ghi gì cho tới khi người dùng bấm duyệt.
+    // Họ sửa được trước khi duyệt, và sửa được sau ở Bảng việc.
+    const tamTinh = !gio
+    if (tamTinh) gio = GIO_TAM_TINH
 
     // Có khoảng thời gian thì TRẢI việc ra các ngày làm việc trong khoảng.
     // Không trải thì cả chục việc rơi vào đúng một ngày, nhìn bảng việc thấy
     // một cột dồn cục còn cả hai tuần trống — đúng thứ người dùng không muốn
     // khi nói "tạo task trong 2 tuần của tháng 1".
-    let han: (string | null)[] = Array(y.so_luong).fill(y.han ?? null)
-    if (y.tu_ngay && y.den_ngay) {
-      const trai = traiViec(y.so_luong, y.tu_ngay, y.den_ngay)
-      if ('loi' in trai) { kq.hoiLai.push(trai.loi); continue }
-      han = trai
-    }
+    // Việc có khoảng thì CHƯA đặt ngày ở đây — ghi lại khoảng rồi trải
+    // CHUNG CẢ LÔ sau vòng lặp.
+    //
+    // Trải từng ý định riêng là sai: một kế hoạch 15 việc thường về thành
+    // 15 ý định, mỗi ý định một việc. Trải riêng thì việc nào cũng là
+    // "việc thứ nhất của khoảng" nên cùng rơi vào ngày đầu tuần, còn bốn
+    // ngày sau trống trơn — đúng thứ người dùng không muốn.
+    const han: (string | null)[] = Array(y.so_luong).fill(y.han ?? null)
+    const khoang = y.tu_ngay && y.den_ngay ? `${y.tu_ngay}|${y.den_ngay}` : null
 
     for (let i = 0; i < y.so_luong; i++) {
       kq.viecMoi.push({
@@ -343,10 +388,24 @@ export async function chayYDinh(
         du_an_ten_moi: tenDuAnMoi,
         nguoi_lam_id: nguoi?.id ?? null,
         gio_uoc: gio,
+        gio_tam_tinh: tamTinh,
         han: han[i] ?? null,
         uu_tien: y.uu_tien ?? 3,
       })
+      if (khoang) {
+        const d = choTrai.get(khoang) ?? []
+        d.push(kq.viecMoi.length - 1)
+        choTrai.set(khoang, d)
+      }
     }
+  }
+
+  // Trải mỗi khoảng một lần, cho TẤT CẢ việc thuộc khoảng đó.
+  for (const [khoang, chiSo] of choTrai) {
+    const [tu, den] = khoang.split('|')
+    const trai = traiViec(chiSo.length, tu as Ngay, den as Ngay)
+    if ('loi' in trai) { kq.hoiLai.push(trai.loi); continue }
+    chiSo.forEach((v, i) => { kq.viecMoi[v].han = trai[i] as Ngay })
   }
 
   // Gộp tên trùng rồi mới đặt mã, để "Dự án A" nhắc ba lần chỉ ra một dự án.

@@ -668,12 +668,25 @@ function TraLoi({
                 {kq.viecMoi.map((v, i) => (
                   <li key={i} className="flex items-baseline gap-2 text-[12.5px]">
                     <span>{v.ten}</span>
-                    <span className="text-zinc-400">{v.gio_uoc}h</span>
+                    <span className={v.gio_tam_tinh
+                      ? 'text-amber-700 dark:text-amber-400'
+                      : 'text-zinc-400'}>
+                      {v.gio_uoc}h{v.gio_tam_tinh ? ' tạm tính' : ''}
+                    </span>
                     {v.han && <span className="text-zinc-400">hạn {nhanNgay(v.han)}</span>}
                   </li>
                 ))}
               </ul>
             </>
+          )}
+
+          {kq.viecMoi.some((v) => v.gio_tam_tinh) && (
+            <p className="mt-2 text-[11.5px] text-amber-700 dark:text-amber-400">
+              Việc ghi «tạm tính» là app tự đặt {
+                kq.viecMoi.find((v) => v.gio_tam_tinh)?.gio_uoc
+              }h vì chưa biết nó mất bao lâu. Sửa được ở Bảng việc sau khi
+              tạo, hoặc nói rõ số giờ trong câu rồi gửi lại.
+            </p>
           )}
 
           {kq.baoNghi.map((n, i) => (
