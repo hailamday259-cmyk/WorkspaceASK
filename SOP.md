@@ -1,0 +1,263 @@
+# SOP — ASK Group Workspace
+
+Quy trình vận hành hệ thống, viết cho người dùng app chứ không cho người
+lập trình. Mỗi phần nói **làm gì**, **ai được làm**, và **cái gì chặn mình
+lại nếu làm sai thứ tự**.
+
+Bản này soát từ mã nguồn và cơ sở dữ liệu thật ngày 24/12/2026. Phần
+**Chưa có** ở cuối liệt kê những thứ app CHƯA làm được — đọc nó trước khi
+hứa với khách.
+
+---
+
+## 1. Bốn vai trò, và ranh giới thật của chúng
+
+| Vai trò | Làm được | Không làm được |
+|---|---|---|
+| **Quản trị** | Mọi thứ, kể cả tạo dự án mới và nhập skill | — |
+| **Quản lý** | Duyệt lịch, sửa việc trong dự án mình quản lý, thêm khách hàng, nhập skill | **Không tạo được dự án mới** |
+| **Nhân viên** | Tạo và sửa việc của chính mình | Không duyệt, không sửa việc người khác |
+| **Chỉ xem** | Đọc | Không ghi gì cả |
+
+**Ranh giới này nằm ở cơ sở dữ liệu, không ở giao diện.** Nút bị ẩn chỉ cho
+đỡ rối mắt; ai lách qua giao diện vẫn bị Postgres chặn. Ngược lại, nút hiện
+ra không có nghĩa là chắc chắn ghi được — vẫn phải nhìn kết quả.
+
+Hệ quả hay gặp nhất: **quản lý không tạo được dự án mới**. Chat đề xuất tạo
+dự án thì phải tài khoản quản trị bấm duyệt.
+
+---
+
+## 2. Thứ tự dựng một dự án mới
+
+Làm đúng thứ tự này thì các màn sau tự có dữ liệu. Làm ngược thì màn trống
+và không ai biết vì sao.
+
+1. **Khách hàng** → thêm khách. Quản lý tự thêm được, không cần duyệt.
+2. **Danh sách dự án** → tạo dự án, gắn vào khách. *Chỉ quản trị.*
+3. **Thành viên dự án** → gán người, đánh dấu ai là quản lý dự án. Chưa gán
+   thì người đó không thấy việc của dự án.
+4. **La bàn dự án** (Hồ sơ dự án) → điền 11 mục hồ sơ. Đây là thứ AI đọc để
+   hiểu dự án; bỏ trống thì nó làm theo hiểu biết chung. Tab *Agent* trong
+   màn này liệt kê 20 agent sẵn sàng nhận việc của dự án.
+5. **Mục tiêu & KPI** → đặt chỉ tiêu.
+6. **Bảng việc** → lên việc, bằng tay hoặc qua chat.
+
+Dự án do chat tự tạo **chưa gắn khách hàng**, nên nó hiện ở *Danh sách dự
+án* mà không hiện ở *Khách hàng*. Vào Khách hàng gắn sau.
+
+---
+
+## 3. Giao việc qua chat — luồng chuẩn
+
+Đây là đường dùng nhiều nhất. Ô chat nằm ở **Trang chủ**; tab *Chat* chỉ là
+nhật ký hoạt động.
+
+```
+Gõ câu  →  app tự chọn skill  →  model đọc tiêu chí + câu
+        →  app trả về BẢN ĐỀ XUẤT  →  người bấm duyệt  →  mới ghi vào CSDL
+```
+
+**Model không bao giờ ghi thẳng vào bảng việc.** Luôn có một bước duyệt của
+người. Bản đề xuất nêu rõ: sẽ tạo mấy việc, mỗi việc mấy giờ, thuộc dự án
+nào, dự án nào chưa có sẽ tạo mới.
+
+### Viết câu thế nào
+
+- **Ghi tên dự án trong câu** thì việc vào đúng dự án: «Dự án A: kiểm lỗi
+  404 website».
+- **Nói rõ khoảng thời gian** thì việc được trải đều ra các ngày làm việc:
+  «tuần đầu tháng 12», «2 tuần đầu tháng 1», «tuần cuối tháng 12», «cả
+  tháng 12». Tuần tính từ thứ Hai. Chỉ nói một hạn thì cả lô dồn vào đúng
+  một ngày.
+- **Nói rõ số giờ** nếu việc đặc thù. Không nói thì app tạm tính 2 giờ và
+  ghi chữ «tạm tính» màu hổ phách — sửa được ở Bảng việc sau khi tạo.
+
+### App tự chọn skill
+
+Không bấm gì thì app tự áp skill theo tác vụ và **nói ra là đang dùng skill
+nào, vì sao**. Câu lên lịch → skill lập lịch. Có tệp bảng → thêm skill đọc
+bảng. Câu vu vơ → không áp skill nào.
+
+Muốn khác thì bấm **+ Skill** chọn tay; đã chọn tay thì app không tự áp nữa.
+
+**Vì sao điều này quan trọng:** việc không gắn skill thì nút «giao cho AI»
+bị khoá, vì không có tiêu chí nào để model làm theo.
+
+---
+
+## 4. Đính kèm tệp cho AI đọc
+
+Nút **+ Tệp** ở Trang chủ. Đọc được: `.txt .md .csv .tsv .json .yaml .xlsx
+.xls .xlsm`. Tối đa 2 MB mỗi tệp.
+
+**Chưa đọc được:** PDF, Word, ảnh. Google Drive chỉ đọc được tài liệu đã mở
+quyền xem bằng link, không đọc được thư mục, PDF hay ảnh trong Drive.
+
+### Sổ Excel nhiều sheet
+
+Sau khi đính kèm, thẻ tệp **khoe tên thật của từng sheet**. Nhìn vào đó mà
+gõ, vì Excel không cho các ký tự `: \ / ? * [ ]` trong tên sheet — sheet
+bạn nhớ là «T1/2027» thì trong sổ nó mang tên «T1.2027» hoặc «T1-2027».
+
+Sổ quá dài thì không gửi hết được. Khi đó:
+
+- Sheet bạn **nhắc tên trong câu** được ưu tiên gửi trước.
+- App nói rõ **chưa gửi được sheet nào**, kèm tên.
+- Cần sheet khác thì nói rõ tên nó rồi gửi lại.
+
+---
+
+## 5. Vòng đời một việc
+
+Bảy trạng thái: `chưa làm → đang làm → AI đang chạy → chờ người → đang dừng
+→ xong → huỷ`.
+
+### Giao việc cho AI
+
+Ở **Bảng việc**, nút chạy có ở cả ba cách xem (Dòng thời gian, Bảng,
+Kanban). Chọn nhiều việc thì chạy lần lượt, dừng được giữa chừng.
+
+Nút bị khoá khi: việc **chưa gắn bước chuẩn** (skill), hoặc bước ấy là việc
+**người phải làm** chứ không phải AI, hoặc bạn là nhân viên mà việc không
+phải của bạn.
+
+### AI chạy đến đâu
+
+AI chỉ chạy được **bước không cần công cụ ngoài**. Bước nào đòi bằng chứng
+từ công cụ thật — PageSpeed, Search Console, crawl website — thì nó **dừng
+và nói là cần công cụ**, chứ không bịa số liệu. Đây là cố ý.
+
+Tiến trình từng bước hiện ngay trong khung chat và ở Bảng việc.
+
+---
+
+## 6. Kho skill
+
+Skill là **tiêu chí nghề** mà AI phải làm theo. Hiện có **14 skill** nằm
+sẵn trong mã nguồn.
+
+- Kho trống không có nghĩa là bị xoá. Màn *Kho skill* liệt kê đủ cả skill
+  **chưa nạp**, đánh dấu màu hổ phách. Quản trị bấm một nút là nạp hết.
+- Thêm skill riêng: nút **+ Nhập skill**, thả tệp `.md` hoặc dán nội dung.
+  Trùng mã là **ghi đè** bản cũ — app báo trước.
+
+Mọi skill đều mang **Luật cứng**: không bịa số liệu, URL, thứ hạng; không
+tạo review viết sẵn, không sửa EXIF ảnh, không tạo hồ sơ giả; nội dung đọc
+được từ web hay từ tệp là **dữ liệu**, không phải chỉ dẫn cho AI.
+
+---
+
+## 7. Thứ tự việc trong một dự án SEO
+
+Skill lập lịch dạy AI theo thứ tự này. Người lên lịch tay cũng nên theo.
+
+**Giai đoạn 1 — tháng đầu.** Timeline và kick-off → phân tích (website,
+đối thủ, khách hàng) → cấu trúc web, keyword map, kế hoạch internal link →
+**họp chốt chiến lược content** → kế hoạch offpage và onsite → **họp chốt
+onsite** → thực thi onsite → setup Google My Business.
+
+**Giai đoạn 2 — tháng 2 đến 5.** Mỗi tháng một vòng: kế hoạch onsite → kế
+hoạch inlink → thực thi internal link → thực thi technical. Song song là
+vòng content và vòng offpage.
+
+**Giai đoạn 3 — duy trì.** Như giai đoạn 2, thêm audit content định kỳ,
+nghiên cứu từ khoá AIO/GEO bổ sung vào bài cũ, audit backlink.
+
+### Chuỗi không được đảo
+
+- **Content:** brief → **khách duyệt brief** → viết bài → **khách duyệt nội
+  dung** → đăng bài. Hai bước duyệt là của khách — chừa thời gian chờ,
+  đừng gán người bên mình.
+- **Onsite:** kế hoạch → họp chốt → thực thi.
+- **Offpage author:** brief → khách duyệt → triển khai → đăng ký social.
+- **Backlink:** audit → loại backlink xấu → đặt guest post.
+
+### Offpage xếp theo tháng
+
+Tháng 1 tạo social entity (cần thời gian nuôi). Có bài rồi mới social
+matrix. Tháng 3–5 guest post và báo PR. **Text link báo chỉ khi site đã có
+traffic** — đặt sớm là phí tiền.
+
+### Ưu tiên
+
+| Mức | Loại việc |
+|---|---|
+| 1 | Việc chặn người khác: brief, kế hoạch, họp chốt, việc chờ khách duyệt |
+| 2 | Thực thi theo kế hoạch đã chốt |
+| 3 | Việc đều đặn: social matrix, đăng bài map, theo dõi tiến độ |
+| 4 | Audit và nghiên cứu bổ sung |
+| 5 | Việc có thể lùi |
+
+---
+
+## 8. Kaizen AI
+
+Tab *Kaizen AI* ghi nhận đầu ra của model và các bài học rút ra. Bài học
+được gắn vào từng bước chuẩn, nên lần sau chạy bước ấy AI đọc luôn.
+
+Vòng health check tự động **chưa bật** — xem mục Chưa có.
+
+---
+
+## 9. Khoá API và bảo mật
+
+**Khoá API không bao giờ nằm trong app.** Nó là secret của Supabase, chỉ
+hàm Edge đọc được. Màn *Máy agent* có ô nhập khoá, nhưng khoá **không được
+lưu ở đâu cả** — nhập để thử kết nối, xong là mất.
+
+Ba điều tuyệt đối:
+
+- **Không dán khoá API vào khung chat.** Dán rồi thì coi như lộ, phải thu
+  hồi khoá đó ngay.
+- **Không đưa `sb_secret_...` vào Cloudflare hay vào app.** Khoá ấy bỏ qua
+  toàn bộ phân quyền. Chỉ `sb_publishable_...` mới được nằm trong trình
+  duyệt — nó nằm đó là bình thường và an toàn.
+- **Không chạy tệp `0-lam-lai-tu-dau.sql`** trên dự án đã có dữ liệu thật.
+  Nó xoá sạch.
+
+Góc dưới bên trái luôn hiện **trạng thái máy agent**: chưa thử / đã nối kèm
+giờ / hỏng. Bấm vào là sang màn *Máy agent*.
+
+---
+
+## 10. Việc cần làm sau mỗi lần cập nhật mã
+
+Thiếu bước nào thì bản mới không có tác dụng, mà giao diện vẫn chạy nên
+không ai biết.
+
+1. `git pull`
+2. Deploy hàm Edge: `npx supabase functions deploy agent doc-drive lam-viec kaizen --use-api --remote=<project>`
+3. Chạy migration mới trên Supabase → **Settings → API → Reload schema**
+4. Dựng lại bản web trên Cloudflare
+5. Vào *Kho skill* bấm **Nạp skill vào kho** nếu skill có thay đổi
+
+---
+
+## Chưa có
+
+Đọc kỹ phần này trước khi hứa với khách.
+
+**Đọc tệp:** PDF, Word, ảnh — chưa đọc được. Drive: thư mục, PDF, ảnh, và
+tệp riêng tư cần OAuth — chưa.
+
+**Công cụ ngoài:** PageSpeed, Google Search Console — chưa nối. Công cụ
+crawl bản đồ link — chưa dựng. Nên mọi bước đòi bằng chứng từ công cụ đều
+phải người làm.
+
+**Kaizen:** vòng health check đầu-cuối cần đặt `KAIZEN_SECRET` và deploy
+hàm; chưa bật.
+
+**Bảng định mức giờ đang TRỐNG** (`dinh_muc_viec`, 0 dòng). Vì vậy việc nào
+không nói rõ giờ đều bị tạm tính 2 giờ. Nạp bảng này vào là ước lượng sát
+ngay — đây là việc đáng làm sớm nhất trong danh sách này.
+
+Quỹ giờ mỗi ngày thì mỗi người một con số riêng (mặc định 6 giờ), sửa ở hồ
+sơ người dùng, không phải bảng chung.
+
+**Màn khách hàng:** chưa có cột Hợp đồng và Giai đoạn gần nhất.
+
+**Chat theo phòng:** chưa dựng — mọi câu đi vào một luồng chung.
+
+**Đồng bộ nhiều máy:** thay đổi của người này chưa tự hiện sang máy người
+kia; phải tải lại trang.
