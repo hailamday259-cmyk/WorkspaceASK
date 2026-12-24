@@ -7,6 +7,8 @@ import * as Q from "../../lib/queries";
 import { ChuaNoi, DangTai, Loi } from "../TrangThai";
 import { chuanThanhThe } from "../../lib/ganDuLieu";
 import { NhapSkill } from "../NhapSkill";
+import { NapSkillCoSan } from "../NapSkillCoSan";
+import { SKILL_CO_SAN } from "../../lib/skillCoSan";
 
 /* --------------------------------------------------------------- Agent */
 
@@ -17,7 +19,7 @@ export function SkillView() {
   // Bản mẫu khoe "121 skill trên GitHub". Thật ra kho skill của app nằm ở bảng
   // chuan_skill, nạp bằng `npm run nap-chuan`, và mỗi bước có bao nhiêu luật là
   // đếm được từ bảng bai_hoc.
-  const { demo } = useAuth();
+  const { demo, toi } = useAuth();
   const rChuan = useChuan();
   const rBaiHoc = useBaiHoc();
 
@@ -31,14 +33,21 @@ export function SkillView() {
         (s) => (agent === "Mọi skill" || s.agent === agent) && (s.name + s.when).toLowerCase().includes(q.toLowerCase())
       );
     }
-    return the
-      .filter((c) => (c.ten + c.ma).toLowerCase().includes(q.toLowerCase()))
-      .map((c) => ({
+    const daCo = new Set(the.map((c) => c.ma));
+    // Hiện CẢ skill chưa nạp, đánh dấu rõ. Bảng trống làm người dùng tưởng
+    // skill bị xoá, mà thật ra chỉ là chưa chạy tệp seed.
+    const chuaNap = SKILL_CO_SAN.filter((s) => !daCo.has(s.ma)).map((s) => ({
+      name: s.ma, when: s.ten, agent: "có trong mã nguồn", state: "chưa nạp",
+    }));
+    return [
+      ...the.map((c) => ({
         name: c.ma,
         when: c.ten,
         agent: `${c.soLuat} luật đang dùng`,
         state: c.dangDung ? `phiên bản ${c.phienBan}` : "đã tắt",
-      }));
+      })),
+      ...chuaNap,
+    ].filter((r) => (r.when + r.name).toLowerCase().includes(q.toLowerCase()));
   }, [demo, the, agent, q]);
   const agents = ["Mọi skill", ...Array.from(new Set(SKILL_SAMPLES.map((s) => s.agent)))];
 
@@ -54,28 +63,17 @@ export function SkillView() {
 
       {!demo && <NhapSkill daCo={the.map((c) => c.ma)} />}
 
-      {/* Kho trống KHÔNG có nghĩa là skill bị xoá: 12 skill nghề nằm sẵn trong
-          repo ở supabase/seed/chuan_skill.sql, chạy tệp đó là có. Nói thẳng,
-          kẻo người dùng tưởng mất dữ liệu. */}
-      {!demo && !rChuan.dangTai && the.length === 0 && (
-        <div className="mb-4 rounded-2xl border border-gold-200 bg-gold-50/70 p-4 text-[13px] dark:border-gold-500/30 dark:bg-gold-500/10">
-          <p className="font-medium text-zinc-800 dark:text-zinc-100">
-            Kho skill đang trống — nhưng không có gì bị xoá.
-          </p>
-          <p className="mt-1 text-zinc-600 dark:text-zinc-300">
-            12 skill nghề vẫn nằm trong mã nguồn tại{' '}
-            <code>supabase/seed/chuan_skill.sql</code>. Chạy tệp đó trên Supabase
-            (SQL Editor) là có đủ. Hoặc bấm <b>+ Nhập skill</b> để đưa skill của
-            riêng bạn vào.
-          </p>
-        </div>
+      {/* Kho thiếu skill KHÔNG có nghĩa là skill bị xoá: danh sách nằm sẵn
+          trong mã nguồn, hiện ra đây và nạp được bằng một nút. */}
+      {!demo && !rChuan.dangTai && (
+        <NapSkillCoSan daCo={the.map((c) => c.ma)} duocNap={quyen(toi?.vai_tro).duyetDuoc} />
       )}
 
       {(rChuan.loi ?? rBaiHoc.loi) && <Loi loi={(rChuan.loi ?? rBaiHoc.loi)!} />}
       {!demo && rChuan.dangTai && <DangTai />}
 
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
-        <Stat label="Tổng bước chuẩn" value={demo ? 121 : the.length} hint="trong chuan_skill" />
+        <Stat label="Tổng bước chuẩn" value={demo ? 121 : rows.length} hint={demo ? "trong chuan_skill" : `${the.length} đã nạp vào chuan_skill`} />
         <Stat label="Đang dùng" value={demo ? 118 : dangDung} />
         <Stat label="Luật Kaizen đang áp dụng" value={demo ? 3 : tongLuat} />
       </div>
@@ -110,7 +108,7 @@ export function SkillView() {
                 <Td className="max-w-[460px] text-zinc-600 dark:text-zinc-300">{s.when}</Td>
                 <Td className="whitespace-nowrap text-zinc-600 dark:text-zinc-300">{s.agent}</Td>
                 <Td>
-                  <Badge tone={s.state === "đã tắt" ? "zinc" : "emerald"}>{s.state}</Badge>
+                  <Badge tone={s.state === "đã tắt" ? "zinc" : s.state === "chưa nạp" ? "amber" : "emerald"}>{s.state}</Badge>
                 </Td>
               </tr>
             ))}

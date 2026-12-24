@@ -44,7 +44,8 @@
     "test:tinagent": "esbuild src/lib/__tests__/trangThaiAgent.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/tinagent.mjs && node node_modules/.tmp/tinagent.mjs",
     "test:model": "esbuild src/lib/__tests__/locModel.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/locmodel.mjs && node node_modules/.tmp/locmodel.mjs",
     "test:maduan": "esbuild src/lib/__tests__/maDuAn.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/maduan.mjs && node node_modules/.tmp/maduan.mjs",
-    "test:tuan": "esbuild src/lib/__tests__/khoangTuan.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/tuan.mjs && node node_modules/.tmp/tuan.mjs"
+    "test:tuan": "esbuild src/lib/__tests__/khoangTuan.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/tuan.mjs && node node_modules/.tmp/tuan.mjs",
+    "dung-skill": "node scripts/dung-skill-co-san.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",
