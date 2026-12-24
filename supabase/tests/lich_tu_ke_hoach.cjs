@@ -46,9 +46,13 @@ const DON = () => {
     await r.fulfill({ status: 200, contentType: 'application/json', headers: CORS,
       body: JSON.stringify({ tom_tat: 'Tạo 5 việc theo kế hoạch.', ben: 'openai',
         mo_hinh: 'gpt-4o-mini', ton: { vao: 0, ra: 0 }, y_dinh: [
-          y('KH thu nghiem check technical'), y('KH thu nghiem audit backlink'),
-          y('KH thu nghiem audit content'), y('KH thu nghiem dang bai'),
-          y('KH thu nghiem len ke hoach offpage'),
+          // Tên PHẢI không khớp dòng nào trong bảng định mức, vì bộ kiểm
+          // này kiểm đúng một điều: KHÔNG tra được giờ thì vẫn ra việc với
+          // giờ tạm tính. Tên khớp định mức thì nó lấy giờ thật, và bộ kiểm
+          // mất ý nghĩa. Giờ thật do dinh_muc.cjs kiểm.
+          y('KH thu nghiem viec la A'), y('KH thu nghiem viec la B'),
+          y('KH thu nghiem viec la C'), y('KH thu nghiem viec la D'),
+          y('KH thu nghiem viec la E'),
         ] }) })
   })
 
@@ -88,7 +92,7 @@ const DON = () => {
   const cuoiTuan = SQL("select count(*) from viec where ten like 'KH thu nghiem%' and extract(isodow from han) > 5")
   la('không việc nào rơi vào cuối tuần', cuoiTuan === '0', cuoiTuan)
   const gio = SQL("select distinct gio_uoc from viec where ten like 'KH thu nghiem%'")
-  la('giờ tạm tính được ghi thật vào CSDL', gio === '2.00' || gio === '2', gio)
+  la('tên không có trong định mức thì ghi giờ tạm tính', gio === '2.00' || gio === '2', gio)
   la('việc gắn đúng dự án vừa tạo',
      SQL("select count(*) from viec v join du_an d on d.id=v.du_an_id where d.ma='THUNGHIEMZ'") === '5')
 

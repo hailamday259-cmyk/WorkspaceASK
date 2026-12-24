@@ -14,7 +14,9 @@ export function khongDau(x: string): string {
   return x
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
+    // [đĐ]: NFD không tách Đ hoa, nên chỉ thay [đ] sẽ bỏ sót mọi tên mở
+    // đầu bằng Đ (Đông, Đà Nẵng, Đặt guest post).
+    .replace(/[đĐ]/g, 'd')
     .replace(/Đ/g, 'D')
     .toLowerCase()
     .replace(/\s+/g, ' ')

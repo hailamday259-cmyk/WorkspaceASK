@@ -70,8 +70,12 @@ nào, dự án nào chưa có sẽ tạo mới.
   «tuần đầu tháng 12», «2 tuần đầu tháng 1», «tuần cuối tháng 12», «cả
   tháng 12». Tuần tính từ thứ Hai. Chỉ nói một hạn thì cả lô dồn vào đúng
   một ngày.
-- **Nói rõ số giờ** nếu việc đặc thù. Không nói thì app tạm tính 2 giờ và
-  ghi chữ «tạm tính» màu hổ phách — sửa được ở Bảng việc sau khi tạo.
+- **Dùng đúng tên việc trong bảng định mức** thì app lấy luôn số giờ của
+  loại việc đó: «Audit technical» ra 6 giờ, «Viết một bài chuẩn SEO» ra 4
+  giờ. Xem danh sách ở *Lộ trình setup*.
+- **Nói rõ số giờ** nếu việc đặc thù — số bạn nói luôn thắng định mức.
+  Không nói mà tên cũng không khớp định mức nào thì app tạm tính 2 giờ và
+  ghi chữ «tạm tính» màu hổ phách; sửa được ở Bảng việc sau khi tạo.
 
 ### App tự chọn skill
 
@@ -132,7 +136,30 @@ Tiến trình từng bước hiện ngay trong khung chat và ở Bảng việc.
 
 ---
 
-## 6. Kho skill
+## 6. Định mức giờ
+
+Màn **Lộ trình setup** → *Bước 1*. Hiện **58 loại việc** chia 7 nhóm: Phân
+tích, Kế hoạch, Kỹ thuật, Onsite, Content, Offpage, Quản trị.
+
+Khi tạo việc từ chat mà câu không nói rõ số giờ, app tra bảng này theo tên
+việc. Bảng trống thì mọi việc đều bị tạm tính 2 giờ, Gantt và quỹ giờ cả
+tháng đều lệch, **mà không màn nào báo gì** — nên màn này nói thẳng ra khi
+bảng còn thiếu, và quản trị bấm một nút là nạp hết.
+
+Hai điều cần biết khi dùng:
+
+- **App không đoán bừa.** Tên việc khớp hai dòng ngang nhau — như «Đăng
+  bài», khớp cả *Đăng bài Facebook* lẫn *Đăng bài Google Map* — thì nó bỏ
+  cả hai và quay về tạm tính. Đoán sai còn tệ hơn tạm tính, vì không ai
+  soát lại.
+- **Số giờ là mốc của công ty, không phải luật.** Đó là giờ làm thật của
+  một người, đã trừ phần chờ duyệt và chờ khách. Thấy lệch thực tế thì sửa
+  trong `supabase/seed/dinh_muc_viec.sql`, chạy `npm run dung-dinh-muc`,
+  rồi nạp lại.
+
+---
+
+## 7. Kho skill
 
 Skill là **tiêu chí nghề** mà AI phải làm theo. Hiện có **14 skill** nằm
 sẵn trong mã nguồn.
@@ -148,7 +175,7 @@ tạo review viết sẵn, không sửa EXIF ảnh, không tạo hồ sơ giả;
 
 ---
 
-## 7. Thứ tự việc trong một dự án SEO
+## 8. Thứ tự việc trong một dự án SEO
 
 Skill lập lịch dạy AI theo thứ tự này. Người lên lịch tay cũng nên theo.
 
@@ -191,7 +218,7 @@ traffic** — đặt sớm là phí tiền.
 
 ---
 
-## 8. Kaizen AI
+## 9. Kaizen AI
 
 Tab *Kaizen AI* ghi nhận đầu ra của model và các bài học rút ra. Bài học
 được gắn vào từng bước chuẩn, nên lần sau chạy bước ấy AI đọc luôn.
@@ -200,7 +227,7 @@ Vòng health check tự động **chưa bật** — xem mục Chưa có.
 
 ---
 
-## 9. Khoá API và bảo mật
+## 10. Khoá API và bảo mật
 
 **Khoá API không bao giờ nằm trong app.** Nó là secret của Supabase, chỉ
 hàm Edge đọc được. Màn *Máy agent* có ô nhập khoá, nhưng khoá **không được
@@ -221,7 +248,7 @@ giờ / hỏng. Bấm vào là sang màn *Máy agent*.
 
 ---
 
-## 10. Việc cần làm sau mỗi lần cập nhật mã
+## 11. Việc cần làm sau mỗi lần cập nhật mã
 
 Thiếu bước nào thì bản mới không có tác dụng, mà giao diện vẫn chạy nên
 không ai biết.
@@ -231,6 +258,7 @@ không ai biết.
 3. Chạy migration mới trên Supabase → **Settings → API → Reload schema**
 4. Dựng lại bản web trên Cloudflare
 5. Vào *Kho skill* bấm **Nạp skill vào kho** nếu skill có thay đổi
+6. Vào *Lộ trình setup* bấm **Nạp định mức** nếu bảng giờ có thay đổi
 
 ---
 
@@ -247,10 +275,6 @@ phải người làm.
 
 **Kaizen:** vòng health check đầu-cuối cần đặt `KAIZEN_SECRET` và deploy
 hàm; chưa bật.
-
-**Bảng định mức giờ đang TRỐNG** (`dinh_muc_viec`, 0 dòng). Vì vậy việc nào
-không nói rõ giờ đều bị tạm tính 2 giờ. Nạp bảng này vào là ước lượng sát
-ngay — đây là việc đáng làm sớm nhất trong danh sách này.
 
 Quỹ giờ mỗi ngày thì mỗi người một con số riêng (mặc định 6 giờ), sửa ở hồ
 sơ người dùng, không phải bảng chung.

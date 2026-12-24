@@ -821,6 +821,30 @@ export async function luuChuan(c: {
   }
 }
 
+/**
+ * Ghi một dòng định mức giờ. Trùng mã thì cập nhật.
+ *
+ * RLS của bảng dinh_muc_viec chỉ cho quản trị ghi. RLS KHÔNG báo lỗi khi
+ * chặn — nó trả về 201 với thân rỗng, nên phải soi data.length, không thì
+ * app báo "đã nạp" trong khi CSDL chẳng có gì.
+ */
+export async function luuDinhMuc(d: {
+  ma: string; ten: string; gio_uoc: number; nhom?: string | null; ghi_chu?: string | null
+}): Promise<void> {
+  const { data, error } = await db()
+    .from('dinh_muc_viec')
+    .upsert({
+      ma: d.ma, ten: d.ten, gio_uoc: d.gio_uoc,
+      nhom: d.nhom ?? null, ghi_chu: d.ghi_chu ?? null,
+    }, { onConflict: 'ma' })
+    .select()
+  if (error) throw error
+  if (!data || !data.length) {
+    throw new Error('Không lưu được định mức. Chỉ quản trị mới nạp được '
+      + 'bảng định mức giờ — kiểm lại vai trò của tài khoản.')
+  }
+}
+
 /** Nội dung đầy đủ của vài chuẩn, để dán vào prompt khi người dùng chọn. */
 export async function layNoiDungChuan(dsMa: string[]): Promise<
   { ma: string; ten: string; noi_dung: string }[]

@@ -2,13 +2,14 @@ import React, { useMemo, useState } from "react";
 import { Badge, Card, Empty, Icon, PageHead, Progress, SectionTitle, Select, Stat, Tabs, Td, Th } from "./seodoUi";
 import { COMPASS, GUIDES, SETUP_PROJECTS, SKILL_SAMPLES, TEACH_QUEUE } from "./seodoData";
 import { quyen, useAuth } from "../../lib/auth";
-import { useBaiHoc, useChuan } from "../../hooks/useDuLieu";
+import { useBaiHoc, useChuan, useDinhMuc } from "../../hooks/useDuLieu";
 import * as Q from "../../lib/queries";
 import { ChuaNoi, DangTai, Loi } from "../TrangThai";
 import { chuanThanhThe } from "../../lib/ganDuLieu";
 import { NhapSkill } from "../NhapSkill";
 import { NapSkillCoSan } from "../NapSkillCoSan";
 import { SKILL_CO_SAN } from "../../lib/skillCoSan";
+import { NapDinhMuc } from "../NapDinhMuc";
 
 /* --------------------------------------------------------------- Agent */
 
@@ -482,12 +483,60 @@ export function CompassView() {
 /* ------------------------------------------------------- Lộ trình setup */
 
 export function SetupView() {
+  const { demo, toi } = useAuth();
+  const rDinhMuc = useDinhMuc();
+  const dinhMuc = rDinhMuc.duLieu ?? [];
+  const theoNhom = useMemo(() => {
+    const m = new Map<string, typeof dinhMuc>();
+    for (const d of dinhMuc) {
+      const k = d.nhom || "Chưa phân nhóm";
+      m.set(k, [...(m.get(k) ?? []), d]);
+    }
+    return [...m.entries()];
+  }, [dinhMuc]);
+
   return (
     <div>
       <PageHead
         title="Lộ trình setup của tôi"
         sub="Các việc cần làm để phần mềm và agent hiểu đủ về bạn và các dự án bạn phụ trách. Có dự án mới thì lộ trình tự thêm việc."
       />
+
+      <SectionTitle
+        title="Bước 1 · Định mức giờ cho từng loại việc"
+        sub="Khi tạo việc từ chat mà câu không nói rõ số giờ, app tra bảng này theo tên việc. Bảng trống thì mọi việc đều bị tạm tính 2 giờ, và không màn nào báo cho bạn biết."
+      />
+      {!demo && (
+        <NapDinhMuc
+          daCo={dinhMuc.map((d) => d.ma)}
+          duocNap={quyen(toi?.vai_tro).laQuanTri}
+        />
+      )}
+      {rDinhMuc.dangTai && <DangTai />}
+      {rDinhMuc.loi && <Loi loi={rDinhMuc.loi} />}
+      {!rDinhMuc.dangTai && !rDinhMuc.loi && (
+        <div className="mb-6 grid gap-3 sm:grid-cols-2">
+          {theoNhom.map(([nhom, ds]) => (
+            <Card key={nhom} className="!py-4">
+              <div className="mb-2 flex items-baseline justify-between">
+                <span className="font-medium text-zinc-900 dark:text-zinc-50">{nhom}</span>
+                <span className="text-[12px] tabular-nums text-zinc-400">{ds.length} loại việc</span>
+              </div>
+              <ul className="space-y-1 text-[13px]">
+                {ds.map((d) => (
+                  <li key={d.ma} className="flex items-baseline justify-between gap-3">
+                    <span className="text-zinc-700 dark:text-zinc-300">{d.ten}</span>
+                    <span className="shrink-0 tabular-nums text-zinc-500 dark:text-zinc-400">
+                      {Number(d.gio_uoc)}h
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ))}
+        </div>
+      )}
+
       <ChuaNoi canGi="một bảng hồ sơ dự án (các ô thông tin của từng khách và trạng thái duyệt từng ô)" />
 
       <SectionTitle

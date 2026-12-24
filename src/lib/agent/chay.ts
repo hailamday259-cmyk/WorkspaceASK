@@ -163,8 +163,12 @@ async function moLoi(e: unknown): Promise<Error> {
 
 /* ------------------------------------------------------- khớp tên với DB */
 
+// [đĐ] chứ không chỉ [đ]: NFD KHÔNG tách Đ hoa, và toLowerCase chạy SAU,
+// nên bản cũ biến "Đặt guest post" thành "đat guest post" — người dùng gõ
+// "dat guest post" không bao giờ khớp. Dính mọi tên mở đầu bằng Đ: Đông,
+// Đà Nẵng, Đức, Đặt báo PR, Đăng bài.
 const chuan = (s: string) =>
-  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
+  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd')
     .toLowerCase().replace(/\s+/g, ' ').trim()
 
 /** Khớp tên người dùng gõ với bản ghi thật. Không chắc thì trả null. */
