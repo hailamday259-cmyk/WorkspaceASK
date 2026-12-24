@@ -22,6 +22,7 @@ import { Icon } from './generated/seodoUi'
 import { duoiTep, ghepCau, khoiTep, nhanDuoc, type TepDinhKem } from '../lib/tepDinhKem'
 import { docExcel, laExcel } from '../lib/docExcel'
 import { ghepChuan } from '../lib/ghepChuan'
+import { cauNoiSkill, chuanChoViec, skillMacDinh } from '../lib/agent/skillMacDinh'
 import { ghiNhanHong, ghiNhanNoi } from '../lib/trangThaiAgent'
 import { ChonModel } from './ChonModel'
 import { useChuan } from '../hooks/useDuLieu'
@@ -235,20 +236,31 @@ export function ChatAgentView(
     // Gộp tệp đính kèm sẵn với tệp vừa đọc từ link trong câu. KHÔNG đọc biến
     // tep sau khi setTep — xem chú thích ở docMotLink.
     const moiTep = [...tep, ...themTuLink]
-    const tenChuan = (rChuan.duLieu ?? [])
-      .filter((c) => chonChuan.includes(c.ma)).map((c) => c.ten)
+
+    // TỰ ÁP SKILL THEO TÁC VỤ khi người dùng chưa chọn tay. Không có skill
+    // thì model làm theo hiểu biết chung, và việc tạo ra không có chuan_ma
+    // nên nút "giao cho AI" bị khoá — cả lô việc nằm đó không giao được.
+    const kho = (rChuan.duLieu ?? []).filter((c) => c.dang_dung).map((c) => c.ma)
+    const tuChon = skillMacDinh(cau, moiTep.map((t) => t.ten), kho, chonChuan)
+    const dungChuan = chonChuan.length ? chonChuan : tuChon.map((x) => x.ma)
+
+    const tenTheoMa = (m: string) =>
+      (rChuan.duLieu ?? []).find((c) => c.ma === m)?.ten ?? m
+    const tenChuan = dungChuan.map(tenTheoMa)
     const nhan = [
       cau,
-      tenChuan.length ? `\n\n🎯 Theo skill: ${tenChuan.join(', ')}` : '',
+      tenChuan.length
+        ? `\n\n🎯 ${chonChuan.length ? 'Theo skill' : 'Tự dùng skill'}: ${tenChuan.join(', ')}`
+        : '',
       moiTep.length ? `\n\n📎 ${moiTep.map((t) => t.ten).join(', ')}` : '',
     ].join('')
 
     // Lấy nội dung skill ngay lúc gửi, không giữ sẵn: skill có thể vừa được
     // người khác sửa, và giữ cả kho trong bộ nhớ mỗi lượt chat là phí.
     let chuan: { ma: string; ten: string; noi_dung: string }[] = []
-    if (chonChuan.length) {
+    if (dungChuan.length) {
       try {
-        chuan = await Q.layNoiDungChuan(chonChuan)
+        chuan = await Q.layNoiDungChuan(dungChuan)
       } catch (e) {
         // Không đọc được skill thì DỪNG. Chạy tiếp mà bỏ tiêu chí là đưa ra
         // kết quả sai chuẩn, mà người dùng lại tin là đúng chuẩn.
@@ -256,11 +268,17 @@ export function ChatAgentView(
           e instanceof Error ? e.message : 'lỗi không rõ'}. Chưa gửi câu nào.`])
         return
       }
-      const thieu = chonChuan.filter((m) => !chuan.some((c) => c.ma === m))
+      const thieu = dungChuan.filter((m) => !chuan.some((c) => c.ma === m))
       if (thieu.length) {
-        setLoiTep([`Skill ${thieu.join(', ')} không còn trong kho hoặc đã tắt. `
-          + 'Bỏ chọn rồi gửi lại.'])
-        return
+        // Skill tự chọn mà hụt thì bỏ qua và chạy tiếp — lỗi của app, không
+        // nên chặn câu của người dùng. Skill họ chọn tay mà hụt thì phải
+        // dừng: họ đang trông vào đúng tiêu chí đó.
+        if (chonChuan.length) {
+          setLoiTep([`Skill ${thieu.join(', ')} không còn trong kho hoặc đã tắt. `
+            + 'Bỏ chọn rồi gửi lại.'])
+          return
+        }
+        chuan = chuan.filter((c) => !thieu.includes(c.ma))
       }
     }
 
@@ -271,6 +289,9 @@ export function ChatAgentView(
     const boSheet = khoiTep(moiTep, undefined, cau).boSheet
     setTep([]); setLoiTep([])
     setLuot((x) => [...x, { ai: 'nguoi', chu: nhan }])
+    if (tuChon.length) {
+      setLuot((x) => [...x, { ai: 'agent', chu: cauNoiSkill(tuChon, tenTheoMa) }])
+    }
     if (boSheet.length) {
       setLoiTep([`Sổ quá dài nên chưa gửi được ${boSheet.length} sheet: `
         + `${boSheet.join(', ')}. Nếu cần sheet nào, nói rõ tên nó rồi gửi lại tệp.`])
@@ -298,7 +319,7 @@ export function ChatAgentView(
       // trạng thái máy agent — khỏi gọi model thêm lần nữa chỉ để dò.
       if (kq.toiModel) ghiNhanNoi(kq.moHinh ?? null)
       else ghiNhanHong(kq.canhBao ?? 'Câu không tới được hàm agent.')
-      setLuot((x) => [...x, { ai: 'agent', chu: kq.tomTat, kq, chuanDung: [...chonChuan] }])
+      setLuot((x) => [...x, { ai: 'agent', chu: kq.tomTat, kq, chuanDung: [...dungChuan] }])
     } catch (e) {
       setLuot((x) => [
         ...x,
@@ -350,7 +371,7 @@ export function ChatAgentView(
       // tiêu chí để làm theo), và Kaizen cũng không soi được kết quả — nó chỉ
       // quét ket_qua_model có chuan_ma. Chọn đúng MỘT skill mới gắn được; chọn
       // nhiều thì không đoán bừa skill nào là chính.
-      const chuanMa = l.chuanDung?.length === 1 ? l.chuanDung[0] : null
+      const chuanMa = chuanChoViec(l.chuanDung ?? [])
       const bao = await ganVaoLich(l.kq, toi.id, chuanMa)
       setLuot((x) => x.map((y, j) => (j === i ? { ...y, xong: bao } : y)))
     } catch (e) {
