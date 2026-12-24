@@ -89,3 +89,43 @@ la('tên sheet quá ngắn thì bỏ qua, kẻo khớp bừa',
 
 console.log(`\ncatBang: ${dau} đậu, ${hong} hỏng`)
 if (hong) process.exit(1)
+
+// ------------- Excel KHÔNG cho dấu / trong tên sheet: tên nhớ khác tên thật
+{
+  // Người dùng gõ "T1/2027"; trong sổ sheet phải mang tên khác.
+  const cau = 'Soạn công việc theo sheet Công việc tuần T1/2027 trong tệp đính kèm'
+  la('tên sổ dùng dấu chấm vẫn khớp', duocNhac('Công việc tuần T1.2027', cau))
+  la('tên sổ dùng gạch ngang vẫn khớp', duocNhac('Công việc tuần T1-2027', cau))
+  la('tên sổ dùng khoảng trắng vẫn khớp', duocNhac('Công việc tuần T1 2027', cau))
+  la('tên sổ không dấu vẫn khớp', duocNhac('Cong viec tuan T1_2027', cau))
+  la('vẫn không khớp bừa sheet khác', !duocNhac('Tổng quan', cau))
+}
+{
+  const chu = so([['Tổng quan', 900], ['Công việc tuần T1.2027', 900]])
+  const k = catTheoSheet(chu, 'theo sheet Công việc tuần T1/2027', 1400)
+  la('GIỮ sheet dù người dùng gõ sai dấu phân cách',
+     k.chu.includes('### SHEET: Công việc tuần T1.2027'), k.chu.slice(0, 160))
+}
+
+// ------------------- nhắc sheet mà sổ không có: nói thẳng, kèm tên sheet thật
+{
+  const chu = so([['Tổng quan', 100], ['Bảng từ khoá', 100]])
+  const k = catTheoSheet(chu, 'soạn việc theo sheet Công việc tuần T1/2027', 100_000)
+  la('nói rõ sổ KHÔNG có sheet đó', /KHÔNG sheet nào/.test(k.chu), k.chu.slice(-260))
+  la('liệt kê tên thật của mọi sheet trong sổ',
+     k.chu.includes('Tổng quan, Bảng từ khoá'), k.chu.slice(-200))
+  la('dặn model đừng đổ cho việc gửi tệp',
+     /đừng nói là tệp chưa\s+được gửi/.test(k.chu))
+}
+{
+  const chu = so([['Tổng quan', 100], ['Công việc tuần T1.2027', 100]])
+  const k = catTheoSheet(chu, 'theo sheet Công việc tuần T1/2027', 100_000)
+  la('tìm thấy sheet thì KHÔNG kêu là không có', !/KHÔNG sheet nào/.test(k.chu))
+}
+{
+  const k = catTheoSheet(so([['A1 Tổng quan', 100]]), 'tóm tắt giúp tôi', 100_000)
+  la('câu không nhắc sheet nào thì không chèn lưu ý thừa', !/KHÔNG sheet nào/.test(k.chu))
+}
+
+console.log(`catBang (tên sheet lệch dấu): ${dau} đậu, ${hong} hỏng`)
+if (hong) process.exit(1)

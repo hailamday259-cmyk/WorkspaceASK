@@ -47,15 +47,23 @@ const CORS = { 'access-control-allow-origin': '*',
   console.log('\n--- 1. Đính kèm sổ Excel 3 sheet, hỏi theo sheet cuối ---')
   await p.locator("input[type=file]").first().setInputFiles(SO, { force: true })
   await p.waitForTimeout(2500)
+  // GÕ ĐÚNG NHƯ NGƯỜI DÙNG: "T1/2027" có dấu gạch chéo. Trong sổ sheet
+  // mang tên "T1.2027", vì Excel không cho dấu / trong tên sheet.
   await p.locator('textarea').first().fill(
-    'Soạn lịch công việc tháng 1/2027 dựa trên sheet Cong viec tuan T1.2027 trong tệp đính kèm')
+    'Soạn công việc theo sheet Công việc tuần T1/2027 trong tệp đính kèm')
+  // Xem tên sheet TRƯỚC khi gửi: gửi xong thì thẻ tệp được dọn đi.
+  const truoc = await p.locator('main').innerText()
+  la('khung chat khoe TÊN THẬT của các sheet, để người dùng gõ đúng tên',
+     /3 sheet:/.test(truoc) && /Cong viec tuan T1\.2027/.test(truoc),
+     (truoc.match(/\d+ sheet:[^\n]*/) || ['(không thấy)'])[0])
+
   await p.getByRole('button', { name: 'Gửi', exact: true }).click()
   await p.waitForTimeout(3000)
 
   la('câu có tới được hàm agent', !!than, String(than))
   la('sổ được đọc thành sheet, không phải từ chối Excel',
      /### SHEET:/.test(than || ''), (than || '').slice(0, 200))
-  la('SHEET NGƯỜI DÙNG NHẮC TÊN có trong phần gửi, dù nó nằm cuối sổ',
+  la('SHEET NGƯỜI DÙNG NHẮC TÊN có trong phần gửi, DÙ GÕ SAI DẤU PHÂN CÁCH',
      /### SHEET: Cong viec tuan T1\.2027/.test(than || ''))
   la('nội dung thật của sheet đó được gửi, không chỉ cái tên',
      /Lên kế hoạch Offpage/.test(than || ''))

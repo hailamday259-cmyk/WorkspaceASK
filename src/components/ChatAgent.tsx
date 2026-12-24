@@ -103,11 +103,10 @@ export function ChatAgentView(
       try {
         // Excel không đọc bằng f.text() được — nó là tệp nén nhị phân. Phải
         // lấy ArrayBuffer rồi đổi từng sheet thành CSV.
-        const chu = laExcel(duoiTep(f.name))
-          ? docExcel(await f.arrayBuffer()).chu
-          : await f.text()
+        const xl = laExcel(duoiTep(f.name)) ? docExcel(await f.arrayBuffer()) : null
+        const chu = xl ? xl.chu : await f.text()
         if (!chu.trim()) { loi.push(`${f.name}: đọc được nhưng không có nội dung.`); continue }
-        moi.push({ ten: f.name, chu, soChuGoc: chu.length })
+        moi.push({ ten: f.name, chu, soChuGoc: chu.length, sheet: xl?.tenSheet })
       } catch (e) {
         loi.push(`${f.name}: không đọc được (${e instanceof Error ? e.message : 'lỗi lạ'})`)
       }
@@ -438,17 +437,27 @@ export function ChatAgentView(
           <div className="mt-2 space-y-1.5">
             {tep.map((t) => (
               <div key={t.ten}
-                className="flex items-center gap-2 rounded-lg bg-zinc-100 px-2.5 py-1.5 text-[12px] dark:bg-zinc-800">
-                <Icon name="folder" className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
-                <span className="truncate text-zinc-700 dark:text-zinc-200">{t.ten}</span>
-                <span className="shrink-0 text-zinc-400">
-                  {t.soChuGoc.toLocaleString('vi-VN')} ký tự
-                </span>
-                <button type="button" aria-label={`Bỏ ${t.ten}`}
-                  onClick={() => setTep((cu) => cu.filter((x) => x.ten !== t.ten))}
-                  className="ml-auto shrink-0 rounded px-1.5 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-700">
-                  ✕
-                </button>
+                className="rounded-lg bg-zinc-100 px-2.5 py-1.5 text-[12px] dark:bg-zinc-800">
+                <div className="flex items-center gap-2">
+                  <Icon name="folder" className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                  <span className="truncate text-zinc-700 dark:text-zinc-200">{t.ten}</span>
+                  <span className="shrink-0 text-zinc-400">
+                    {t.soChuGoc.toLocaleString('vi-VN')} ký tự
+                  </span>
+                  <button type="button" aria-label={`Bỏ ${t.ten}`}
+                    onClick={() => setTep((cu) => cu.filter((x) => x.ten !== t.ten))}
+                    className="ml-auto shrink-0 rounded px-1.5 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-700">
+                    ✕
+                  </button>
+                </div>
+                {/* Khoe TÊN THẬT của từng sheet. Excel không cho dấu / trong
+                    tên sheet, nên tên người dùng nhớ thường khác tên trong
+                    sổ — thấy tên thật thì họ gõ đúng ngay, khỏi đoán. */}
+                {t.sheet && t.sheet.length > 0 && (
+                  <p className="mt-1 pl-5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                    {t.sheet.length} sheet: {t.sheet.join(' · ')}
+                  </p>
+                )}
               </div>
             ))}
             {/* Tệp không nhận được thì nói THẲNG ra và mách cách khác. Nuốt

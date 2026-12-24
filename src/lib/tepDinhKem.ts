@@ -65,6 +65,8 @@ export function nhanDuoc(ten: string, co: number): KetQuaNhan {
 export interface TepDinhKem {
   ten: string
   chu: string
+  /** Tên các sheet, nếu là sổ Excel. Để màn chat khoe ra cho người dùng. */
+  sheet?: string[]
   /** Số ký tự gốc, trước khi cắt. */
   soChuGoc: number
 }

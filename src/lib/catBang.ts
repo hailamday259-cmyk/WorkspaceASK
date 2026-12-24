@@ -47,16 +47,30 @@ export function tachSheet(chu: string): { dau: string; sheet: Sheet[] } {
 }
 
 /**
+ * Rút tên sheet về khoá so sánh: bỏ dấu, hạ chữ thường, BỎ HẾT DẤU CÂU VÀ
+ * KHOẢNG TRẮNG.
+ *
+ * Vì sao bỏ cả dấu câu: Excel KHÔNG CHO dấu / trong tên sheet. Người dùng
+ * nhớ sheet là "Công việc tuần T1/2027" và gõ đúng như vậy, nhưng trong sổ
+ * nó phải mang tên khác — "T1.2027", "T1-2027" hay "T1 2027". So nguyên văn
+ * thì trượt, sheet bị xếp xuống cuối rồi bỏ, và model báo là chưa được gửi.
+ * Đó chính là lỗi người dùng gặp.
+ */
+export function khoaSheet(s: string): string {
+  return boDau(s).replace(/[^a-z0-9]+/g, '')
+}
+
+/**
  * Câu hỏi có nhắc tên sheet này không?
  *
- * So sánh sau khi bỏ dấu và hạ chữ thường, vì người ta gõ tên sheet lại
- * hiếm khi đúng dấu. Tên sheet quá ngắn (dưới 3 ký tự) thì bỏ qua, kẻo một
- * sheet tên "T1" khớp với mọi câu có chữ "t1".
+ * So bằng khoá ở trên, nên "T1/2027", "T1.2027" và "T1 2027" là một. Khoá
+ * ngắn dưới 3 ký tự thì bỏ qua, kẻo một sheet tên "T1" khớp với mọi câu có
+ * chữ "t1".
  */
 export function duocNhac(tenSheet: string, cau: string): boolean {
-  const t = boDau(tenSheet).trim()
+  const t = khoaSheet(tenSheet)
   if (t.length < 3) return false
-  return boDau(cau).includes(t)
+  return khoaSheet(cau).includes(t)
 }
 
 /**
@@ -68,6 +82,11 @@ export function duocNhac(tenSheet: string, cau: string): boolean {
  * Nếu RIÊNG sheet đầu tiên đã vượt hạn mức thì đành cắt giữa nó — thà có
  * nửa sheet người ta cần còn hơn không có gì — nhưng phải ghi rõ là đã cắt.
  */
+/** Câu hỏi có vẻ đang chỉ đích danh một sheet không? */
+export function coNhacSheet(cau: string): boolean {
+  return /\bsheet\b|\btrang t[íi]nh\b|\btab\b/i.test(boDau(cau))
+}
+
 export function catTheoSheet(chu: string, cau: string, hanMuc: number): KetQuaCat {
   const { dau, sheet } = tachSheet(chu)
   if (!sheet.length) {
@@ -109,6 +128,17 @@ export function catTheoSheet(chu: string, cau: string, hanMuc: number): KetQuaCa
   if (bo.length) {
     phan.push(`### (CHƯA GỬI ${bo.length} SHEET vì quá dài: ${bo.join(', ')}. `
       + 'Nếu cần một trong số này, bảo người dùng nói rõ tên sheet rồi gửi lại.)')
+  }
+  // Người dùng chỉ đích danh một sheet mà sổ không có tên nào khớp: nói
+  // thẳng, và liệt kê tên THẬT của mọi sheet. Để model tự suy ra là sổ
+  // không có sheet đó thì nó hay nói "chưa được gửi" — nghe như lỗi gửi,
+  // trong khi sự thật là tên sheet khác với tên người dùng nhớ.
+  if (coNhacSheet(cau) && !sheet.some((s) => duocNhac(s.ten, cau))) {
+    phan.push('### (LƯU Ý: câu hỏi có nhắc một sheet, nhưng KHÔNG sheet nào '
+      + `trong sổ mang tên đó. Sổ có đúng ${sheet.length} sheet: `
+      + `${sheet.map((s) => s.ten).join(', ')}. Hãy nói rõ cho người dùng `
+      + 'biết điều này và hỏi họ muốn dùng sheet nào, đừng nói là tệp chưa '
+      + 'được gửi.)')
   }
   return { chu: [dau, ...phan].filter(Boolean).join('\n\n'), boSheet: bo }
 }
