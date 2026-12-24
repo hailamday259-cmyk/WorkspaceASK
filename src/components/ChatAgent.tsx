@@ -19,7 +19,7 @@ import type { KetQuaChayViec } from '../lib/queries'
 import { NHAN_CANH_BAO } from '../lib/lapLich'
 import { nhanNgay } from '../lib/ngay'
 import { Icon } from './generated/seodoUi'
-import { duoiTep, ghepCau, nhanDuoc, type TepDinhKem } from '../lib/tepDinhKem'
+import { duoiTep, ghepCau, khoiTep, nhanDuoc, type TepDinhKem } from '../lib/tepDinhKem'
 import { docExcel, laExcel } from '../lib/docExcel'
 import { ghepChuan } from '../lib/ghepChuan'
 import { ghiNhanHong, ghiNhanNoi } from '../lib/trangThaiAgent'
@@ -266,8 +266,16 @@ export function ChatAgentView(
     }
 
     const cauDayDu = ghepChuan(chuan, ghepCau(moiTep, cau))
+    // Sổ Excel nhiều sheet có thể không gửi hết được. NÓI RA ngay trong khung
+    // chat: model đã được báo, nhưng người dùng thì chưa, mà họ mới là người
+    // biết sheet nào quan trọng.
+    const boSheet = khoiTep(moiTep, undefined, cau).boSheet
     setTep([]); setLoiTep([])
     setLuot((x) => [...x, { ai: 'nguoi', chu: nhan }])
+    if (boSheet.length) {
+      setLoiTep([`Sổ quá dài nên chưa gửi được ${boSheet.length} sheet: `
+        + `${boSheet.join(', ')}. Nếu cần sheet nào, nói rõ tên nó rồi gửi lại tệp.`])
+    }
     setDangChay(true)
     try {
       const hieu = await hieuCau(cauDayDu, moiTep.length > 0, epMoHinh)

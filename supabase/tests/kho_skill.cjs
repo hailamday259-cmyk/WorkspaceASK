@@ -17,7 +17,7 @@ let dau = 0, hong = 0
 const la = (t, ok, ct = '') => { if (ok) { dau++; console.log('  ĐẬU  ' + t) }
   else { hong++; console.log('  HỎNG ' + t + (ct ? ' — ' + ct : '')) } }
 
-const CO = 13  // bằng SO_SKILL_CO_SAN trong src/lib/skillCoSan.ts
+const CO = 14  // bằng SO_SKILL_CO_SAN trong src/lib/skillCoSan.ts
 ;(async () => {
   const luu = SQL("select count(*) from chuan_skill")
   console.log(`Kho đang có ${luu} skill. Sao lưu rồi dọn để thử cảnh kho trống.`)
