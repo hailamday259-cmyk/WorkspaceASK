@@ -104,9 +104,14 @@ export interface YeuCauHoTro {
 export interface DeXuatLich {
   id: string
   phien_id: string | null
-  nguoi_yeu_cau_id: string
+  nguoi_yeu_cau_id: string | null
   tom_tat: string
   viec_de_xuat: ViecDeXuat[]
+  /** 'chat' = người gõ; 'tu_dong' = lượt soạn theo lịch. */
+  nguon?: string
+  /** Mã các skill model đã đọc trước khi soạn đề xuất này. */
+  chuan_ma?: string[]
+  mo_hinh?: string | null
   canh_bao: CanhBao[]
   trang_thai: TrangThaiDeXuat
   nguoi_duyet_id: string | null
@@ -118,8 +123,14 @@ export interface DeXuatLich {
 
 /** Một việc trong đề xuất của agent — chưa nằm trong bảng viec. */
 export interface ViecDeXuat {
-  /** id của hàng trong bảng viec mà đề xuất này muốn đổi lịch. */
-  viec_id: string
+  /**
+   * id của hàng trong bảng viec mà đề xuất này muốn đổi lịch.
+   *
+   * null nghĩa là VIỆC MỚI, chưa có trong bảng — lượt soạn tự động đề xuất
+   * như vậy. Hàm duyệt nhìn trường này để biết nên UPDATE hay INSERT; đoán
+   * sai chiều thì hoặc nhân đôi việc, hoặc sửa nhầm việc của người khác.
+   */
+  viec_id: string | null
   ten: string
   nguoi_lam_id: string | null
   bat_dau: string | null
@@ -130,6 +141,10 @@ export interface ViecDeXuat {
   lat: { ngay: string; gio: number }[]
   /** Giá trị trước khi đổi, để người duyệt thấy cái gì đang thay đổi. */
   cu?: { bat_dau: string | null; han: string | null; nguoi_lam_id: string | null }
+  /** Chỉ với việc mới: bước chuẩn gắn vào việc, để sau này giao được cho AI. */
+  chuan_ma?: string | null
+  /** Chỉ với việc mới: vì sao lượt chạy tự động đề xuất việc này. */
+  vi_sao?: string | null
 }
 
 /** Cảnh báo do bộ xếp lịch sinh ra; xem CanhBaoXep trong scheduler.ts. */

@@ -182,38 +182,76 @@ export async function duyetDeXuat(id: string, nguoiDuyetId: string): Promise<Vie
   const dsViec = ((dx as DeXuatLich).viec_de_xuat ?? []) as ViecDeXuat[]
   if (!dsViec.length) return []
 
-  // Đề xuất xếp lại việc ĐÃ CÓ, nên ở đây là cập nhật từng hàng theo
-  // viec_id, không phải insert. Insert sẽ nhân đôi toàn bộ việc mỗi lần duyệt.
+  // Hai chiều, nhìn viec_id mà quyết:
+  //   có id  → việc ĐÃ CÓ, xếp lại  → UPDATE
+  //   null   → việc MỚI do lượt soạn tự động đề xuất → INSERT
+  // Đoán sai chiều thì hoặc nhân đôi toàn bộ việc mỗi lần duyệt, hoặc sửa
+  // nhầm vào việc của người khác.
   const xong: Viec[] = []
   const hong: string[] = []
   for (const v of dsViec) {
-    const { data, error } = await db().from('viec')
-      .update({
-        nguoi_lam_id: v.nguoi_lam_id,
-        bat_dau: v.bat_dau,
-        han: v.han,
-        gio_uoc: v.gio_uoc,
-        tu_agent: true,
-      })
-      .eq('id', v.viec_id)
-      .select().maybeSingle()
-    if (error) { hong.push(`${v.ten}: ${error.message}`); continue }
-    if (!data) {
-      hong.push(`${v.ten}: không cập nhật được (việc đã xoá, hoặc bạn không có quyền sửa việc này)`)
-      continue
+    let data: unknown = null
+    let error: { message: string } | null = null
+
+    if (v.viec_id) {
+      const r = await db().from('viec')
+        .update({
+          nguoi_lam_id: v.nguoi_lam_id,
+          bat_dau: v.bat_dau,
+          han: v.han,
+          gio_uoc: v.gio_uoc,
+          tu_agent: true,
+        })
+        .eq('id', v.viec_id)
+        .select().maybeSingle()
+      data = r.data; error = r.error
+      if (!error && !data) {
+        hong.push(`${v.ten}: không cập nhật được (việc đã xoá, hoặc bạn không có quyền sửa việc này)`)
+        continue
+      }
+    } else {
+      // Việc mới PHẢI có dự án: RLS của bảng viec đòi quan_ly_du_an(du_an_id),
+      // mà hàm đó trả false với NULL. Một dòng thiếu dự án lọt vào lô là cả
+      // lô hỏng, nên chặn ngay tại đây và nói rõ dòng nào.
+      if (!v.du_an_id) {
+        hong.push(`${v.ten}: việc mới nhưng chưa gắn dự án, không ghi được`)
+        continue
+      }
+      const r = await db().from('viec')
+        .insert({
+          ten: v.ten,
+          du_an_id: v.du_an_id,
+          nguoi_lam_id: v.nguoi_lam_id,
+          bat_dau: v.bat_dau,
+          han: v.han,
+          gio_uoc: v.gio_uoc,
+          chuan_ma: v.chuan_ma ?? null,
+          tu_agent: true,
+        })
+        .select().maybeSingle()
+      data = r.data; error = r.error
+      if (!error && !data) {
+        hong.push(`${v.ten}: không tạo được việc mới (bạn không có quyền ghi vào dự án này)`)
+        continue
+      }
     }
+
+    if (error) { hong.push(`${v.ten}: ${error.message}`); continue }
     xong.push(data as Viec)
 
     // Ghi lát cắt theo ngày. Bảng viec chỉ giữ ngày đầu và ngày cuối, nên nếu
     // không lưu các lát này thì không ai dựng lại được giờ mỗi ngày — Gantt sẽ
     // vẽ được thanh nhưng không vẽ được tải.
     if (v.lat?.length && v.nguoi_lam_id) {
+      // Việc mới thì id chỉ có SAU khi insert, nên lấy từ hàng vừa ghi chứ
+      // không lấy từ v.viec_id (null).
+      const idViec = (data as Viec).id
       // Xoá lát cũ trước: việc được xếp lại thì các lát cũ không còn đúng nữa.
-      const { error: eX } = await db().from('lat_viec').delete().eq('viec_id', v.viec_id)
+      const { error: eX } = await db().from('lat_viec').delete().eq('viec_id', idViec)
       if (eX) { hong.push(`${v.ten}: không xoá được lát cũ — ${eX.message}`); continue }
       const { error: eL } = await db().from('lat_viec').insert(
         v.lat.map((l) => ({
-          viec_id: v.viec_id,
+          viec_id: idViec,
           ngay: l.ngay,
           nguoi_id: v.nguoi_lam_id!,
           gio: l.gio,
@@ -883,4 +921,41 @@ export async function layDanhSachModel(): Promise<{
     khongLietKeDuoc: d.khong_liet_ke_duoc === true,
     lyDo: typeof d.ly_do === 'string' ? d.ly_do : null,
   }
+}
+
+/* ------------------------------------------- soạn lịch tự động */
+
+export interface KetQuaSoanLich {
+  ben?: string
+  chuan_da_dung?: string[]
+  tu_ngay?: string
+  den_ngay?: string
+  so_du_an?: number
+  so_de_xuat?: number
+  bo_qua?: boolean
+  ly_do?: string
+  loi?: string
+  chi_tiet?: { du_an: string; so_viec: number; de_xuat_id: string | null; loi?: string }[]
+}
+
+/**
+ * Chạy lượt soạn lịch ngay, không chờ bộ hẹn giờ.
+ *
+ * Hàm trên máy chủ chỉ ghi vào de_xuat_lich, không ghi vào bảng viec, nên
+ * bấm nút này không tạo việc nào cả — nó chỉ soạn sẵn để người duyệt xem.
+ */
+export async function soanLichNgay(tuNgay?: string, denNgay?: string, duAnId?: string)
+  : Promise<KetQuaSoanLich> {
+  const { data, error } = await db().functions.invoke('soan-lich', {
+    body: { tu_ngay: tuNgay, den_ngay: denNgay, du_an_id: duAnId },
+  })
+  if (error) {
+    // Hàm trả 412 khi kho chưa có skill. supabase-js gói nó thành lỗi chung,
+    // nên phải moi thân ra mới nói đúng được nguyên nhân cho người dùng.
+    const than = (data ?? {}) as KetQuaSoanLich
+    throw new Error(than.loi || error.message)
+  }
+  const kq = data as KetQuaSoanLich
+  if (kq?.loi) throw new Error(kq.loi)
+  return kq
 }

@@ -10,6 +10,7 @@ import { NhapSkill } from "../NhapSkill";
 import { NapSkillCoSan } from "../NapSkillCoSan";
 import { SKILL_CO_SAN } from "../../lib/skillCoSan";
 import { NapDinhMuc } from "../NapDinhMuc";
+import { SoanLichTuDong } from "../SoanLichTuDong";
 
 /* --------------------------------------------------------------- Agent */
 
@@ -129,6 +130,7 @@ export function SkillView() {
 /* --------------------------------------------------------------- Tự động */
 
 export function AutomationView() {
+  const { toi } = useAuth();
   const [tab, setTab] = useState("lap");
   const [text, setText] = useState("");
   const [jobs, setJobs] = useState<string[]>([]);
@@ -145,7 +147,11 @@ export function AutomationView() {
         sub="Mọi việc hệ thống tự chạy theo lịch, ở một chỗ: xem lần tới, lần gần nhất, lịch sử từng lần chạy; bật, tạm dừng, chạy ngay."
       />
 
-      <ChuaNoi canGi="bảng lịch tự động và một bộ hẹn giờ chạy nó (hiện chỉ Kaizen có webhook quét đêm)" />
+      <div className="mb-4">
+        <SoanLichTuDong duocChay={quyen(toi?.vai_tro).laQuanTri} />
+      </div>
+
+      <ChuaNoi canGi="bảng lịch tự động đầy đủ và bộ hẹn giờ trong app — hiện lượt soạn lịch và lượt quét Kaizen chạy bằng webhook bên ngoài" />
       <div className="mb-4">
         <Tabs
           value={tab}

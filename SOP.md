@@ -275,7 +275,42 @@ giờ / hỏng. Bấm vào là sang màn *Máy agent*.
 
 ---
 
-## 12. Việc cần làm sau mỗi lần cập nhật mã
+## 12. Soạn lịch tự động
+
+Hệ thống tự soạn sẵn việc cho bảy ngày tới, rồi **chờ bạn duyệt**.
+
+**Nó không bao giờ ghi thẳng vào bảng việc.** Mọi thứ vào mục *Duyệt lịch*
+với trạng thái chờ duyệt. Lý do rất cụ thể, lấy từ chính những lỗi tuần
+trước: model trả việc thiếu giờ, đọc nhầm tên sheet, bịa tên dự án chưa có.
+Mấy thứ đó sai mà không kêu — việc đã vào bảng thì chảy tiếp sang Gantt,
+quỹ giờ và KPI của nhân sự thật. Dọn một lô sai tốn nhiều thời gian hơn
+ngồi duyệt nó.
+
+**Nó đọc skill trước, rồi mới soạn.** Hàm lấy skill `lap_lich_tu_ke_hoach`
+từ kho, đặt nguyên văn tiêu chí ấy **trước** câu yêu cầu, rồi mới gọi model.
+Kho chưa có skill đó thì nó **dừng hẳn**, không soạn chay — chạy không có
+tiêu chí nghề là đúng thứ cần tránh.
+
+Trên màn *Duyệt lịch*, mỗi đề xuất tự động mang nhãn **Máy soạn theo lịch**
+và ghi rõ đã dùng skill nào, model nào. Không qua skill nào thì nó nói
+thẳng là chưa qua skill — đó là thứ đáng ngờ, không phải chuyện bình thường.
+
+**Chạy nó thế nào.** Vào tab *Tự động* bấm **Soạn thử ngay** (chỉ quản trị).
+Để chạy theo lịch thật thì đặt secret rồi trỏ một bộ hẹn giờ bên ngoài vào:
+
+    npx supabase secrets set SOAN_SECRET=<chuỗi-bí-mật> --remote=<dự-án>
+    npx supabase functions deploy soan-lich --use-api --remote=<dự-án>
+
+rồi mỗi sáng gọi `POST /functions/v1/soan-lich` kèm header
+`x-soan-secret: <chuỗi-bí-mật>`. Thân rỗng cũng được: mặc định là bảy ngày
+tới, mọi dự án đang chạy.
+
+Một dự án hỏng không làm hỏng cả lượt — nó ghi lại lý do rồi đi tiếp sang
+dự án sau.
+
+---
+
+## 13. Việc cần làm sau mỗi lần cập nhật mã
 
 Thiếu bước nào thì bản mới không có tác dụng, mà giao diện vẫn chạy nên
 không ai biết.
@@ -301,7 +336,11 @@ crawl bản đồ link — chưa dựng. Nên mọi bước đòi bằng chứng
 phải người làm.
 
 **Kaizen:** vòng health check đầu-cuối cần đặt `KAIZEN_SECRET` và deploy
-hàm; chưa bật.
+hàm; chưa bật. Và Kaizen mới chỉ **ghi bài học**, chưa **tự nâng cấp skill**
+— phần Claude dò định kỳ kết quả rồi sửa chính văn skill vẫn chưa dựng.
+
+**Bộ hẹn giờ trong app:** chưa có. Lượt soạn lịch và lượt quét Kaizen đều
+phải gọi từ một bộ hẹn giờ bên ngoài, hoặc bấm tay trong app.
 
 Quỹ giờ mỗi ngày thì mỗi người một con số riêng (mặc định 6 giờ), sửa ở hồ
 sơ người dùng, không phải bảng chung.

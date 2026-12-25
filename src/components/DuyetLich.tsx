@@ -93,6 +93,11 @@ export function DuyetLich() {
 
       {ds.map((dx) => {
         const viec = (dx.viec_de_xuat ?? []) as ViecTrongDeXuat[]
+        // Việc mới và việc xếp lại đọc khác nhau hẳn: cái đầu là thêm vào
+        // bảng, cái sau là dời cái đã có. Gộp làm một thì người duyệt không
+        // biết mình đang đồng ý thêm bao nhiêu việc.
+        const moi = viec.filter((v) => !v.viec_id)
+        const doiLich = viec.filter((v) => v.viec_id)
         const canhBao = (dx.canh_bao ?? []) as CanhBaoXep[]
         const nang = canhBao.filter(
           (c) => c.loai === 'qua_tai' || c.loai === 'vuot_moc' || c.loai === 'vong_phu_thuoc',
@@ -103,10 +108,38 @@ export function DuyetLich() {
             className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
           >
             <header className="border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
-              <h3 className="text-[14.5px] font-semibold">{dx.tom_tat}</h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-[14.5px] font-semibold">{dx.tom_tat}</h3>
+                {dx.nguon === 'tu_dong' && (
+                  <span className="rounded-full bg-gold-100 px-2 py-0.5 text-[11px] font-medium text-gold-800 dark:bg-gold-500/15 dark:text-gold-300">
+                    Máy soạn theo lịch
+                  </span>
+                )}
+              </div>
               <p className="mt-0.5 text-[12px] text-zinc-500">
-                {ten.get(dx.nguoi_yeu_cau_id) ?? 'Không rõ'} đề xuất · {viec.length} việc đổi lịch
+                {/* Lượt chạy theo lịch không có người yêu cầu — đừng ghi
+                    "Không rõ", nghe như dữ liệu hỏng. Nói thẳng là máy soạn. */}
+                {dx.nguon === 'tu_dong'
+                  ? 'Không ai gõ câu này — lượt soạn tự động'
+                  : `${(dx.nguoi_yeu_cau_id && ten.get(dx.nguoi_yeu_cau_id)) || 'Không rõ'} đề xuất`}
+                {' · '}{moi.length > 0 ? `${moi.length} việc mới` : `${viec.length} việc đổi lịch`}
+                {moi.length > 0 && doiLich.length > 0 && `, ${doiLich.length} việc đổi lịch`}
                 {canhBao.length > 0 && ` · ${canhBao.length} cảnh báo`}
+              </p>
+              {/* Luật của người dùng: phải nói ra đã dùng skill nào, đừng áp
+                  lặng lẽ. Đề xuất không qua skill nào thì nói thẳng ra thế,
+                  vì đó là thứ đáng ngờ chứ không phải chuyện bình thường. */}
+              <p className="mt-1 text-[11.5px]">
+                {dx.chuan_ma?.length ? (
+                  <span className="text-ask-700 dark:text-ask-300">
+                    🎯 Soạn theo skill: {dx.chuan_ma.join(' · ')}
+                    {dx.mo_hinh ? ` — ${dx.mo_hinh}` : ''}
+                  </span>
+                ) : dx.nguon === 'tu_dong' ? (
+                  <span className="text-ember-700 dark:text-ember-300">
+                    ⚠ Không qua skill nào — đọc kỹ hơn bình thường
+                  </span>
+                ) : null}
               </p>
             </header>
 
