@@ -13,11 +13,12 @@
  * thật ra chưa.
  */
 
-export type NhaCungCap = 'claude' | 'openai' | 'ask_chat'
+export type NhaCungCap = 'claude' | 'openai' | 'gemini' | 'ask_chat'
 
 export const NHAN_NHA: Record<NhaCungCap, string> = {
   claude: 'Claude (Anthropic)',
   openai: 'OpenAI',
+  gemini: 'Gemini (Google)',
   ask_chat: 'Dịch vụ chat của công ty (Railway)',
 }
 
@@ -83,6 +84,8 @@ export function soatNoi(c: CauHinhNoi): LoiNoi[] {
     loi.push({ truong: 'khoa', cau: 'Khoá Claude thường bắt đầu bằng sk-ant-.' })
   if (c.nha === 'openai' && c.khoa.trim() && !c.khoa.trim().startsWith('sk-'))
     loi.push({ truong: 'khoa', cau: 'Khoá OpenAI thường bắt đầu bằng sk-.' })
+  if (c.nha === 'gemini' && c.khoa.trim() && !c.khoa.trim().startsWith('AIza'))
+    loi.push({ truong: 'khoa', cau: 'Khoá Gemini thường bắt đầu bằng AIza.' })
   if (c.nha === 'ask_chat') {
     if (!c.chatUrl.trim()) loi.push({ truong: 'chatUrl', cau: 'Chưa có địa chỉ dịch vụ chat.' })
     if (!c.chatMatKhau.trim())
@@ -125,6 +128,10 @@ export function lenhDatSecret(
     d.push(`npx supabase secrets set OPENAI_MODEL=${c.moHinh.trim()}${ghim}`)
   if (c.nha === 'openai' && c.gocRieng.trim())
     d.push(`npx supabase secrets set OPENAI_BASE_URL=${c.gocRieng.trim()}${ghim}`)
+  if (c.nha === 'gemini' && c.khoa.trim())
+    d.push(`npx supabase secrets set GEMINI_API_KEY=${k(c.khoa)}${ghim}`)
+  if (c.nha === 'gemini' && c.moHinh.trim())
+    d.push(`npx supabase secrets set GEMINI_MODEL=${c.moHinh.trim()}${ghim}`)
   if (c.nha === 'ask_chat') {
     if (c.chatUrl.trim())
       d.push(`npx supabase secrets set ASK_CHAT_URL=${c.chatUrl.trim()}${ghim}`)

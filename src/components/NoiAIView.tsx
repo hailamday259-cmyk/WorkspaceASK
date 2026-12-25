@@ -154,11 +154,27 @@ export function NoiAIView() {
               nhanO="Khoá API"
               type="password"
               autoComplete="off"
-              placeholder={c.nha === 'claude' ? 'sk-ant-api03-…' : 'sk-proj-…'}
+              placeholder={c.nha === 'claude' ? 'sk-ant-api03-…'
+                : c.nha === 'gemini' ? 'AIza…' : 'sk-proj-…'}
               gt={c.khoa}
               dat={sua('khoa')}
               loi={loiCua('khoa')}
             />
+          )}
+
+          {c.nha === 'gemini' && (
+            <>
+              <O
+                nhanO="Model — để trống thì dùng gemini-2.5-flash"
+                placeholder="gemini-2.5-flash"
+                gt={c.moHinh}
+                dat={sua('moHinh')}
+              />
+              <p className="text-[12px] text-zinc-500 dark:text-zinc-400">
+                Lấy khoá ở Google AI Studio. Khoá tạo từ Google Cloud Console thì
+                dự án phải bật sẵn Generative Language API, không thì gọi vào báo 403.
+              </p>
+            </>
           )}
 
           {c.nha === 'openai' && (

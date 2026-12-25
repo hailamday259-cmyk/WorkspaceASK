@@ -227,7 +227,34 @@ Vòng health check tự động **chưa bật** — xem mục Chưa có.
 
 ---
 
-## 10. Khoá API và bảo mật
+## 10. Chọn nhà cung cấp AI
+
+App gọi được **bốn** bên, chọn ở màn *Máy agent*:
+
+| Bên | Biến khoá | Hợp khi nào |
+|---|---|---|
+| Claude (Anthropic) | `ANTHROPIC_API_KEY` | Câu khó, cần suy luận kỹ |
+| OpenAI | `OPENAI_API_KEY` | Mặc định quen thuộc; dùng được Azure qua `OPENAI_BASE_URL` |
+| **Gemini (Google)** | `GEMINI_API_KEY` | Sổ Excel dài, nhiều sheet; rẻ hơn cho việc đọc nhiều trả ít |
+| Dịch vụ chat công ty | `ASK_CHAT_URL` + mật khẩu | Khi không muốn gọi thẳng ra ngoài |
+
+Có nhiều khoá cùng lúc thì đặt `NHA_CUNG_CAP=gemini` (hoặc `claude`,
+`openai`, `ask_chat`) để ép một bên. Không đặt thì app lấy theo thứ tự
+Claude → OpenAI → Gemini → dịch vụ chat.
+
+**Về Gemini.** Khoá lấy ở Google AI Studio. Khoá tạo từ Google Cloud
+Console thì dự án phải bật sẵn **Generative Language API**, không thì gọi
+vào báo 403. Mặc định dùng `gemini-2.5-flash`, đổi bằng `GEMINI_MODEL`.
+
+Một điều đáng biết: **Gemini báo khoá sai bằng mã 400, không phải 401** như
+hai bên kia. App đã biết chuyện này và vẫn nói đúng «lỗi khoá» cho bạn.
+
+Đổi bên **không đổi gì trong luồng duyệt**: model nào cũng chỉ soạn đề
+xuất, người vẫn bấm duyệt rồi mới ghi.
+
+---
+
+## 11. Khoá API và bảo mật
 
 **Khoá API không bao giờ nằm trong app.** Nó là secret của Supabase, chỉ
 hàm Edge đọc được. Màn *Máy agent* có ô nhập khoá, nhưng khoá **không được
@@ -248,7 +275,7 @@ giờ / hỏng. Bấm vào là sang màn *Máy agent*.
 
 ---
 
-## 11. Việc cần làm sau mỗi lần cập nhật mã
+## 12. Việc cần làm sau mỗi lần cập nhật mã
 
 Thiếu bước nào thì bản mới không có tác dụng, mà giao diện vẫn chạy nên
 không ai biết.

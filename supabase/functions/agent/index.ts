@@ -19,6 +19,7 @@
  */
 
 import { LUOC_DO_YDINH, LOI_HE_THONG } from '../_shared/yDinh.ts'
+import { sangLuocDoGemini } from '../_shared/luocDoGemini.ts'
 import { xepLoaiBenh } from '../_shared/benhNhaCungCap.ts'
 import { GIOI_HAN_CAU } from '../_shared/gioiHan.ts'
 import { goiAskChat, moiJSON } from '../_shared/askChat.ts'
@@ -107,7 +108,7 @@ async function hoiAskChat(
  * Khoá KHÔNG bao giờ nằm trong thứ trả về.
  */
 async function lietKeModel(
-  ben: string, kClaude?: string, kOpenAI?: string,
+  ben: string, kClaude?: string, kOpenAI?: string, kGemini?: string,
 ): Promise<Record<string, unknown>> {
   if (ben === 'ask_chat') {
     return {
@@ -126,6 +127,26 @@ async function lietKeModel(
     return {
       ben, mac_dinh: Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-opus-5-6',
       ...JSON.parse(chu),
+    }
+  }
+
+  if (ben === 'gemini') {
+    // Google trả {models:[{name:'models/gemini-...', ...}]}. Đổi về cùng
+    // hình dạng {data:[{id}]} như hai bên kia, để phía app chỉ đọc một kiểu.
+    const r = await fetch(`${gocGemini()}/v1beta/models?pageSize=200`, {
+      headers: { 'x-goog-api-key': kGemini ?? '' },
+    })
+    const chu = await r.text()
+    if (!r.ok) throw new Error(`Gemini trả ${r.status}: ${chu.slice(0, 300)}`)
+    const d = JSON.parse(chu) as { models?: { name?: string; supportedGenerationMethods?: string[] }[] }
+    return {
+      ben, mac_dinh: Deno.env.get('GEMINI_MODEL') ?? MAC_DINH_GEMINI,
+      data: (d.models ?? [])
+        // Chỉ model sinh nội dung mới dùng được ở đây; danh sách còn có
+        // model nhúng vector, gọi vào là 404 khó hiểu.
+        .filter((m) => (m.supportedGenerationMethods ?? []).includes('generateContent'))
+        .map((m) => ({ id: (m.name ?? '').replace(/^models\//, '') }))
+        .filter((m) => m.id),
     }
   }
 
@@ -182,6 +203,80 @@ async function hoiClaude(
     tho: JSON.parse(khoi.text),
     moHinh: d.model,
     ton: { vao: d.usage?.input_tokens ?? 0, ra: d.usage?.output_tokens ?? 0 },
+  }
+}
+
+/* ------------------------------------------------------------- Gemini */
+
+// Đọc được từ biến môi trường như OPENAI_BASE_URL, để trỏ sang cổng trung
+// gian của công ty — và để bộ kiểm chạy được với một Gemini giả, khỏi đốt
+// credit mỗi lần đổi mã.
+const gocGemini = () =>
+  (Deno.env.get('GEMINI_BASE_URL') ?? 'https://generativelanguage.googleapis.com')
+    .replace(/\/+$/, '')
+const MAC_DINH_GEMINI = 'gemini-2.5-flash'
+
+async function hoiGemini(
+  khoa: string, cau: string, nhacNho: string, ep = '',
+): Promise<KetQua> {
+  const moHinh = ep || Deno.env.get('GEMINI_MODEL') || MAC_DINH_GEMINI
+  // Khoá đi ở HEADER, không phải ?key= trên URL: tham số truy vấn lọt vào
+  // log của mọi chặng trung gian, header thì không.
+  const r = await fetch(
+    `${gocGemini()}/v1beta/models/${encodeURIComponent(moHinh)}:generateContent`,
+    {
+      method: 'POST',
+      headers: { 'x-goog-api-key': khoa, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: LOI_HE_THONG }] },
+        contents: [{ role: 'user', parts: [{ text: nhacNho + cau }] }],
+        generationConfig: {
+          // Hai thứ này đi đôi. Chỉ đặt responseSchema mà quên mimeType thì
+          // Gemini trả văn xuôi lẫn ```json, JSON.parse hỏng ngay.
+          responseMimeType: 'application/json',
+          responseSchema: sangLuocDoGemini(LUOC_DO_YDINH),
+          temperature: 0,
+          maxOutputTokens: 4000,
+        },
+      }),
+    },
+  )
+
+  if (!r.ok) throw new Error(`Gemini trả ${r.status}: ${(await r.text()).slice(0, 300)}`)
+  const d = await r.json()
+
+  // Gemini chặn Ở ĐẦU VÀO thì không có candidates nào cả, chỉ có
+  // promptFeedback. Không bắt riêng thì nó rơi xuống "Không có nội dung" và
+  // người dùng tưởng mạng hỏng.
+  if (d.promptFeedback?.blockReason) throw new Error('TU_CHOI')
+
+  const c = d.candidates?.[0]
+  if (!c) throw new Error('Không có nội dung trả về.')
+  if (c.finishReason === 'SAFETY' || c.finishReason === 'PROHIBITED_CONTENT') {
+    throw new Error('TU_CHOI')
+  }
+  if (c.finishReason === 'MAX_TOKENS') throw new Error('Trả lời bị cắt giữa chừng.')
+
+  const chu = (c.content?.parts ?? [])
+    .map((x: { text?: string }) => x.text ?? '').join('')
+  if (!chu.trim()) throw new Error('Không có nội dung trả về.')
+
+  let tho: unknown
+  try {
+    tho = JSON.parse(chu)
+  } catch {
+    // Lược đồ sai khuôn là lý do hay gặp nhất ở đây, và nó im lặng: Gemini
+    // vẫn trả 200, chỉ là trả chữ chứ không phải JSON.
+    throw new Error('KHONG_KHOP_LUOC_DO')
+  }
+
+  return {
+    tho,
+    moHinh: d.modelVersion ?? moHinh,
+    ton: {
+      vao: d.usageMetadata?.promptTokenCount ?? 0,
+      ra: d.usageMetadata?.candidatesTokenCount ?? 0,
+    },
   }
 }
 
@@ -244,6 +339,7 @@ Deno.serve(async (req) => {
   const ep = (Deno.env.get('NHA_CUNG_CAP') ?? '').toLowerCase()
   const kClaude = Deno.env.get('ANTHROPIC_API_KEY')
   const kOpenAI = Deno.env.get('OPENAI_API_KEY')
+  const kGemini = Deno.env.get('GEMINI_API_KEY')
   const gocChat = Deno.env.get('ASK_CHAT_URL')
   const mkChat = Deno.env.get('ASK_CHAT_MAT_KHAU')
   const coChat = !!(gocChat && mkChat)
@@ -251,7 +347,9 @@ Deno.serve(async (req) => {
     ep === 'ask_chat' ? (coChat ? 'ask_chat' : null)
     : ep === 'openai' ? (kOpenAI ? 'openai' : null)
     : ep === 'claude' ? (kClaude ? 'claude' : null)
-    : kClaude ? 'claude' : kOpenAI ? 'openai' : coChat ? 'ask_chat' : null
+    : ep === 'gemini' ? (kGemini ? 'gemini' : null)
+    : kClaude ? 'claude' : kOpenAI ? 'openai'
+      : kGemini ? 'gemini' : coChat ? 'ask_chat' : null
 
   if (!ben) {
     // Nói thật là chưa cấu hình, để client lui về parser luật, chứ không giả vờ.
@@ -261,7 +359,7 @@ Deno.serve(async (req) => {
         chua_cau_hinh: true,
         cach_lam:
           'supabase secrets set ANTHROPIC_API_KEY=... (hoặc OPENAI_API_KEY=..., ' +
-          'hoặc ASK_CHAT_URL=... kèm ASK_CHAT_MAT_KHAU=...)',
+          'GEMINI_API_KEY=..., hoặc ASK_CHAT_URL=... kèm ASK_CHAT_MAT_KHAU=...)',
       },
       503,
     )
@@ -285,7 +383,7 @@ Deno.serve(async (req) => {
   // không lọc ở đây: phía app mới biết nó đang cần model để làm gì.
   if (lietKe) {
     try {
-      return json(await lietKeModel(ben, kClaude, kOpenAI))
+      return json(await lietKeModel(ben, kClaude, kOpenAI, kGemini))
     } catch (e) {
       return json({ loi: e instanceof Error ? e.message : String(e) }, 502)
     }
@@ -320,7 +418,9 @@ Deno.serve(async (req) => {
         ? await hoiAskChat(gocChat!, mkChat!, cau, nhacNho)
         : ben === 'claude'
           ? await hoiClaude(kClaude!, cau, nhacNho, moHinhChon)
-          : await hoiOpenAI(kOpenAI!, cau, nhacNho, moHinhChon)
+          : ben === 'gemini'
+            ? await hoiGemini(kGemini!, cau, nhacNho, moHinhChon)
+            : await hoiOpenAI(kOpenAI!, cau, nhacNho, moHinhChon)
 
     const d = kq.tho as { tom_tat?: unknown; y_dinh?: unknown }
     return json({
