@@ -16,6 +16,14 @@
 
 export interface ModelThay {
   ma: string
+  /**
+   * Bên sở hữu model này: claude | openai | gemini.
+   *
+   * Phải đi kèm từng dòng chứ không để một biến chung, vì danh sách giờ gộp
+   * model của MỌI bên đang có khoá. Chọn một model Gemini mà gửi sang OpenAI
+   * thì nhận 404 "model không tồn tại", nghe như khoá hỏng.
+   */
+  nha: string
   /** Hợp để trò chuyện (chat) hay không, theo tên. */
   hopChat: boolean
   /** Lý do xếp nó ra khỏi nhóm trò chuyện, để màn hình nói rõ. */
@@ -60,16 +68,24 @@ export function docDanhSachModel(tho: unknown): ModelThay[] {
   const daCo = new Set<string>()
   for (const m of d) {
     const ma = typeof m === 'string' ? m : (m as { id?: unknown })?.id
-    if (typeof ma !== 'string' || !ma.trim() || daCo.has(ma)) continue
-    daCo.add(ma)
-    const o = m as { created?: unknown; created_at?: unknown }
+    if (typeof ma !== 'string' || !ma.trim()) continue
+    // Khoá trùng tính theo BÊN + MÃ: hai nhà cung cấp hoàn toàn có thể có
+    // model trùng tên, và bỏ mất một trong hai thì người dùng không chọn
+    // được bên kia.
+    const khoa = `${typeof (m as { ben?: unknown })?.ben === 'string'
+      ? (m as { ben: string }).ben : ''}|${ma}`
+    if (daCo.has(khoa)) continue
+    daCo.add(khoa)
+    const o = m as { created?: unknown; created_at?: unknown; ben?: unknown }
     let tao: number | null = null
     if (typeof o.created === 'number') tao = o.created
     else if (typeof o.created_at === 'string') {
       const t = Date.parse(o.created_at)
       tao = Number.isNaN(t) ? null : Math.floor(t / 1000)
     }
-    ra.push({ ma, tao, ...xetModel(ma) })
+    // Bản agent cũ chưa gắn `ben` vào từng dòng; để rỗng thì hàm agent tự
+    // dùng bên mặc định của nó, y như trước. Không đoán theo tên model.
+    ra.push({ ma, nha: typeof o.ben === 'string' ? o.ben : '', tao, ...xetModel(ma) })
   }
   return xepModel(ra)
 }
@@ -77,6 +93,9 @@ export function docDanhSachModel(tho: unknown): ModelThay[] {
 /** Model trò chuyện lên trước, rồi mới đến loại khác; trong nhóm thì mới trước. */
 export function xepModel(ds: ModelThay[]): ModelThay[] {
   return [...ds].sort((a, b) => {
+    // Gom theo bên trước, để ô chọn hiện từng cụm liền mạch thay vì model
+    // của ba bên xen kẽ nhau.
+    if (a.nha !== b.nha) return a.nha.localeCompare(b.nha)
     if (a.hopChat !== b.hopChat) return a.hopChat ? -1 : 1
     if (a.tao !== b.tao) return (b.tao ?? 0) - (a.tao ?? 0)
     return a.ma.localeCompare(b.ma)
@@ -87,5 +106,7 @@ export function xepModel(ds: ModelThay[]): ModelThay[] {
 export function timModel(ds: ModelThay[], chu: string): ModelThay[] {
   const q = chu.trim().toLowerCase()
   if (!q) return ds
-  return ds.filter((m) => m.ma.toLowerCase().includes(q))
+  // Tìm cả theo tên bên: gõ "gemini" phải ra mọi model của Gemini, kể cả
+  // dòng nào không có chữ gemini trong tên.
+  return ds.filter((m) => m.ma.toLowerCase().includes(q) || m.nha.toLowerCase().includes(q))
 }

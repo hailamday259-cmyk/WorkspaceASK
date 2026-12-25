@@ -76,6 +76,9 @@ export function ChatAgentView(
   const [hienChuan, setHienChuan] = useState(false)
   // Model người dùng ép cho lượt chat. Rỗng = để hàm agent dùng mặc định của nó.
   const [epMoHinh, setEpMoHinh] = useState('')
+  // Bên của model đang ép, đi liền với epMoHinh. Giữ riêng chứ không đoán
+  // theo tên model: tên model đổi liên tục, đoán sai là gửi nhầm nhà.
+  const [epNha, setEpNha] = useState('')
   const rChuan = useChuan()
   const [dangChay, setDangChay] = useState(false)
   const [dangGhi, setDangGhi] = useState<number | null>(null)
@@ -298,7 +301,7 @@ export function ChatAgentView(
     }
     setDangChay(true)
     try {
-      const hieu = await hieuCau(cauDayDu, moiTep.length > 0, epMoHinh)
+      const hieu = await hieuCau(cauDayDu, moiTep.length > 0, epMoHinh, epNha)
       // Ghi lại hạn mức đọc được từ chính lần gọi này. OpenAI không có đường
       // nào hỏi "còn bao nhiêu" mà không tốn thêm một lần gọi, nên đây là chỗ
       // duy nhất lấy được miễn phí. Ghi lặng lẽ: hỏng thì thôi, đừng làm hỏng
@@ -596,7 +599,7 @@ export function ChatAgentView(
             className="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[12px] font-medium text-zinc-600 transition hover:border-zinc-300 dark:border-zinc-700 dark:text-zinc-300">
             + Google Drive
           </button>
-          <ChonModel chon={epMoHinh} doiChon={setEpMoHinh} />
+          <ChonModel chon={epMoHinh} doiChon={(ma, nha) => { setEpMoHinh(ma); setEpNha(nha) }} />
           <p className="text-[11.5px] text-zinc-400">
             Agent không tự ghi gì. Bạn xác nhận, rồi quản lý duyệt.
           </p>

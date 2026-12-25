@@ -89,7 +89,7 @@ function themKhoangTuTuan(kq: KetQuaHieu, cau: string, nay: string): KetQuaHieu 
 }
 
 export async function hieuCau(
-  cau: string, coTep = false, epMoHinh = '',
+  cau: string, coTep = false, epMoHinh = '', epNha = '',
 ): Promise<KetQuaHieu & { canhBao?: string }> {
   const nay = homNay()
   const duPhong = () => themKhoangTuTuan(docCau(cau, nay, coTep), cau, nay)
@@ -101,7 +101,15 @@ export async function hieuCau(
     const { data, error } = await s.functions.invoke('agent', {
       // epMoHinh rỗng thì hàm agent dùng model mặc định của nó. Không gửi
       // chuỗi rỗng lên, kẻo nhà cung cấp hiểu là tên model rỗng.
-      body: { cau, hom_nay: nay, ...(epMoHinh ? { mo_hinh: epMoHinh } : {}) },
+      //
+      // epNha phải đi cùng epMoHinh: ô chọn giờ liệt kê model của mọi bên có
+      // khoá, nên chọn một model Gemini trong khi bên mặc định là OpenAI là
+      // chuyện thường. Thiếu vế bên thì tên model đi nhầm cửa và nhận 404.
+      body: {
+        cau, hom_nay: nay,
+        ...(epMoHinh ? { mo_hinh: epMoHinh } : {}),
+        ...(epMoHinh && epNha ? { nha: epNha } : {}),
+      },
     })
     // supabase-js gói lỗi HTTP thành một câu duy nhất: "Edge Function returned
     // a non-2xx status code". 404 (chưa deploy) và 503 (deploy rồi nhưng thiếu

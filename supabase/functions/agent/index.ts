@@ -54,7 +54,10 @@ Deno.serve(async (req) => {
   const gocChat = Deno.env.get('ASK_CHAT_URL')
   const mkChat = Deno.env.get('ASK_CHAT_MAT_KHAU')
   const coChat = !!(gocChat && mkChat)
-  const ben =
+  // Bên MẶC ĐỊNH, khi câu không nói rõ. Chọn một model trong ô chọn thì
+  // thân yêu cầu mang theo `nha` của chính model ấy và đè lên giá trị này —
+  // xem chỗ ghi đè bên dưới.
+  let ben =
     ep === 'ask_chat' ? (coChat ? 'ask_chat' : null)
     : ep === 'openai' ? (kOpenAI ? 'openai' : null)
     : ep === 'claude' ? (kClaude ? 'claude' : null)
@@ -82,6 +85,8 @@ Deno.serve(async (req) => {
   // trả về cho người dùng thấy, không dùng để tra kho ở đây: kho phải đọc
   // dưới quyền của chính người dùng, không phải quyền của hàm này.
   let maChuan: string[] = []
+  // Bên mà người dùng chọn cùng với model, từ ô chọn model.
+  let nhaChon = ''
   try {
     const b = await req.json()
     cau = typeof b.cau === 'string' ? b.cau.trim() : ''
@@ -92,8 +97,23 @@ Deno.serve(async (req) => {
     maChuan = Array.isArray(b.chuan_ma)
       ? b.chuan_ma.filter((x: unknown) => typeof x === 'string').slice(0, 20)
       : []
+    nhaChon = typeof b.nha === 'string' ? b.nha.trim().toLowerCase() : ''
   } catch {
     return json({ loi: 'Thân yêu cầu không phải JSON hợp lệ.' }, 400)
+  }
+
+  // Model và bên phải đi liền nhau. Ô chọn giờ liệt kê model của MỌI bên có
+  // khoá, nên người dùng chọn được "gemini-2.5-pro" trong khi bên mặc định
+  // là OpenAI. Gửi tên đó sang OpenAI thì nhận 404 "model không tồn tại" —
+  // nghe như khoá hỏng, trong khi thật ra chỉ là gửi nhầm cửa.
+  if (nhaChon && nhaChon !== ben) {
+    const coKhoa: Record<string, boolean> = {
+      claude: !!kClaude, openai: !!kOpenAI, gemini: !!kGemini, ask_chat: coChat,
+    }
+    if (!coKhoa[nhaChon]) {
+      return json({ loi: `Chưa cấu hình khoá cho bên ${nhaChon}.` }, 503)
+    }
+    ben = nhaChon
   }
 
   // Liệt kê model mà CHÍNH khoá đang gán vào app nhìn thấy. Trình duyệt không

@@ -67,8 +67,8 @@ la('created_at hỏng thì tao là null',
 // ---------------------------------------------------------------- xếp
 {
   const x = xepModel([
-    { ma: 'b', hopChat: true, viec: null, tao: null },
-    { ma: 'a', hopChat: true, viec: null, tao: null },
+    { ma: 'b', nha: '', hopChat: true, viec: null, tao: null },
+    { ma: 'a', nha: '', hopChat: true, viec: null, tao: null },
   ])
   la('không có mốc thời gian thì xếp theo tên', x[0].ma === 'a')
 }
@@ -80,6 +80,37 @@ la('created_at hỏng thì tao là null',
   la('không phân biệt hoa thường', timModel(d, 'GPT').length === 2)
   la('chữ rỗng thì giữ nguyên', timModel(d, '  ').length === 3)
   la('không khớp thì rỗng', timModel(d, 'khongcogi').length === 0)
+}
+
+// ------------------------------------------------- gộp nhiều nhà cung cấp
+{
+  const d = docDanhSachModel({ data: [
+    { id: 'gpt-4o', ben: 'openai' },
+    { id: 'gemini-2.5-flash', ben: 'gemini' },
+    { id: 'gemini-2.5-pro', ben: 'gemini' },
+    { id: 'claude-opus-5-6', ben: 'claude' },
+  ] })
+  la('giữ bên của từng dòng', d.length === 4 && d.every((m) => m.nha))
+  la('gom liền cụm theo bên',
+     d.map((m) => m.nha).join(',') === 'claude,gemini,gemini,openai',
+     d.map((m) => `${m.nha}/${m.ma}`).join(' '))
+  la('tìm theo tên bên ra cả cụm', timModel(d, 'gemini').length === 2)
+  la('tìm theo tên bên không cần chữ ấy trong tên model',
+     timModel(d, 'openai').length === 1)
+
+  // Hai nhà cung cấp hoàn toàn có thể có model trùng tên. Khử trùng theo
+  // riêng mã thì mất một bên, và người dùng không chọn được bên đó nữa.
+  const t = docDanhSachModel({ data: [
+    { id: 'trung-ten', ben: 'openai' },
+    { id: 'trung-ten', ben: 'gemini' },
+  ] })
+  la('model trùng tên khác bên thì giữ cả hai', t.length === 2,
+     t.map((m) => `${m.nha}/${m.ma}`).join(' '))
+
+  // Bản agent cũ chưa gắn ben; không được đoán bừa, để rỗng cho hàm agent
+  // tự dùng bên mặc định của nó.
+  const c = docDanhSachModel({ data: [{ id: 'gemini-2.5-flash' }] })
+  la('thiếu ben thì để rỗng, không đoán theo tên', c[0].nha === '', c[0].nha)
 }
 
 console.log(`\nlocModel: ${dau} đậu, ${hong} hỏng`)

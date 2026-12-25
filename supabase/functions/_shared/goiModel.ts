@@ -17,6 +17,7 @@
 import { LUOC_DO_YDINH, LOI_HE_THONG } from './yDinh.ts'
 import { sangLuocDoGemini } from './luocDoGemini.ts'
 import { goiAskChat, moiJSON } from './askChat.ts'
+import { xepLoaiBenh } from './benhNhaCungCap.ts'
 
 /**
  * Đánh dấu một lời gọi cố ý không kèm skill.
@@ -107,58 +108,115 @@ async function hoiAskChat(
  *
  * Khoá KHÔNG bao giờ nằm trong thứ trả về.
  */
+/**
+ * Liệt kê model của MỌI bên đang có khoá, không chỉ bên đang được chọn.
+ *
+ * Vì sao gộp: trước đây hàm này chỉ hỏi một bên — bên mà thứ tự ưu tiên
+ * chọn ra. Đặt cả khoá OpenAI lẫn khoá Gemini thì ô chọn chỉ hiện model
+ * OpenAI, và trong giao diện không có cách nào thấy model Gemini. Người
+ * dùng tưởng khoá Gemini chưa ăn, trong khi nó vẫn nằm đó.
+ *
+ * Mỗi dòng mang theo `ben` của chính nó, nên chọn một model Gemini là câu
+ * sau đi thẳng sang Gemini — khỏi phải đổi biến môi trường rồi deploy lại.
+ *
+ * Một bên hỏng KHÔNG được làm hỏng cả danh sách: lỗi của bên nào ghi riêng
+ * vào loi_ben, các bên còn lại vẫn hiện bình thường. Khoá Gemini hết hạn mà
+ * làm mất luôn danh sách OpenAI thì rất khó đoán ra nguyên nhân.
+ */
+
+interface DongModel { id: string; ben: string; created?: number }
+
+async function modelClaude(khoa: string): Promise<DongModel[]> {
+  const r = await fetch('https://api.anthropic.com/v1/models?limit=100', {
+    headers: { 'x-api-key': khoa, 'anthropic-version': '2023-06-01' },
+  })
+  const chu = await r.text()
+  if (!r.ok) throw new Error(`Anthropic trả ${r.status}: ${chu.slice(0, 300)}`)
+  const d = JSON.parse(chu) as { data?: { id?: string }[] }
+  return (d.data ?? []).filter((m) => m.id).map((m) => ({ id: m.id!, ben: 'claude' }))
+}
+
+async function modelOpenAI(khoa: string): Promise<DongModel[]> {
+  const diaChi = Deno.env.get('OPENAI_BASE_URL') ?? 'https://api.openai.com'
+  const r = await fetch(`${diaChi}/v1/models`, { headers: { authorization: `Bearer ${khoa}` } })
+  const chu = await r.text()
+  if (!r.ok) throw new Error(`OpenAI trả ${r.status}: ${chu.slice(0, 300)}`)
+  const d = JSON.parse(chu) as { data?: { id?: string; created?: number }[] }
+  return (d.data ?? []).filter((m) => m.id)
+    .map((m) => ({ id: m.id!, ben: 'openai', created: m.created }))
+}
+
+async function modelGemini(khoa: string): Promise<DongModel[]> {
+  // Google trả {models:[{name:'models/gemini-...'}]}. Đổi về cùng hình dạng
+  // như hai bên kia, để phía app chỉ phải đọc một kiểu.
+  const r = await fetch(`${gocGemini()}/v1beta/models?pageSize=200`, {
+    headers: { 'x-goog-api-key': khoa },
+  })
+  const chu = await r.text()
+  if (!r.ok) throw new Error(`Gemini trả ${r.status}: ${chu.slice(0, 300)}`)
+  const d = JSON.parse(chu) as {
+    models?: { name?: string; supportedGenerationMethods?: string[] }[]
+  }
+  return (d.models ?? [])
+    // Chỉ model sinh nội dung mới dùng được ở đây; danh sách còn có model
+    // nhúng vector, gọi vào là 404 khó hiểu.
+    .filter((m) => (m.supportedGenerationMethods ?? []).includes('generateContent'))
+    .map((m) => ({ id: (m.name ?? '').replace(/^models\//, ''), ben: 'gemini' }))
+    .filter((m) => m.id)
+}
+
+/** Model mặc định của từng bên, để ô chọn ghi chú bên cạnh. */
+export function macDinhCuaBen(ben: string): string {
+  if (ben === 'claude') return Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-opus-5-6'
+  if (ben === 'gemini') return Deno.env.get('GEMINI_MODEL') ?? MAC_DINH_GEMINI
+  return Deno.env.get('OPENAI_MODEL') ?? 'gpt-4o-mini'
+}
+
 export async function lietKeModel(
   ben: string, kClaude?: string, kOpenAI?: string, kGemini?: string,
 ): Promise<Record<string, unknown>> {
-  if (ben === 'ask_chat') {
+  const viec: { ben: string; chay: () => Promise<DongModel[]> }[] = []
+  if (kClaude) viec.push({ ben: 'claude', chay: () => modelClaude(kClaude) })
+  if (kOpenAI) viec.push({ ben: 'openai', chay: () => modelOpenAI(kOpenAI) })
+  if (kGemini) viec.push({ ben: 'gemini', chay: () => modelGemini(kGemini) })
+
+  if (!viec.length) {
     return {
-      ben, khong_liet_ke_duoc: true,
-      ly_do: 'Cổng ASK chat không có đường liệt kê model. Model do chính cổng đó chọn.',
-      data: [],
+      ben, khong_liet_ke_duoc: true, data: [], ben_co: [], mac_dinh_ben: {},
+      ly_do: ben === 'ask_chat'
+        ? 'Cổng ASK chat không có đường liệt kê model. Model do chính cổng đó chọn.'
+        : 'Chưa cấu hình khoá API nào nên không có bên nào để hỏi.',
     }
   }
 
-  if (ben === 'claude') {
-    const r = await fetch('https://api.anthropic.com/v1/models?limit=100', {
-      headers: { 'x-api-key': kClaude ?? '', 'anthropic-version': '2023-06-01' },
-    })
-    const chu = await r.text()
-    if (!r.ok) throw new Error(`Anthropic trả ${r.status}: ${chu.slice(0, 300)}`)
-    return {
-      ben, mac_dinh: Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-opus-5-6',
-      ...JSON.parse(chu),
-    }
-  }
+  // Hỏi song song: ba lần gọi mạng nối đuôi nhau làm ô chọn mở rất chậm.
+  const ketQua = await Promise.allSettled(viec.map((v) => v.chay()))
 
-  if (ben === 'gemini') {
-    // Google trả {models:[{name:'models/gemini-...', ...}]}. Đổi về cùng
-    // hình dạng {data:[{id}]} như hai bên kia, để phía app chỉ đọc một kiểu.
-    const r = await fetch(`${gocGemini()}/v1beta/models?pageSize=200`, {
-      headers: { 'x-goog-api-key': kGemini ?? '' },
-    })
-    const chu = await r.text()
-    if (!r.ok) throw new Error(`Gemini trả ${r.status}: ${chu.slice(0, 300)}`)
-    const d = JSON.parse(chu) as { models?: { name?: string; supportedGenerationMethods?: string[] }[] }
-    return {
-      ben, mac_dinh: Deno.env.get('GEMINI_MODEL') ?? MAC_DINH_GEMINI,
-      data: (d.models ?? [])
-        // Chỉ model sinh nội dung mới dùng được ở đây; danh sách còn có
-        // model nhúng vector, gọi vào là 404 khó hiểu.
-        .filter((m) => (m.supportedGenerationMethods ?? []).includes('generateContent'))
-        .map((m) => ({ id: (m.name ?? '').replace(/^models\//, '') }))
-        .filter((m) => m.id),
-    }
-  }
+  const data: DongModel[] = []
+  const loiBen: Record<string, string> = {}
+  const benCo: string[] = []
+  const macDinhBen: Record<string, string> = {}
 
-  const diaChi = Deno.env.get('OPENAI_BASE_URL') ?? 'https://api.openai.com'
-  const r = await fetch(`${diaChi}/v1/models`, {
-    headers: { authorization: `Bearer ${kOpenAI ?? ''}` },
+  ketQua.forEach((kq, i) => {
+    const b = viec[i].ben
+    macDinhBen[b] = macDinhCuaBen(b)
+    if (kq.status === 'fulfilled') { benCo.push(b); data.push(...kq.value) }
+    else {
+      const m = kq.reason instanceof Error ? kq.reason.message : String(kq.reason)
+      loiBen[b] = xepLoaiBenh(m, b).cau
+    }
   })
-  const chu = await r.text()
-  if (!r.ok) throw new Error(`OpenAI trả ${r.status}: ${chu.slice(0, 300)}`)
+
   return {
-    ben, mac_dinh: Deno.env.get('OPENAI_MODEL') ?? 'gpt-4o-mini',
-    ...JSON.parse(chu),
+    ben,
+    mac_dinh: macDinhCuaBen(ben),
+    mac_dinh_ben: macDinhBen,
+    ben_co: benCo,
+    data,
+    ...(Object.keys(loiBen).length ? { loi_ben: loiBen } : {}),
+    ...(data.length
+      ? {}
+      : { khong_liet_ke_duoc: true, ly_do: 'Không bên nào trả về model nào.' }),
   }
 }
 

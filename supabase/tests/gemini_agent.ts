@@ -134,6 +134,24 @@ try {
      JSON.stringify(d.data))
   la('cắt tiền tố models/', d.data?.[0]?.id === 'gemini-2.5-flash', d.data?.[0]?.id)
   la('danh sách KHÔNG kèm khoá', !JSON.stringify(d).includes('AIza'))
+
+  console.log('\n--- 5. Gộp model của mọi bên, và đi đúng bên đã chọn ---')
+  {
+    const r = await fetch(`http://localhost:${CONG_HAM}/`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer gia' },
+      body: JSON.stringify({ liet_ke_model: true }),
+    })
+    const d = await r.json()
+    const ds = (d.data ?? []) as { id: string; ben: string }[]
+    la('mỗi dòng mang theo bên của nó', ds.length > 0 && ds.every((m) => m.ben),
+      JSON.stringify(ds.slice(0, 3)))
+    la('có liệt kê bên có khoá', (d.ben_co ?? []).includes('gemini'),
+      JSON.stringify(d.ben_co))
+    la('có model mặc định của từng bên', typeof d.mac_dinh_ben?.gemini === 'string',
+      JSON.stringify(d.mac_dinh_ben))
+  }
+
 } finally {
   ham.kill()
   await ham.status

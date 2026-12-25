@@ -907,7 +907,12 @@ export async function layNoiDungChuan(dsMa: string[]): Promise<
  * không hiện một ô chọn trống để người dùng ngồi đoán.
  */
 export async function layDanhSachModel(): Promise<{
-  ben: string; macDinh: string | null; tho: unknown; khongLietKeDuoc: boolean; lyDo: string | null
+  ben: string; macDinh: string | null; tho: unknown; khongLietKeDuoc: boolean
+  lyDo: string | null
+  /** Các bên hỏi được. Nhiều hơn một thì ô chọn chia cụm. */
+  benCo: string[]
+  /** Bên nào hỏi không được và vì sao — không làm mất các bên còn lại. */
+  loiBen: Record<string, string>
 }> {
   const { data, error } = await db().functions.invoke('agent', {
     body: { liet_ke_model: true },
@@ -920,6 +925,9 @@ export async function layDanhSachModel(): Promise<{
     tho: d,
     khongLietKeDuoc: d.khong_liet_ke_duoc === true,
     lyDo: typeof d.ly_do === 'string' ? d.ly_do : null,
+    benCo: Array.isArray(d.ben_co) ? d.ben_co.filter((x) => typeof x === 'string') : [],
+    loiBen: d.loi_ben && typeof d.loi_ben === 'object'
+      ? (d.loi_ben as Record<string, string>) : {},
   }
 }
 
