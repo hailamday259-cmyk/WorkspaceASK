@@ -71,9 +71,9 @@ Deno.test('lỗi lạ vẫn phải nêu lý do thật, không nuốt', () => {
 
 Deno.test('lý do đưa ra client KHÔNG bao giờ kèm khoá', () => {
   for (const khoa of [
-    'AIzaSyFAKE0000000000000000000000000000',
-    'sk-proj-FAKE000000000000000000000000',
-    'sb_secret_FAKE0000000000',
+    'AIzaKHOA-GIA-CHI-DE-KIEM-0000',
+    'sk-proj-KHOA-GIA-CHI-DE-KIEM-0000',
+    'sb_secret_KHOA-GIA-CHI-DE-KIEM',
   ]) {
     const b = xepLoaiBenh(`Gemini trả 400: khoá ${khoa} bị từ chối`, 'gemini')
     assert(!b.cau.includes(khoa), b.cau)
