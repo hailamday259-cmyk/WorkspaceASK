@@ -181,6 +181,24 @@ Deno.serve(async (req) => {
     if (m === 'KHONG_KHOP_LUOC_DO') {
       return json({ loi: 'Không dựng được kết quả đúng khuôn. Thử nói lại ngắn hơn.' }, 422)
     }
+    // Hết chỗ viết. Với Gemini 2.5 thì token SUY NGHĨ cũng tính vào trần,
+    // nên tệp đính kèm dài làm nó nghĩ hết trần rồi trả về rỗng. Nói đúng
+    // việc cần làm, đừng bảo "thử lại sau" — thử lại y hệt thì hỏng y hệt.
+    if (m === 'CAT_GIUA_CHUNG') {
+      return json({
+        loi: `${ben === 'gemini' ? 'Gemini' : 'Model'} hết chỗ viết trước khi trả lời xong`
+          + (cau.length > 20_000
+            ? ` — câu kèm tệp đang ${cau.length.toLocaleString('vi-VN')} ký tự, khá dài.`
+              + ' Gửi tệp nhỏ hơn, hoặc tách làm hai ba lượt.'
+            : '. Thử nói lại ngắn hơn, hoặc chia làm nhiều lượt.'),
+      }, 422)
+    }
+    if (m === 'RONG') {
+      return json({
+        loi: `${ben === 'gemini' ? 'Gemini' : 'Model'} trả lời rỗng — gọi được, có tính tiền,`
+          + ' nhưng không ra nội dung nào. Thử lại một lần; vẫn rỗng thì đổi model khác.',
+      }, 502)
+    }
     // Không ném nguyên văn lỗi của nhà cung cấp về client: nó có thể lộ cấu
     // hình, có khi lộ cả một phần khoá. Nhưng trả đúng một câu "Thử lại sau"
     // cho MỌI lỗi thì khoá sai cũng chỉ hiện ra như thế — người dùng ngồi thử

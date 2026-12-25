@@ -256,7 +256,7 @@ async function hoiClaude(
   if (d.stop_reason !== 'end_turn') throw new Error(`Dừng bất thường: ${d.stop_reason}`)
 
   const khoi = (d.content ?? []).find((b: { type: string }) => b.type === 'text')
-  if (!khoi) throw new Error('Không có nội dung trả về.')
+  if (!khoi) throw new Error('RONG')
   return {
     tho: JSON.parse(khoi.text),
     moHinh: d.model,
@@ -294,7 +294,18 @@ async function hoiGemini(
           responseMimeType: 'application/json',
           responseSchema: sangLuocDoGemini(LUOC_DO_YDINH),
           temperature: 0,
-          maxOutputTokens: 4000,
+          // 4000 là QUÁ ÍT, và đây là lỗi đã cắn thật.
+          //
+          // Gemini 2.5 là model có suy nghĩ, và token suy nghĩ TÍNH VÀO
+          // maxOutputTokens. Đính kèm một tệp 60.000 ký tự thì nó nghĩ hết
+          // sạch 4000 token trước khi viết được chữ nào, rồi trả về
+          // finishReason MAX_TOKENS với parts RỖNG. Nhìn từ ngoài giống hệt
+          // "gọi không được", trong khi thật ra gọi được và đã trả tiền.
+          //
+          // 16000 đủ cho một lô vài chục việc, vẫn là trần thật để một câu
+          // hỏng không ngốn cả nghìn token. Hai bên kia không có token suy
+          // nghĩ nên 4000 của họ vẫn đủ.
+          maxOutputTokens: 16000,
         },
       }),
     },
@@ -309,15 +320,18 @@ async function hoiGemini(
   if (d.promptFeedback?.blockReason) throw new Error('TU_CHOI')
 
   const c = d.candidates?.[0]
-  if (!c) throw new Error('Không có nội dung trả về.')
+  if (!c) throw new Error('RONG')
   if (c.finishReason === 'SAFETY' || c.finishReason === 'PROHIBITED_CONTENT') {
     throw new Error('TU_CHOI')
   }
-  if (c.finishReason === 'MAX_TOKENS') throw new Error('Trả lời bị cắt giữa chừng.')
+  // Mã riêng, không phải câu tiếng Việt: câu tiếng Việt rơi xuống bộ xếp
+  // loại bệnh, không khớp mẫu nào, rồi hoá thành "Thử lại sau" — đúng thứ
+  // làm lỗi này không chẩn đoán được suốt mấy hôm.
+  if (c.finishReason === 'MAX_TOKENS') throw new Error('CAT_GIUA_CHUNG')
 
   const chu = (c.content?.parts ?? [])
     .map((x: { text?: string }) => x.text ?? '').join('')
-  if (!chu.trim()) throw new Error('Không có nội dung trả về.')
+  if (!chu.trim()) throw new Error('RONG')
 
   let tho: unknown
   try {
@@ -371,7 +385,7 @@ async function hoiOpenAI(
   const tn = d.choices?.[0]?.message
   if (tn?.refusal) throw new Error('TU_CHOI')
   if (d.choices?.[0]?.finish_reason === 'length') throw new Error('Trả lời bị cắt giữa chừng.')
-  if (!tn?.content) throw new Error('Không có nội dung trả về.')
+  if (!tn?.content) throw new Error('RONG')
   return {
     tho: JSON.parse(tn.content),
     moHinh: d.model ?? moHinh,

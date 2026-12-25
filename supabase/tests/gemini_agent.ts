@@ -152,6 +152,55 @@ try {
       JSON.stringify(d.mac_dinh_ben))
   }
 
+
+  console.log('\n--- 6. Tái hiện lỗi người dùng gặp: chat kèm tệp ---')
+  {
+    // Gemini 2.5 là model CÓ SUY NGHĨ, và token suy nghĩ tính vào trần đầu
+    // ra. Tệp đính kèm dài làm nó nghĩ hết trần rồi trả về parts RỖNG kèm
+    // finishReason MAX_TOKENS. Bản cũ biến cảnh này thành đúng một câu
+    // "502 Không gọi được Gemini. Thử lại sau." — giấu nguyên nhân, và
+    // khuyên thử lại cho một lỗi thử lại không bao giờ hết.
+    dap = { ma: 200, than: {
+      candidates: [{ content: { parts: [] }, finishReason: 'MAX_TOKENS' }],
+      modelVersion: 'gemini-2.5-flash',
+      usageMetadata: { promptTokenCount: 30000, candidatesTokenCount: 16000 },
+    } }
+    const r = await goi({ cau: 'Doc tep roi soan viec. ' + 'x'.repeat(30000), hom_nay: '2027-01-15' })
+    const d = await r.json()
+    la('KHÔNG còn nói "Thử lại sau"', !/thử lại sau/i.test(d.loi ?? ''), d.loi)
+    la('nói đúng bệnh: hết chỗ viết', /hết chỗ viết/i.test(d.loi ?? ''), d.loi)
+    la('nhắc chính câu đang quá dài', /ký tự/.test(d.loi ?? ''), d.loi)
+    la('bày cách làm thật, không bảo chờ', /tệp nhỏ hơn|tách làm/.test(d.loi ?? ''), d.loi)
+    dap = { ma: 200, than: {} }
+  }
+
+  console.log('\n--- 7. Trần đầu ra phải đủ cho model có suy nghĩ ---')
+  {
+    dap = { ma: 200, than: {
+      candidates: [{ content: { parts: [{ text: JSON.stringify({ tom_tat: 'x', y_dinh: [Y] }) }] },
+        finishReason: 'STOP' }],
+    } }
+    await goi({ cau: 'Mot cau ngan', hom_nay: '2027-01-15' })
+    const tran = thay?.than?.generationConfig?.maxOutputTokens ?? 0
+    la('trần đầu ra ít nhất 16.000 token', tran >= 16000, String(tran))
+  }
+
+  console.log('\n--- 8. Lỗi 400 thật của Gemini nói ra lý do ---')
+  {
+    dap = {
+      ma: 400,
+      than: { error: { code: 400, status: 'INVALID_ARGUMENT',
+        message: 'Unknown name "abc" at generationConfig.' } },
+    }
+    const r = await goi({ cau: 'Mot cau ngan', hom_nay: '2027-01-15' })
+    const d = await r.json()
+    la('trả 400, không phải 502', r.status === 400, String(r.status))
+    la('nêu nguyên văn lý do Gemini đưa', /Unknown name/.test(d.loi ?? ''), d.loi)
+    la('nói rõ thử lại không hết', /thử lại không hết/.test(d.loi ?? ''), d.loi)
+    la('vẫn KHÔNG lộ khoá', !JSON.stringify(d).includes('AIza'))
+    dap = { ma: 200, than: {} }
+  }
+
 } finally {
   ham.kill()
   await ham.status
