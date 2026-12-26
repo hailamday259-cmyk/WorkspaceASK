@@ -45,18 +45,38 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return traLoiPreflight(req)
   if (req.method !== 'POST') return json({ loi: 'Chỉ nhận POST.' }, 405)
 
-  let than: { dia_chi?: unknown; ten?: unknown }
+  let than: { dia_chi?: unknown; ten?: unknown; nhi_phan?: unknown }
   try { than = await req.json() } catch { return json({ loi: 'Thân yêu cầu không phải JSON.' }, 400) }
 
   const diaChi = String(than.dia_chi ?? '')
   if (!diaChi) return json({ loi: 'Thiếu dia_chi.' }, 400)
 
+  // Sổ Google Trang tính phải lấy dạng .xlsx để có ĐỦ MỌI TAB.
+  //
+  // Bản cũ lấy export?format=csv. CSV chỉ chứa MỘT bảng, nên Google chỉ trả
+  // về tab đầu tiên và lặng lẽ bỏ phần còn lại. Sổ báo cáo thật có mấy chục
+  // tab, người dùng hỏi tab nào cũng được trả lời là không có — mà nhìn vào
+  // thì tưởng lỗi quyền truy cập.
+  const nhiPhan = than.nhi_phan === true
+
   // Rào tên miền: chỉ google.com và miền con. taiTrang kiểm lại ở từng chặng.
-  const kq = await taiTrang(diaChi, 'google.com')
+  const kq = await taiTrang(diaChi, 'google.com', nhiPhan)
   if (kq.loi) return json({ loi: `Không tải được: ${kq.loi}` }, 502)
   if (kq.ma !== null && kq.ma >= 400) {
     return json({ loi: 'chua_mo_quyen', ma: kq.ma }, 200)
   }
+  if (nhiPhan) {
+    // Chưa mở quyền thì Google vẫn trả 200 kèm một trang HTML đăng nhập.
+    // Với đường nhị phân, nhận ra nó qua content-type, vì không có chữ để soi.
+    if (kq.loai && /text\/html/i.test(kq.loai)) {
+      return json({ loi: 'chua_mo_quyen', ma: kq.ma }, 200)
+    }
+    if (!kq.nhi_phan) return json({ loi: kq.loi ?? 'Tải được nhưng tệp rỗng.' }, 200)
+    return json({
+      ten: String(than.ten ?? 'so-drive'), nhi_phan: kq.nhi_phan, dai: kq.dai ?? 0,
+    })
+  }
+
   const chu = kq.noi_dung ?? ''
   if (!chu.trim()) return json({ loi: 'Tải được nhưng tài liệu rỗng.' }, 200)
   if (laTrangHtml(kq.loai, chu)) return json({ loi: 'chua_mo_quyen', ma: kq.ma }, 200)

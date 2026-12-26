@@ -14,6 +14,15 @@
  */
 
 export const GIOI_HAN_HTML = 120_000
+
+/**
+ * Trần cho thân nhị phân (sổ Excel tải từ Google).
+ *
+ * 8 MB: một sổ báo cáo SEO vài chục sheet thường dưới 2 MB, nhưng sổ có ảnh
+ * nhúng thì phình. Trần này chặn việc một link bất kỳ kéo hàng trăm MB về
+ * máy chủ rồi mã base64 (base64 còn phình thêm một phần ba).
+ */
+export const GIOI_HAN_NHI_PHAN = 8 * 1024 * 1024
 const HAN_GIO_MS = 15_000
 const TOI_DA_CHUYEN_HUONG = 10
 
@@ -52,6 +61,8 @@ export interface KetQuaTai {
   ma: number | null
   chuoi_chuyen_huong: { tu: string; ma: number; toi: string }[]
   loai: string | null
+  /** Thân phản hồi dạng base64, chỉ có khi gọi với nhiPhan = true. */
+  nhi_phan?: string
   dai: number | null
   cat_bot: boolean
   noi_dung: string | null
@@ -59,7 +70,9 @@ export interface KetQuaTai {
 }
 
 /** Tải một URL, tự đi theo chuyển hướng và ghi lại chuỗi. */
-export async function taiTrang(tho: string, mien: string): Promise<KetQuaTai> {
+export async function taiTrang(
+  tho: string, mien: string, nhiPhan = false,
+): Promise<KetQuaTai> {
   const ra: KetQuaTai = {
     url: tho, ma: null, chuoi_chuyen_huong: [], loai: null,
     dai: null, cat_bot: false, noi_dung: null, loi: null,
@@ -97,6 +110,25 @@ export async function taiTrang(tho: string, mien: string): Promise<KetQuaTai> {
     ra.url = kiem.url.toString()
     ra.ma = r.status
     ra.loai = r.headers.get('content-type')
+
+    // Sổ Excel là NHỊ PHÂN. Gọi r.text() lên nó thì ra một mớ ký tự hỏng,
+    // và chỗ nhận ở trên tưởng là chữ. Phải lấy byte rồi mã base64.
+    if (nhiPhan) {
+      const byte = new Uint8Array(await r.arrayBuffer())
+      ra.dai = byte.length
+      if (byte.length > GIOI_HAN_NHI_PHAN) {
+        ra.loi = `Tệp nặng ${Math.round(byte.length / 1024)} KB, quá mức cho phép.`
+        return ra
+      }
+      let nhiPhanChuoi = ''
+      // btoa không nhận chuỗi dài tuỳ ý qua spread: chia khúc cho chắc.
+      for (let i = 0; i < byte.length; i += 8192) {
+        nhiPhanChuoi += String.fromCharCode(...byte.subarray(i, i + 8192))
+      }
+      ra.nhi_phan = btoa(nhiPhanChuoi)
+      return ra
+    }
+
     const chu = await r.text()
     ra.dai = chu.length
     ra.cat_bot = chu.length > GIOI_HAN_HTML

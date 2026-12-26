@@ -26,7 +26,7 @@ import { cauNoiSkill, chuanChoViec, skillMacDinh } from '../lib/agent/skillMacDi
 import { ghiNhanHong, ghiNhanNoi } from '../lib/trangThaiAgent'
 import { ChonModel } from './ChonModel'
 import { useChuan } from '../hooks/useDuLieu'
-import { cauChuaMo, docLink, NHAN_LOAI, timLinkTrongCau, type LinkDrive } from '../lib/driveLink'
+import { cauChuaMo, docLink, laNhiPhan, NHAN_LOAI, timLinkTrongCau, type LinkDrive } from '../lib/driveLink'
 import { coSupabase, db } from '../lib/supabase'
 import { thamSoHash } from '../lib/diaChi'
 import { coSo, docHeader } from '../lib/hanMuc'
@@ -148,15 +148,35 @@ export function ChatAgentView(
   ): Promise<{ loi: string } | { tep: TepDinhKem }> {
     try {
       const ten = `${NHAN_LOAI[kq.loai]} ${kq.id.slice(0, 8)}.${kq.duoi}`
+      const nhiPhan = laNhiPhan(kq.loai)
       const { data, error } = await db().functions.invoke('doc-drive', {
-        body: { dia_chi: kq.diaChiTai, ten },
+        body: { dia_chi: kq.diaChiTai, ten, nhi_phan: nhiPhan },
       })
       if (error) throw error
-      const d = data as { chu?: string; loi?: string; dai?: number }
+      const d = data as { chu?: string; nhi_phan?: string; loi?: string; dai?: number }
       // Google trả trang đăng nhập thay vì tài liệu — hàm bên kia bắt được.
       // Nói thẳng, đừng để AI tóm tắt trang đăng nhập rồi nghe như đã đọc.
       if (d.loi === 'chua_mo_quyen') return { loi: cauChuaMo(kq.loai) }
       if (d.loi) return { loi: d.loi }
+
+      // Trang tính về dạng sổ .xlsx: bóc ra chữ bằng đúng bộ đọc dùng cho
+      // tệp người dùng tự đính kèm, nên nó cũng mang dấu "### SHEET:" và đi
+      // qua đúng bộ chọn sheet theo câu hỏi.
+      if (nhiPhan) {
+        if (!d.nhi_phan) return { loi: 'Tải được sổ nhưng không có nội dung.' }
+        const nhi = Uint8Array.from(atob(d.nhi_phan), (c) => c.charCodeAt(0))
+        let ex
+        try {
+          ex = docExcel(nhi.buffer as ArrayBuffer)
+        } catch {
+          // Thứ tải về không phải sổ Excel. Hay gặp nhất: Google trả trang
+          // HTML vì chưa mở quyền, mà content-type lại không nói rõ.
+          return { loi: cauChuaMo(kq.loai) }
+        }
+        if (!ex.chu.trim()) return { loi: 'Sổ tải về không có ô nào có chữ.' }
+        return { tep: { ten, chu: ex.chu, soChuGoc: ex.chu.length } }
+      }
+
       const chu = d.chu ?? ''
       if (!chu.trim()) return { loi: 'Tài liệu tải về rỗng.' }
       return { tep: { ten, chu, soChuGoc: d.dai ?? chu.length } }

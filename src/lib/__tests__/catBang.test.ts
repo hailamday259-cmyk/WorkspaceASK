@@ -5,7 +5,7 @@
  * nằm cuối sổ. Bản cũ cắt ở ký tự thứ n nên sheet ấy mất, model trả lời
  * "không có trong tệp được gửi". Bộ kiểm này canh đúng chỗ đó.
  */
-import { catTheoSheet, coSheet, duocNhac, tachSheet } from '../catBang'
+import { catTheoSheet, coSheet, diemKhop, duocNhac, tachSheet } from '../catBang'
 
 let dau = 0, hong = 0
 const la = (t: string, ok: boolean, ct = '') => {
@@ -125,6 +125,52 @@ if (hong) process.exit(1)
 {
   const k = catTheoSheet(so([['A1 Tổng quan', 100]]), 'tóm tắt giúp tôi', 100_000)
   la('câu không nhắc sheet nào thì không chèn lưu ý thừa', !/KHÔNG sheet nào/.test(k.chu))
+}
+
+/* ---------------------------------------------------------------------
+ * Lỗi đã cắn thật, 26/12/2026: sổ 36 sheet, người dùng hỏi "sheet Công việc
+ * tháng 1/2027" trong khi sổ ghi "Công việc tuần T12027". Lệch một chữ
+ * (tháng/tuần) nên khớp nguyên văn trượt, sheet tụt xuống cuối, rơi vào 17
+ * sheet bị bỏ, và model báo là chưa được đọc — model nói đúng.
+ * ------------------------------------------------------------------- */
+
+{
+  const cau = 'Soạn giúp tôi timeline 2 tuần đầu tháng 1/2027 dựa theo sheet '
+    + 'Công việc tháng 1/2027 trong tệp đính kèm'
+
+  la('khớp nguyên văn vẫn trượt (lý do có bộ chấm điểm)',
+    !duocNhac('Công việc tuần T12027', cau))
+  la('nhưng chấm điểm thì nhận ra', diemKhop('Công việc tuần T12027', cau) >= 0.5,
+    String(diemKhop('Công việc tuần T12027', cau)))
+  la('sheet cùng họ nhưng khác số thì KHÔNG trèo lên',
+    diemKhop('Công việc tuần T9', cau) < diemKhop('Công việc tuần T12027', cau))
+  la('sheet không liên quan vẫn dưới ngưỡng', diemKhop('Dashboard', cau) < 0.5)
+  la('sheet trùng vài chữ chung chung không đủ đậu',
+    diemKhop('Tổng quan', cau) < 0.5)
+
+  // Dựng lại đúng cảnh: sheet cần nằm CUỐI sổ, hạn mức chỉ đủ vài sheet.
+  const ten = ['Dashboard', 'Báo cáo ranking', 'Kế hoạch tháng 42026',
+    'Kế hoạch tháng 52026', 'Công việc tuần T9', 'Công việc tuần T10',
+    'Công việc tuần T12027']
+  const so = ten.map((t) => `### SHEET: ${t}\n` + `dòng dữ liệu của ${t}. `.repeat(40)).join('\n')
+  const kq = catTheoSheet(so, cau, 2500)
+
+  la('SHEET ĐƯỢC HỎI CÓ TRONG PHẦN GỬI ĐI', kq.chu.includes('### SHEET: Công việc tuần T12027'))
+  la('và nội dung của nó cũng đi theo',
+    kq.chu.includes('dòng dữ liệu của Công việc tuần T12027'))
+  la('nó KHÔNG nằm trong danh sách bị bỏ', !kq.boSheet.includes('Công việc tuần T12027'))
+  la('vẫn có sheet bị bỏ, và được nêu tên', kq.boSheet.length > 0)
+  la('nói rõ cho model biết đã gửi sheet gần tên nhất',
+    /NỘI DUNG CỦA NÓ ĐÃ ĐƯỢC\s+GỬI/.test(kq.chu) || kq.chu.includes('ĐÃ ĐƯỢC GỬI'))
+  la('và cấm model nói là chưa gửi', kq.chu.includes('không nói là tệp hay sheet chưa'))
+}
+
+{
+  // Không được nhận bừa: hỏi một sheet mà sổ thật sự không có gì gần.
+  const cau = 'soạn lịch theo sheet Ngân sách quảng cáo 2030'
+  const so = '### SHEET: Dashboard\nabc\n### SHEET: Tổng quan\ndef'
+  const kq = catTheoSheet(so, cau, 5000)
+  la('không có sheet gần thì vẫn liệt kê tên thật', kq.chu.includes('Sổ có đúng 2 sheet'))
 }
 
 console.log(`catBang (tên sheet lệch dấu): ${dau} đậu, ${hong} hỏng`)

@@ -6,7 +6,7 @@
  * Nuốt im cái đó là AI tóm tắt trang đăng nhập của Google rồi nói như thể đã
  * đọc tài liệu của khách. nhanLaTrang() phải bắt được mọi dạng đó.
  */
-import { cauChuaMo, diaChiXuat, docLink, nhanLaTrang, timLinkTrongCau } from '../driveLink'
+import { cauChuaMo, diaChiXuat, docLink, laNhiPhan, nhanLaTrang, timLinkTrongCau } from '../driveLink'
 
 let dau = 0, hong = 0
 const la = (ten: string, that: boolean, ct = '') => {
@@ -31,13 +31,13 @@ la('lấy đúng mã tài liệu', ok(`https://docs.google.com/document/d/${ID}/
 la('Tài liệu → xuất txt',
    ok(`https://docs.google.com/document/d/${ID}/edit`).diaChiTai
    === `https://docs.google.com/document/d/${ID}/export?format=txt`)
-la('Trang tính → xuất csv',
+la('Trang tính → xuất xlsx, KHÔNG phải csv',
    ok(`https://docs.google.com/spreadsheets/d/${ID}/edit`).diaChiTai
-   === `https://docs.google.com/spreadsheets/d/${ID}/export?format=csv`)
+   === `https://docs.google.com/spreadsheets/d/${ID}/export?format=xlsx`)
 la('Trình chiếu → xuất txt',
    ok(`https://docs.google.com/presentation/d/${ID}/edit`).diaChiTai
    === `https://docs.google.com/presentation/d/${ID}/export/txt`)
-la('Trang tính lấy đuôi csv', ok(`https://docs.google.com/spreadsheets/d/${ID}/edit`).duoi === 'csv')
+la('Trang tính lấy đuôi xlsx', ok(`https://docs.google.com/spreadsheets/d/${ID}/edit`).duoi === 'xlsx')
 la('thư mục KHÔNG có địa chỉ tải', ok(`https://drive.google.com/drive/folders/${ID}`).diaChiTai === null)
 la('mọi địa chỉ tải đều là https của Google',
    [diaChiXuat('tai_lieu', ID), diaChiXuat('trang_tinh', ID), diaChiXuat('trinh_chieu', ID),
@@ -112,6 +112,26 @@ la('câu mách của trang tính gọi đúng tên', cauChuaMo('trang_tinh').inc
   la('http thường cũng nhặt, để docLink tự từ chối sau',
      timLinkTrongCau('http://docs.google.com/document/d/1AAAAAAAAAAAAAAAAAAAA/edit').length === 0)
 }
+
+/* ---------------------------------------------------------------------
+ * Vì sao xlsx chứ không csv, và vì sao hai ca trên từng chốt ngược lại.
+ *
+ * CSV chỉ chở được MỘT bảng. Gọi export?format=csv lên một sổ nhiều tab thì
+ * Google trả về đúng tab đầu tiên, mã 200, không một lời cảnh báo. Sổ báo
+ * cáo thật có mấy chục tab, nên người dùng hỏi tab nào cũng nhận được câu
+ * "sổ không có sheet đó" — nghe như lỗi quyền, thật ra là mất 35/36 tab
+ * ngay từ lúc tải.
+ *
+ * Bộ kiểm cũ chốt đúng hành vi sai ấy, nên nó không hề kêu. Đây là lời nhắc
+ * rằng một ca kiểm xanh chỉ chứng minh mã khớp với điều người viết TƯỞNG là
+ * đúng.
+ * ------------------------------------------------------------------- */
+
+la('link Trang tính đi đường nhị phân', laNhiPhan('trang_tinh'))
+la('Tài liệu thì không', !laNhiPhan('tai_lieu'))
+la('Trình chiếu thì không', !laNhiPhan('trinh_chieu'))
+la('địa chỉ xuất không còn chữ format=csv',
+   !(diaChiXuat('trang_tinh', ID) ?? '').includes('format=csv'))
 
 console.log(`\nlink Drive: ${dau} đậu, ${hong} hỏng`)
 if (hong) process.exit(1)

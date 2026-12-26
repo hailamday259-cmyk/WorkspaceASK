@@ -65,13 +65,26 @@ export function docLink(tho: string): LinkDrive | LoiLink {
 }
 
 function duoiCua(l: LoaiDrive): string {
-  return l === 'trang_tinh' ? 'csv' : 'txt'
+  return l === 'trang_tinh' ? 'xlsx' : 'txt'
+}
+
+/**
+ * Link này phải tải dạng nhị phân không?
+ *
+ * Chỉ Trang tính: sổ lấy về dạng .xlsx để có đủ mọi tab. Tài liệu và Trình
+ * chiếu xuất ra chữ thuần là đủ.
+ */
+export function laNhiPhan(l: LoaiDrive): boolean {
+  return l === 'trang_tinh'
 }
 
 /** Địa chỉ "export" của Google — chỗ duy nhất trả về chữ thuần. */
 export function diaChiXuat(loai: LoaiDrive, id: string): string | null {
   if (loai === 'tai_lieu') return `https://docs.google.com/document/d/${id}/export?format=txt`
-  if (loai === 'trang_tinh') return `https://docs.google.com/spreadsheets/d/${id}/export?format=csv`
+  // xlsx chứ KHÔNG phải csv. CSV chỉ chở được MỘT bảng, nên Google lặng lẽ
+  // trả về đúng tab đầu tiên và bỏ hết phần còn lại — sổ 36 tab về còn 1.
+  // Người dùng hỏi tab nào cũng nhận được câu "không có sheet đó".
+  if (loai === 'trang_tinh') return `https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx`
   if (loai === 'trinh_chieu') return `https://docs.google.com/presentation/d/${id}/export/txt`
   if (loai === 'tep') return `https://drive.google.com/uc?export=download&id=${id}`
   return null

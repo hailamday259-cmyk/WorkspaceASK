@@ -74,6 +74,64 @@ export function duocNhac(tenSheet: string, cau: string): boolean {
 }
 
 /**
+ * Chấm độ GIỐNG giữa tên sheet và câu hỏi, từ 0 đến 1.
+ *
+ * Vì sao cần, và đây là lỗi đã cắn thật: duocNhac ở trên đòi tên sheet nằm
+ * NGUYÊN VĂN trong câu. Người dùng không nhớ nguyên văn. Họ gõ "sheet Công
+ * việc tháng 1/2027" trong khi sổ ghi "Công việc tuần T12027" — lệch đúng
+ * một chữ (tháng/tuần) và một chữ T. Khoá so sánh thành "congviectuant12027"
+ * so với "…congviecthang12027…": KHÔNG khớp. Sheet tụt xuống cuối hàng đợi,
+ * rơi vào nhóm 17 sheet bị bỏ, và model trả lời thật thà là chưa được đọc.
+ *
+ * Nên chấm theo TỪNG TỪ thay vì đòi khớp cả cụm:
+ *   · từ có chữ số (t12027, 2027) nặng 3 — nó mới là thứ phân biệt được
+ *     "tuần T12027" với "tuần T9", chứ "công việc" thì sheet nào cũng có;
+ *   · từ dài từ 4 ký tự nặng 2;
+ *   · từ ngắn nặng 1, và bỏ hẳn từ 1 ký tự cho đỡ nhiễu.
+ *
+ * Số còn được so cả phần rời: "t12027" không nằm trong "thang12027", nhưng
+ * "12027" thì có. Thiếu chỗ này là hụt đúng ca người dùng gặp.
+ *
+ * Từ CHỮ phải khớp TRỌN TỪ, không phải khớp chuỗi con. Bản đầu của hàm này
+ * so chuỗi con và lập tức sai: sheet "Tổng quan" đậu ngưỡng cho câu hỏi về
+ * "Ngân sách quảng cáo", vì "quan" nằm trong "quảng". Khớp lỏng kiểu đó thì
+ * sheet sai được ưu tiên, đúng thứ bộ này sinh ra để chặn.
+ */
+export function diemKhop(tenSheet: string, cau: string): number {
+  const kCau = khoaSheet(cau)
+  if (!kCau) return 0
+  if (duocNhac(tenSheet, cau)) return 1
+
+  const tu = boDau(tenSheet).split(/[^a-z0-9]+/).filter((x) => x.length > 1)
+  if (!tu.length) return 0
+  const tuCau = new Set(boDau(cau).split(/[^a-z0-9]+/).filter(Boolean))
+
+  let duoc = 0
+  let tong = 0
+  for (const t of tu) {
+    const coSo = /[0-9]/.test(t)
+    const nang = coSo ? 3 : t.length >= 4 ? 2 : 1
+    tong += nang
+    if (tuCau.has(t)) { duoc += nang; continue }
+    // "t12027" trượt vì câu ghi "tháng 1/2027" → "thang12027". Phần số của
+    // nó thì vẫn nằm trong đó, và phần số mới là thứ nhận dạng được sheet.
+    if (coSo) {
+      const so = t.replace(/[^0-9]/g, '')
+      if (so.length >= 3 && kCau.includes(so)) duoc += nang * 0.8
+    }
+  }
+  return tong === 0 ? 0 : duoc / tong
+}
+
+/**
+ * Dưới mức này thì coi như câu hỏi không nhắc tới sheet.
+ *
+ * 0,5 nghĩa là phải khớp quá nửa trọng số. Hạ thấp hơn thì "Tổng quan" cũng
+ * đòi được ưu tiên chỉ vì câu có chữ "tổng".
+ */
+export const NGUONG_KHOP = 0.5
+
+/**
  * Cắt theo sheet, trong hạn mức ký tự.
  *
  * Thứ tự: sheet được nhắc trong câu hỏi trước, rồi các sheet còn lại theo
@@ -95,9 +153,14 @@ export function catTheoSheet(chu: string, cau: string, hanMuc: number): KetQuaCa
       : { chu: chu.slice(0, hanMuc), boSheet: [] }
   }
 
+  // Xếp theo điểm giống, cao trước. Sheet khớp nguyên văn được 1 điểm nên
+  // vẫn đứng đầu như cũ; thay đổi là sheet GẦN GIỐNG giờ cũng được ưu tiên
+  // thay vì rơi xuống cuối rồi bị bỏ.
+  const cham = sheet.map((s, i) => ({ s, d: diemKhop(s.ten, cau), i }))
+  const gan = cham.filter((x) => x.d >= NGUONG_KHOP).sort((a, b) => b.d - a.d || a.i - b.i)
   const uuTien = [
-    ...sheet.filter((s) => duocNhac(s.ten, cau)),
-    ...sheet.filter((s) => !duocNhac(s.ten, cau)),
+    ...gan.map((x) => x.s),
+    ...cham.filter((x) => x.d < NGUONG_KHOP).map((x) => x.s),
   ]
 
   const lay: Sheet[] = []
@@ -134,11 +197,24 @@ export function catTheoSheet(chu: string, cau: string, hanMuc: number): KetQuaCa
   // không có sheet đó thì nó hay nói "chưa được gửi" — nghe như lỗi gửi,
   // trong khi sự thật là tên sheet khác với tên người dùng nhớ.
   if (coNhacSheet(cau) && !sheet.some((s) => duocNhac(s.ten, cau))) {
-    phan.push('### (LƯU Ý: câu hỏi có nhắc một sheet, nhưng KHÔNG sheet nào '
-      + `trong sổ mang tên đó. Sổ có đúng ${sheet.length} sheet: `
-      + `${sheet.map((s) => s.ten).join(', ')}. Hãy nói rõ cho người dùng `
-      + 'biết điều này và hỏi họ muốn dùng sheet nào, đừng nói là tệp chưa '
-      + 'được gửi.)')
+    // Tên không khớp nguyên văn, nhưng có sheet gần giống và nó ĐÃ ĐƯỢC GỬI
+    // ở trên. Phải nói rõ là đã gửi — nếu không, model nhìn thấy lời nhắc
+    // "không sheet nào mang tên đó" rồi báo là chưa đọc được, trong khi nội
+    // dung đang nằm ngay trước mắt nó. Đó đúng là chuyện đã xảy ra.
+    const dung = gan.filter((x) => theoSo.some((t) => t.ten === x.s.ten))
+    if (dung.length) {
+      phan.push('### (LƯU Ý: câu hỏi nhắc một tên sheet không có thật trong sổ. '
+        + `Sheet gần tên nhất là "${dung[0].s.ten}", và NỘI DUNG CỦA NÓ ĐÃ ĐƯỢC `
+        + 'GỬI ở trên — hãy dùng nó để trả lời, đồng thời nói cho người dùng biết '
+        + 'bạn đang dùng sheet tên đó. TUYỆT ĐỐI không nói là tệp hay sheet chưa '
+        + 'được gửi.)')
+    } else {
+      phan.push('### (LƯU Ý: câu hỏi có nhắc một sheet, nhưng KHÔNG sheet nào '
+        + `trong sổ mang tên đó. Sổ có đúng ${sheet.length} sheet: `
+        + `${sheet.map((s) => s.ten).join(', ')}. Hãy nói rõ cho người dùng `
+        + 'biết điều này và hỏi họ muốn dùng sheet nào, đừng nói là tệp chưa '
+        + 'được gửi.)')
+    }
   }
   return { chu: [dau, ...phan].filter(Boolean).join('\n\n'), boSheet: bo }
 }
