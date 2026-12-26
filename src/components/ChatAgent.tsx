@@ -25,6 +25,7 @@ import { ghepChuan } from '../lib/ghepChuan'
 import { cauNoiSkill, chuanChoViec, skillMacDinh } from '../lib/agent/skillMacDinh'
 import { ghiNhanHong, ghiNhanNoi } from '../lib/trangThaiAgent'
 import { ChonModel } from './ChonModel'
+import { TienTrinhChat, type BuocChat } from './TienTrinhChat'
 import { useChuan } from '../hooks/useDuLieu'
 import { cauChuaMo, docLink, laNhiPhan, NHAN_LOAI, timLinkTrongCau, type LinkDrive } from '../lib/driveLink'
 import { coSupabase, db } from '../lib/supabase'
@@ -54,6 +55,7 @@ type Luot =
        * mà việc tạo ra phải mang đúng skill của câu đã hỏi.
        */
       chuanDung?: string[]
+      buoc?: BuocChat[]
     }
 
 const GOI_Y = [
@@ -81,6 +83,9 @@ export function ChatAgentView(
   const [epNha, setEpNha] = useState('')
   const rChuan = useChuan()
   const [dangChay, setDangChay] = useState(false)
+  // Tiến trình của lượt đang chạy. Mỗi bước là việc THẬT app vừa làm, không
+  // phải hoạt ảnh cho đỡ sốt ruột.
+  const [buoc, setBuoc] = useState<BuocChat[]>([])
   const [dangGhi, setDangGhi] = useState<number | null>(null)
   const [tep, setTep] = useState<TepDinhKem[]>([])
   const [loiTep, setLoiTep] = useState<string[]>([])
@@ -251,6 +256,30 @@ export function ChatAgentView(
     if (!cau || !toi || dangChay) return
     setNhap('')
 
+    // Ghi bước ngay lúc làm, chứ không dựng sẵn danh sách rồi tick dần:
+    // dựng sẵn thì khi luồng rẽ nhánh (không có link Drive, không có skill)
+    // màn hình hiện ra những bước chẳng bao giờ chạy.
+    // Giữ danh sách trong một biến thường chứ KHÔNG đọc lại từ state: đọc
+    // state trong updater rồi gọi setLuot ở đó thì React chạy updater hai
+    // lần ở StrictMode, và lượt chat bị nhân đôi.
+    const ds: BuocChat[] = []
+    const dayBuoc = () => setBuoc(ds.map((b) => ({ ...b })))
+    const moBuoc = (ten: string) => {
+      ds.push({ ten, trangThai: 'dang', batDau: Date.now() })
+      dayBuoc()
+    }
+    const dongBuoc = (trangThai: 'xong' | 'hong' | 'bo', ghiChu?: string) => {
+      const b = ds[ds.length - 1]
+      if (!b) return
+      b.giay = b.batDau ? Math.round((Date.now() - b.batDau) / 1000) : undefined
+      b.trangThai = trangThai
+      b.ghiChu = ghiChu
+      b.batDau = undefined
+      dayBuoc()
+    }
+    ds.length = 0
+    dayBuoc()
+
     // Link Drive dán thẳng trong câu: đọc hộ luôn, đừng bắt người ta bấm thêm
     // nút. Trước đây câu có link đi thẳng lên model, model đáp "tôi không đọc
     // được link" — đúng với model, nhưng người dùng đọc thì tưởng app hỏng.
@@ -261,8 +290,10 @@ export function ChatAgentView(
       const loi: string[] = []
       try {
         for (const l of link) {
+          moBuoc(`Đọc ${NHAN_LOAI[l.loai]} từ link`)
           const kt = await docMotLink(l)
-          if ('loi' in kt) loi.push(kt.loi); else themTuLink.push(kt.tep)
+          if ('loi' in kt) { loi.push(kt.loi); dongBuoc('hong', kt.loi) }
+          else { themTuLink.push(kt.tep); dongBuoc('xong', `${kt.tep.chu.length} ký tự`) }
         }
       } finally { setDangTaiDrive(false) }
       // Đọc không nổi thì DỪNG, đừng gửi câu rỗng ruột lên model rồi để nó
@@ -281,6 +312,7 @@ export function ChatAgentView(
     const kho = (rChuan.duLieu ?? []).filter((c) => c.dang_dung).map((c) => c.ma)
     const tuChon = skillMacDinh(cau, moiTep.map((t) => t.ten), kho, chonChuan)
     const dungChuan = chonChuan.length ? chonChuan : tuChon.map((x) => x.ma)
+    moBuoc('Chọn skill cho tác vụ')
 
     const tenTheoMa = (m: string) =>
       (rChuan.duLieu ?? []).find((c) => c.ma === m)?.ten ?? m
@@ -296,16 +328,24 @@ export function ChatAgentView(
     // Lấy nội dung skill ngay lúc gửi, không giữ sẵn: skill có thể vừa được
     // người khác sửa, và giữ cả kho trong bộ nhớ mỗi lượt chat là phí.
     let chuan: { ma: string; ten: string; noi_dung: string }[] = []
+    if (!dungChuan.length) {
+      dongBuoc('bo', 'không skill nào khớp — model làm theo hiểu biết chung')
+    }
     if (dungChuan.length) {
+      dongBuoc('xong', tenChuan.join(', '))
+      moBuoc('Nạp tiêu chí từ kho skill')
       try {
         chuan = await Q.layNoiDungChuan(dungChuan)
       } catch (e) {
+        dongBuoc('hong', 'không đọc được')
         // Không đọc được skill thì DỪNG. Chạy tiếp mà bỏ tiêu chí là đưa ra
         // kết quả sai chuẩn, mà người dùng lại tin là đúng chuẩn.
         setLoiTep([`Không đọc được skill đã chọn: ${
           e instanceof Error ? e.message : 'lỗi không rõ'}. Chưa gửi câu nào.`])
         return
       }
+      dongBuoc('xong',
+        `${chuan.length} skill, ${chuan.reduce((n, c) => n + c.noi_dung.length, 0)} ký tự`)
       const thieu = dungChuan.filter((m) => !chuan.some((c) => c.ma === m))
       if (thieu.length) {
         // Skill tự chọn mà hụt thì bỏ qua và chạy tiếp — lỗi của app, không
@@ -336,7 +376,14 @@ export function ChatAgentView(
     }
     setDangChay(true)
     try {
+      moBuoc(epMoHinh ? `Hỏi model ${epMoHinh}` : 'Hỏi model hiểu câu')
       const hieu = await hieuCau(cauDayDu, moiTep.length > 0, epMoHinh, epNha)
+      dongBuoc(
+        hieu.toiModel ? 'xong' : 'hong',
+        hieu.toiModel
+          ? [hieu.moHinh, `${hieu.yDinh.length} ý định`].filter(Boolean).join(' · ')
+          : (hieu.canhBao ?? 'không tới được model — đọc bằng bộ luật'),
+      )
       // Ghi lại hạn mức đọc được từ chính lần gọi này. OpenAI không có đường
       // nào hỏi "còn bao nhiêu" mà không tốn thêm một lần gọi, nên đây là chỗ
       // duy nhất lấy được miễn phí. Ghi lặng lẽ: hỏng thì thôi, đừng làm hỏng
@@ -352,13 +399,26 @@ export function ChatAgentView(
           })
         }
       }
+      moBuoc('Khớp dự án, người, định mức giờ rồi xếp lịch')
       const kq = await chayYDinh(hieu, toi.id)
+      dongBuoc('xong', [
+        kq.viecMoi.length ? `${kq.viecMoi.length} việc` : '',
+        kq.duAnMoi.length ? `${kq.duAnMoi.length} dự án mới` : '',
+        kq.hoiLai.length ? `${kq.hoiLai.length} câu hỏi lại` : '',
+      ].filter(Boolean).join(' · ') || 'không có gì để xếp')
       // Mỗi lượt chat đã là một lần gọi thật, nên lấy luôn kết quả đó làm
       // trạng thái máy agent — khỏi gọi model thêm lần nữa chỉ để dò.
       if (kq.toiModel) ghiNhanNoi(kq.moHinh ?? null)
       else ghiNhanHong(kq.canhBao ?? 'Câu không tới được hàm agent.')
-      setLuot((x) => [...x, { ai: 'agent', chu: kq.tomTat, kq, chuanDung: [...dungChuan] }])
+      // Giữ lại tiến trình trong chính lượt đó. Người duyệt lịch cần thấy
+      // model nào đã trả lời và app đã làm gì với câu trả lời, chứ không chỉ
+      // thấy kết quả cuối.
+      setLuot((x) => [...x, {
+        ai: 'agent', chu: kq.tomTat, kq, chuanDung: [...dungChuan],
+        buoc: ds.map((y) => ({ ...y })),
+      }])
     } catch (e) {
+      dongBuoc('hong', e instanceof Error ? e.message : 'lỗi không rõ')
       setLuot((x) => [
         ...x,
         { ai: 'agent', chu: e instanceof Error ? e.message : 'Có lỗi xảy ra.', loi: true },
@@ -469,12 +529,7 @@ export function ChatAgentView(
           ),
         )}
 
-        {dangChay && (
-          <div className="flex items-center gap-2 text-[13px] text-zinc-500">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-ask-500" />
-            Đang đọc câu và chạy thử lịch…
-          </div>
-        )}
+        {dangChay && <TienTrinhChat buoc={buoc} />}
         <div ref={cuoi} />
       </div>
 
@@ -667,6 +722,9 @@ function TraLoi({
   const kq = luot.kq
   return (
     <div className="max-w-[90%] space-y-3">
+      {/* Tiến trình ở LẠI sau khi xong, đặt trước câu trả lời: đọc từ trên
+          xuống là thấy app đã đi qua những gì rồi mới tới kết quả. */}
+      {luot.buoc?.length ? <TienTrinhChat buoc={luot.buoc} xong /> : null}
       <div
         className={`rounded-2xl rounded-bl-sm border px-4 py-3 text-[13.5px] ${
           luot.loi

@@ -32,7 +32,10 @@ const S = '/tmp/claude-0/s/042265866766/scratchpad';
   await p.keyboard.press('Enter');
   await p.waitForTimeout(3500);
 
-  la('rời Trang chủ, sang màn Chat', /#\/chat/.test(p.url()), p.url());
+  // Chat Ở LẠI Trang chủ. Trước đây gõ xong là nhảy sang tab Chat; từ khi
+  // tab Chat thành nhật ký hoạt động, ô chat và nút đính kèm nằm hẳn ở
+  // Trang chủ, nên nhảy trang mới là sai.
+  la('ở lại Trang chủ, không nhảy sang nhật ký', !/#\/chat\b/.test(p.url()), p.url());
   let t = await p.locator('body').innerText();
   la('câu vừa gõ hiện trong khung chat', t.includes('Viết 2 bài cho dự án Askgroup'));
   la('AI CÓ TRẢ LỜI, không im lặng',

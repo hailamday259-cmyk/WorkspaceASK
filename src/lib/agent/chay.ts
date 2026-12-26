@@ -541,6 +541,10 @@ export async function ganVaoLich(
   }
 
   if (kq.viecMoi.length) {
+    // Đếm trước việc không gắn được dự án nào. Model không nêu tên dự án thì
+    // du_an_id rỗng, và việc rỗng dự án KHÔNG hiện trong màn dự án — nói ra,
+    // đừng để người dùng tự phát hiện sau một tuần.
+    const moCoi = kq.viecMoi.filter((v) => !v.du_an_id && !v.du_an_ten_moi).length
     const { data, error } = await s.from('viec').insert(
       kq.viecMoi.map((v) => ({
         ten: v.ten,
@@ -555,8 +559,22 @@ export async function ganVaoLich(
         tu_agent: true,
       })),
     ).select()
-    if (error) throw new Error(`Không tạo được việc: ${error.message}`)
-    bao.push(`Đã tạo ${(data ?? []).length} việc.`)
+    if (error) {
+      // Câu RLS nguyên văn ("new row violates row-level security policy")
+      // không nói được ai phải làm gì. Dịch ra thành việc cụ thể.
+      const rls = /row-level security/i.test(error.message)
+      throw new Error(rls
+        ? 'Không tạo được việc: cơ sở dữ liệu từ chối ghi.'
+          + (moCoi
+            ? ` ${moCoi} việc chưa gắn dự án nào.`
+              + ' Nói rõ tên dự án trong câu rồi gửi lại, hoặc nhờ quản trị chạy'
+              + ' migration 0014 (npx supabase db push) để cho phép việc không thuộc dự án.'
+            : ' Tài khoản này không có quyền ghi vào dự án đó.'
+              + ' Nhờ quản trị thêm bạn vào dự án ở màn Khách hàng.')
+        : `Không tạo được việc: ${error.message}`)
+    }
+    bao.push(`Đã tạo ${(data ?? []).length} việc.`
+      + (moCoi ? ` ${moCoi} việc chưa gắn dự án nên không hiện trong màn dự án.` : ''))
   }
 
   if (kq.xepLai) {

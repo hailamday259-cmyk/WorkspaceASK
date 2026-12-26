@@ -76,8 +76,13 @@ async function vao(p) {
   let goiDrive = 0
   await p.route('**/functions/v1/doc-drive', async (r) => {
     goiDrive++
+    // qua_robot: true là hình dạng THẬT mà doc-drive trả về cho một link
+    // Trang tính đọc bằng tài khoản robot — chữ đã được máy chủ bóc sẵn.
+    // Thiếu cờ này thì app coi đây là sổ xlsx nhị phân, giải mã hỏng, và
+    // DỪNG trước khi gọi model: mock cũ viết từ thời link sheet còn trả CSV.
     await r.fulfill({ status: 200, contentType: 'application/json',
-      body: JSON.stringify({ chu: 'Tuan 1: Audit ky thuat\nTuan 2: Viet 4 bai', dai: 40 }) })
+      body: JSON.stringify({ qua_robot: true, ten: 'So thu nghiem',
+        chu: 'Tuan 1: Audit ky thuat\nTuan 2: Viet 4 bai', dai: 40 }) })
   })
   xin.length = 0
   await p.goto(G + '/#/', { waitUntil: 'networkidle' })

@@ -337,7 +337,10 @@ không ai biết.
 
 1. `git pull`
 2. Deploy hàm Edge: `npx supabase functions deploy agent doc-drive lam-viec kaizen --use-api --remote=<project>`
-3. Chạy migration mới trên Supabase → **Settings → API → Reload schema**
+3. Chạy migration mới: `npx supabase db push --remote=<project>` → rồi
+   **Settings → API → Reload schema**. Bỏ bước này thì màn chat vẫn soạn
+   được lịch nhưng bấm *Xác nhận và gửi duyệt* sẽ báo cơ sở dữ liệu từ chối
+   ghi — đó là RLS của bảng `viec`, không phải lỗi AI.
 4. Dựng lại bản web trên Cloudflare
 5. Vào *Kho skill* bấm **Nạp skill vào kho** nếu skill có thay đổi
 6. Vào *Lộ trình setup* bấm **Nạp định mức** nếu bảng giờ có thay đổi
