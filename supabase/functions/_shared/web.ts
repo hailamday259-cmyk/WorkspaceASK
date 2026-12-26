@@ -36,7 +36,15 @@ export function thuocMien(host: string, mien: string): boolean {
   return h === m || h === `www.${m}` || h.endsWith(`.${m}`)
 }
 
-export function kiemUrl(tho: string, mien: string): { url: URL } | { loi: string } {
+/** Khớp với MỘT trong các tên miền cho phép. */
+export function thuocMotMien(host: string, mien: string | string[]): boolean {
+  const ds = Array.isArray(mien) ? mien : [mien]
+  return ds.some((m) => thuocMien(host, m))
+}
+
+export function kiemUrl(
+  tho: string, mien: string | string[],
+): { url: URL } | { loi: string } {
   let u: URL
   try {
     u = new URL(tho)
@@ -50,10 +58,24 @@ export function kiemUrl(tho: string, mien: string): { url: URL } | { loi: string
   if (host === 'localhost' || IP_RIENG.test(host)) {
     return { loi: 'Không tải địa chỉ nội bộ.' }
   }
-  if (!thuocMien(host, mien)) {
-    return { loi: `Chỉ tải được trong tên miền ${mien}, không tải ${host}` }
+  if (!thuocMotMien(host, mien)) {
+    const ds = Array.isArray(mien) ? mien.join(', ') : mien
+    return { loi: `Chỉ tải được trong tên miền ${ds}, không tải ${host}` }
   }
   return { url: u }
+}
+
+/**
+ * Chặng thứ `chang` phải nằm trong danh sách nào.
+ *
+ * Tách ra thành hàm thuần để bộ kiểm chốt được: chặng 0 là địa chỉ người
+ * gọi đưa vào nên rào chặt; từ chặng 1 trở đi là nơi Google tự chuyển tới.
+ * Không truyền danh sách chuyển tiếp thì mọi chặng chung một rào, y như cũ.
+ */
+export function mienChoChang(
+  chang: number, mien: string | string[], mienChuyenTiep?: string | string[],
+): string | string[] {
+  return chang === 0 ? mien : (mienChuyenTiep ?? mien)
 }
 
 export interface KetQuaTai {
@@ -69,9 +91,26 @@ export interface KetQuaTai {
   loi: string | null
 }
 
-/** Tải một URL, tự đi theo chuyển hướng và ghi lại chuỗi. */
+/**
+ * Tải một URL, tự đi theo chuyển hướng và ghi lại chuỗi.
+ *
+ * `mien` rào CHẶNG ĐẦU — tức là địa chỉ người gọi đưa vào.
+ * `mienChuyenTiep` rào CÁC CHẶNG SAU. Không truyền thì dùng chung `mien`.
+ *
+ * Vì sao tách hai thứ này, và đây là lỗi đã cắn thật: Google nhận yêu cầu
+ * tải sổ ở docs.google.com rồi CHUYỂN HƯỚNG sang một máy CDN tên kiểu
+ * doc-0k-4s-sheets.googleusercontent.com để trả tệp. Rào một tên miền duy
+ * nhất thì chặng đầu qua được, chặng sau bị chặn, và người dùng đọc được
+ * một câu rất khó hiểu về một tên miền họ chưa bao giờ nghe tới.
+ *
+ * Nới thẳng rào thành "cho cả googleusercontent.com" là sai hướng: thế thì
+ * người gọi cũng đưa thẳng được địa chỉ googleusercontent vào. Chặng đầu là
+ * thứ người ngoài đặt được, nên nó phải chặt NHẤT; các chặng sau do Google
+ * đặt, nhưng vẫn phải nằm trong danh sách, và vẫn bị chặn địa chỉ nội bộ.
+ */
 export async function taiTrang(
-  tho: string, mien: string, nhiPhan = false,
+  tho: string, mien: string | string[], nhiPhan = false,
+  mienChuyenTiep?: string | string[],
 ): Promise<KetQuaTai> {
   const ra: KetQuaTai = {
     url: tho, ma: null, chuoi_chuyen_huong: [], loai: null,
@@ -80,7 +119,7 @@ export async function taiTrang(
 
   let hienTai = tho
   for (let i = 0; i <= TOI_DA_CHUYEN_HUONG; i++) {
-    const kiem = kiemUrl(hienTai, mien)
+    const kiem = kiemUrl(hienTai, mienChoChang(i, mien, mienChuyenTiep))
     if ('loi' in kiem) { ra.loi = kiem.loi; return ra }
 
     const dung = AbortSignal.timeout(HAN_GIO_MS)

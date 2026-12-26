@@ -141,8 +141,16 @@ Deno.serve(async (req) => {
   // thì tưởng lỗi quyền truy cập.
   const nhiPhan = than.nhi_phan === true
 
-  // Rào tên miền: chỉ google.com và miền con. taiTrang kiểm lại ở từng chặng.
-  const kq = await taiTrang(diaChi, 'google.com', nhiPhan)
+  // Chặng đầu phải là docs/drive.google.com — đó là thứ client đặt được,
+  // nên nó chặt nhất. Chặng sau cho thêm googleusercontent.com, vì Google
+  // trả tệp qua CDN đó (doc-0k-4s-sheets.googleusercontent.com và tương tự).
+  // Mọi chặng vẫn bị chặn địa chỉ nội bộ như cũ.
+  const kq = await taiTrang(
+    diaChi,
+    ['docs.google.com', 'drive.google.com'],
+    nhiPhan,
+    ['google.com', 'googleusercontent.com'],
+  )
   if (kq.loi) return json({ loi: `Không tải được: ${kq.loi}` }, 502)
   if (kq.ma !== null && kq.ma >= 400) {
     return json({ loi: 'chua_mo_quyen', ma: kq.ma }, 200)

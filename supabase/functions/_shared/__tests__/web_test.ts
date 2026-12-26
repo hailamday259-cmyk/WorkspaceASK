@@ -1,4 +1,4 @@
-import { kiemUrl, thuocMien } from '../web.ts'
+import { kiemUrl, mienChoChang, thuocMien } from '../web.ts'
 
 let dau = 0, hong = 0
 const la = (ten: string, that: boolean, ct = '') => {
@@ -6,8 +6,8 @@ const la = (ten: string, that: boolean, ct = '') => {
   hong++
   console.error(`HỎNG: ${ten}${ct ? ' — ' + ct : ''}`)
 }
-const chan = (u: string, mien = 'example.com') => 'loi' in kiemUrl(u, mien)
-const cho = (u: string, mien = 'example.com') => 'url' in kiemUrl(u, mien)
+const chan = (u: string, mien: string | string[] = 'example.com') => 'loi' in kiemUrl(u, mien)
+const cho = (u: string, mien: string | string[] = 'example.com') => 'url' in kiemUrl(u, mien)
 
 // --- thuộc miền ---
 la('chính nó', thuocMien('example.com', 'example.com'))
@@ -50,6 +50,48 @@ la('chặn miền khác dù có tên miền trong đường dẫn', chan('https:
 la('cho trong miền', cho('https://example.com/robots.txt'))
 la('cho miền con', cho('https://blog.example.com/a'))
 la('cho http trong miền', cho('http://example.com/'))
+
+
+/* ---------------------------------------------------------------------
+ * Chặng đầu và các chặng sau rào KHÁC nhau.
+ *
+ * Lỗi đã cắn thật: Google nhận yêu cầu ở docs.google.com rồi chuyển hướng
+ * sang doc-0k-4s-sheets.googleusercontent.com để trả tệp. Rào một tên miền
+ * thì chặng sau bị chặn, và người dùng đọc một câu về tên miền họ chưa bao
+ * giờ nghe tới.
+ *
+ * Nới thẳng rào là sai hướng: thế thì người gọi cũng đưa thẳng được địa chỉ
+ * googleusercontent vào. Chặng đầu là thứ người ngoài đặt được nên phải
+ * chặt nhất.
+ * ------------------------------------------------------------------- */
+
+const VAO = ['docs.google.com', 'drive.google.com']
+const TIEP = ['google.com', 'googleusercontent.com']
+
+la('chặng đầu: docs.google.com qua được', cho('https://docs.google.com/a', VAO))
+la('chặng đầu: drive.google.com qua được', cho('https://drive.google.com/a', VAO))
+la('chặng đầu: googleusercontent BỊ CHẶN',
+   chan('https://doc-0k-4s-sheets.googleusercontent.com/x', VAO))
+la('chặng đầu: google.com trơn cũng bị chặn', chan('https://google.com/x', VAO))
+la('chặng sau: googleusercontent qua được',
+   cho('https://doc-0k-4s-sheets.googleusercontent.com/x', TIEP))
+la('chặng sau: vẫn chặn tên miền ngoài Google',
+   chan('https://googleusercontent.com.ke-gian.vn/x', TIEP))
+la('chặng sau: vẫn chặn địa chỉ nội bộ',
+   chan('http://169.254.169.254/latest/meta-data/', TIEP))
+la('danh sách nhiều miền thì câu lỗi nêu đủ',
+   ('loi' in kiemUrl('https://ke-gian.vn/x', VAO))
+   && (kiemUrl('https://ke-gian.vn/x', VAO) as { loi: string }).loi.includes('drive.google.com'))
+la('không nhận miền giả dạng hậu tố',
+   chan('https://khongphaidocs.google.com.ke-gian.vn/x', VAO))
+
+// Chốt chính chỗ CHỌN rào theo từng chặng — đây là phần dễ sửa hỏng nhất
+// khi ai đó dọn mã sau này.
+la('chặng 0 dùng rào vào', mienChoChang(0, VAO, TIEP) === VAO)
+la('chặng 1 dùng rào chuyển tiếp', mienChoChang(1, VAO, TIEP) === TIEP)
+la('chặng 9 vẫn dùng rào chuyển tiếp', mienChoChang(9, VAO, TIEP) === TIEP)
+la('không khai rào chuyển tiếp thì mọi chặng chung một rào',
+   mienChoChang(0, VAO) === VAO && mienChoChang(5, VAO) === VAO)
 
 console.log(`rào tải trang: ${dau} đậu, ${hong} hỏng`)
 if (hong) Deno.exit(1)
