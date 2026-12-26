@@ -381,6 +381,12 @@ export function PlanView() {
     [demo, rViec.duLieu, NAM, THANG],
   );
   const DAYS = khoang.soNgay;
+  // Bề rộng CỐ ĐỊNH cho mỗi ngày, thay vì chia đều theo phần trăm. Chia đều
+  // thì khoảng hai tháng ép 62 cột vào cùng một bề ngang, số ngày dính liền
+  // nhau thành "10111213" không đọc nổi. Cố định thì bảng dài ra và cuộn
+  // ngang — cột tên việc đóng băng nên vẫn biết đang xem việc nào.
+  const W_NGAY = 30;
+  const W_LICH = DAYS * W_NGAY;
   const cacThang = useMemo(() => thangTrongKhoang(khoang), [khoang]);
   // Cột của hôm nay trong khoảng; ngoài khoảng thì không vẽ vạch.
   const TODAY_COT = useMemo(() => {
@@ -557,12 +563,14 @@ export function PlanView() {
       )}
       {view === "timeline" && (
         <Card pad={false} className="overflow-x-auto">
-          <div className="min-w-[860px]">
+          <div style={{ minWidth: 340 + W_LICH }}>
             <div className="flex border-b border-zinc-200 dark:border-zinc-800">
-              <div className="w-[340px] shrink-0 px-4 py-2.5 text-[12px] font-semibold uppercase tracking-wide text-zinc-500">
+              <div className="sticky left-0 z-20 w-[340px] shrink-0 border-r border-zinc-200 bg-white
+                px-4 py-2.5 text-[12px] font-semibold uppercase tracking-wide text-zinc-500
+                dark:border-zinc-800 dark:bg-zinc-900">
                 Việc · trạng thái
               </div>
-              <div className="relative flex-1">
+              <div className="relative shrink-0" style={{ width: W_LICH }}>
                 {/* Hàng THÁNG ở trên: khoảng vẽ có thể trải qua nhiều tháng,
                     không có hàng này thì cột "15" của tháng nào cũng như nhau. */}
                 {cacThang.length > 1 && (
@@ -570,7 +578,7 @@ export function PlanView() {
                     {cacThang.map((m) => (
                       <div
                         key={m.nhan}
-                        style={{ width: `${(m.soNgay / DAYS) * 100}%` }}
+                        style={{ width: m.soNgay * W_NGAY }}
                         className="border-l border-zinc-100 py-1 text-center text-[10.5px] font-medium
                           text-zinc-500 dark:border-zinc-800"
                       >
@@ -583,11 +591,12 @@ export function PlanView() {
                   {Array.from({ length: DAYS }, (_, i) => i + 1).map((i) => (
                     <div
                       key={i}
-                      className={`flex-1 border-l border-zinc-100 py-2.5 text-center text-[10px] tabular-nums dark:border-zinc-800 ${
+                      style={{ width: W_NGAY }}
+                      className={`shrink-0 border-l border-zinc-100 py-2.5 text-center text-[10px] tabular-nums dark:border-zinc-800 ${
                         i === TODAY_COT ? "font-semibold text-ask-600 dark:text-ask-400" : "text-zinc-400"
                       }`}
                     >
-                      {DAYS > 62 ? (ngayCuaCot(khoang, i) === 1 ? ngayCuaCot(khoang, i) : "") : ngayCuaCot(khoang, i)}
+                      {ngayCuaCot(khoang, i)}
                     </div>
                   ))}
                 </div>
@@ -601,7 +610,7 @@ export function PlanView() {
                 <div key={gname}>
                   <button
                     onClick={() => setOpen(isOpen ? dangMo.filter((x) => x !== gname) : [...dangMo, gname])}
-                    className="flex w-full items-center gap-2 border-b border-zinc-100 bg-zinc-50/70 px-4 py-2 text-left text-[13px] font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-800/40 dark:text-zinc-200"
+                    className="sticky left-0 flex w-[340px] items-center gap-2 border-b border-zinc-100 bg-zinc-50/70 px-4 py-2 text-left text-[13px] font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-800/40 dark:text-zinc-200"
                   >
                     <Icon name="down" className={`h-3.5 w-3.5 transition ${isOpen ? "" : "-rotate-90"}`} />
                     {gname}
@@ -611,8 +620,11 @@ export function PlanView() {
                   </button>
                   {isOpen &&
                     items.map((t) => (
-                      <div key={t.code} className="flex border-b border-zinc-100 transition hover:bg-zinc-50/60 dark:border-zinc-800 dark:hover:bg-zinc-800/30">
-                        <div className="w-[340px] shrink-0 px-4 py-2.5">
+                      <div key={t.code} className="group/dong flex border-b border-zinc-100 transition hover:bg-zinc-50/60 dark:border-zinc-800 dark:hover:bg-zinc-800/30">
+                        {/* Đóng băng: cuộn ngang sang tháng sau vẫn thấy tên việc. */}
+                        <div className="sticky left-0 z-10 w-[340px] shrink-0 border-r border-zinc-200
+                          bg-white px-4 py-2.5 group-hover/dong:bg-zinc-50/60
+                          dark:border-zinc-800 dark:bg-zinc-900 dark:group-hover/dong:bg-zinc-800/30">
                           <div className="flex items-center gap-2">
                             <ONhoChon t={t} chuan={rChuan.duLieu ?? []} dangChon={chon.includes(t.id ?? "")} bat={batChon} />
                             {t.sub && <span className="text-zinc-300">└</span>}
@@ -625,16 +637,17 @@ export function PlanView() {
                           </div>
                           <NutChayAI t={t} chuan={rChuan.duLieu ?? []} />
                         </div>
-                        <div className="relative flex-1 py-3">
+                        <div className="relative shrink-0 py-3" style={{ width: W_LICH }}>
                           <div className="absolute inset-0 flex">
                             {Array.from({ length: DAYS }, (_, i) => (
-                              <div key={i} className="flex-1 border-l border-zinc-50 dark:border-zinc-800/60" />
+                              <div key={i} style={{ width: W_NGAY }}
+                                className="shrink-0 border-l border-zinc-50 dark:border-zinc-800/60" />
                             ))}
                           </div>
                           {TODAY_COT !== null && (
                             <div
                               className="absolute top-0 bottom-0 w-px bg-ask-400/70"
-                              style={{ left: `${((TODAY_COT - 0.5) / DAYS) * 100}%` }}
+                              style={{ left: (TODAY_COT - 0.5) * W_NGAY }}
                             />
                           )}
                           <div
@@ -650,8 +663,8 @@ export function PlanView() {
                                 : "bg-zinc-300 dark:bg-zinc-600"
                             }`}
                             style={{
-                              marginLeft: `${((t.start - 1) / DAYS) * 100}%`,
-                              width: `${((t.end - t.start + 1) / DAYS) * 100}%`,
+                              marginLeft: (t.start - 1) * W_NGAY,
+                              width: (t.end - t.start + 1) * W_NGAY,
                             }}
                             title={`${t.name} · ${t.start}/12–${t.end}/12`}
                           />
