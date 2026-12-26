@@ -170,6 +170,15 @@ try {
     la('không có vé trong câu trả lời', !chu.includes('ve-gia-cua-bo-kiem'))
     la('không có email robot khi mọi thứ bình thường', !chu.includes(EMAIL_ROBOT))
   }
+  console.log('\n--- 9. Tự kiểm robot: không cần tệp nào ---')
+  {
+    const r = await goi({ kiem_robot: true })
+    const d = await r.json()
+    la('trả 2xx, không bắt client đoán', r.status >= 200 && r.status < 300, String(r.status))
+    la('báo robot đang bật', d.on === true)
+    la('in email để dán vào hộp Chia sẻ', d.email_robot === EMAIL_ROBOT, d.email_robot)
+    la('nói rõ việc cần làm tiếp', /Người xem/.test(d.cau ?? ''), d.cau)
+  }
 } finally {
   ham.kill()
   await ham.status

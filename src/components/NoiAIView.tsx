@@ -50,6 +50,7 @@ function O({
 }
 
 import { ghiNhanHong, ghiNhanNoi } from '../lib/trangThaiAgent'
+import { KiemRobotDrive } from './KiemRobotDrive'
 
 export function NoiAIView() {
   const { toi } = useAuth()
@@ -230,6 +231,10 @@ export function NoiAIView() {
             liệu thì AI vẫn chạy, nên nhìn như làm đúng — nhưng bảng nào trình duyệt
             đọc được thì khoá cũng theo về máy từng người trong công ty.
           </p>
+        </Card>
+
+        <Card>
+          <KiemRobotDrive />
         </Card>
 
         <Card className="space-y-4">

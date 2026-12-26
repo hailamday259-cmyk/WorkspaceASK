@@ -30,7 +30,7 @@ import { cauChuaMo, docLink, laNhiPhan, NHAN_LOAI, timLinkTrongCau, type LinkDri
 import { coSupabase, db } from '../lib/supabase'
 import { thamSoHash } from '../lib/diaChi'
 import { coSo, docHeader } from '../lib/hanMuc'
-import { viCoHam } from '../lib/agent/viCo'
+import { thanLoiHam, viCoHam } from '../lib/agent/viCo'
 import { maDuAn } from '../lib/noiAI'
 import { NHAN_BEN, TienTrinhChay } from './TienTrinhChay'
 
@@ -192,6 +192,10 @@ export function ChatAgentView(
       if (!chu.trim()) return { loi: 'Tài liệu tải về rỗng.' }
       return { tep: { ten, chu, soChuGoc: d.dai ?? chu.length } }
     } catch (e) {
+      // Hàm bên kia có thể đã viết sẵn câu lỗi tiếng Việt trong thân phản
+      // hồi; supabase-js nuốt mất nó khi mã không phải 2xx. Mở ra trước đã.
+      const san = await thanLoiHam(e)
+      if (san) return { loi: san }
       // "Failed to send a request to the Edge Function" nghĩa là trình duyệt
       // KHÔNG với tới hàm — câu hỏi chưa đi tới Google lần nào. Trước đây câu
       // báo lỗi để nguyên tiếng Anh rồi nối thêm một lời đoán, nên người đọc

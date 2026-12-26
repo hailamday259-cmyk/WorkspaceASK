@@ -12,6 +12,28 @@
  * ghim thì lệnh chạy trên dự án máy đang link, mà link sai là lỗi im lặng:
  * deploy báo thành công, app vẫn không thấy hàm đâu.
  */
+/**
+ * Bóc câu lỗi mà hàm Edge đã viết sẵn trong thân phản hồi.
+ *
+ * Vì sao cần, và đây là lỗi đã cắn thật: supabase-js nuốt thân phản hồi khi
+ * mã trả về không phải 2xx. Nó ném đúng một câu tiếng Anh —
+ * "Edge Function returned a non-2xx status code" — trong khi hàm bên kia đã
+ * viết sẵn một câu tiếng Việt nói rõ phải làm gì. Người dùng nhận câu vô
+ * nghĩa, còn người sửa mã thì không có một chữ nào để lần. Y hệt bệnh
+ * "Thử lại sau" của phần gọi model.
+ *
+ * supabase-js có đính Response thật vào trường context. Chỉ cần mở ra.
+ */
+export async function thanLoiHam(e: unknown): Promise<string> {
+  const ctx = (e as { context?: unknown })?.context
+  if (!(ctx instanceof Response)) return ''
+  try {
+    const o = JSON.parse(await ctx.clone().text()) as Record<string, unknown>
+    if (typeof o.loi === 'string' && o.loi.trim()) return o.loi
+  } catch { /* không phải JSON thì thôi */ }
+  return ''
+}
+
 export function viCoHam(e: unknown, ten: string, ghim: string | null = null): string {
   const chu = (e instanceof Error ? e.message : String(e)).toLowerCase()
   const lenh = `npx supabase functions deploy ${ten} --use-api`

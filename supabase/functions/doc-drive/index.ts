@@ -24,7 +24,7 @@
  */
 
 import { taiTrang } from '../_shared/web.ts'
-import { docRobot } from '../_shared/googleSA.ts'
+import { docRobot, layVe } from '../_shared/googleSA.ts'
 import { cauLoi, docCacTab, tenCacTab, xuatChu } from '../_shared/docGoogle.ts'
 
 import { CORS, traLoiPreflight } from '../_shared/cors.ts'
@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
 
   let than: {
     dia_chi?: unknown; ten?: unknown; nhi_phan?: unknown
-    ma_tep?: unknown; loai?: unknown; cau?: unknown
+    ma_tep?: unknown; loai?: unknown; cau?: unknown; kiem_robot?: unknown
   }
   try { than = await req.json() } catch { return json({ loi: 'Thân yêu cầu không phải JSON.' }, 400) }
 
@@ -59,9 +59,41 @@ Deno.serve(async (req) => {
   //
   // Client gửi mã tệp và loại, KHÔNG gửi địa chỉ: đường này mang vé của
   // robot, nên địa chỉ phải do máy chủ dựng.
+  // Lỗi CẤU HÌNH trả 200 kèm câu rõ ràng, không trả 500.
+  //
+  // supabase-js nuốt thân phản hồi khi mã không phải 2xx: client chỉ nhận
+  // đúng câu "Edge Function returned a non-2xx status code", còn câu tiếng
+  // Việt nói rõ phải sửa gì thì mất sạch. Client đã được vá để mở thân lỗi
+  // ra, nhưng vẫn trả 200 ở đây: lỗi cấu hình là thứ người dùng sửa được,
+  // nó là KẾT QUẢ của lời gọi chứ không phải hàm bị hỏng.
   let robot = null
   try { robot = docRobot() } catch (e) {
-    return json({ loi: e instanceof Error ? e.message : String(e) }, 500)
+    return json({ loi: e instanceof Error ? e.message : String(e), cau_hinh_sai: true })
+  }
+
+  // Chế độ tự kiểm: không cần tệp nào, chỉ trả lời "robot dựng đúng chưa".
+  // Thiếu nó thì cách duy nhất để thử cấu hình là dán một link thật rồi đoán
+  // xem lỗi nằm ở khoá, ở quyền chia sẻ, hay ở chỗ chưa bật API.
+  if (than.kiem_robot === true) {
+    if (!robot) {
+      return json({
+        on: false,
+        loi: 'Chưa đặt GOOGLE_SA_JSON. App vẫn đọc được tài liệu mở công khai, '
+          + 'nhưng chưa đọc được tài liệu nội bộ.',
+      })
+    }
+    try {
+      await layVe()
+      return json({
+        on: true,
+        email_robot: robot.email,
+        cau: `Robot sẵn sàng. Chia sẻ thư mục Drive cho ${robot.email} `
+          + 'với quyền Người xem là đọc được.',
+      })
+    } catch (e) {
+      return json({ on: false, email_robot: robot.email,
+        loi: e instanceof Error ? e.message : String(e) })
+    }
   }
   const maTep = String(than.ma_tep ?? '')
   const loaiTep = String(than.loai ?? '')
@@ -92,7 +124,9 @@ Deno.serve(async (req) => {
       // Loại khác (tệp nhị phân trên Drive) thì rơi xuống đường công khai.
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e)
-      if (m !== 'CHUA_CAU_HINH_ROBOT') return json({ loi: m }, 502)
+      // Cũng trả 200: đây là câu người dùng đọc rồi đi sửa được, không phải
+      // sự cố của hàm.
+      if (m !== 'CHUA_CAU_HINH_ROBOT') return json({ loi: m })
     }
   }
 
