@@ -24,6 +24,8 @@
  */
 
 import { taiTrang } from '../_shared/web.ts'
+import { docRobot } from '../_shared/googleSA.ts'
+import { cauLoi, docCacTab, tenCacTab, xuatChu } from '../_shared/docGoogle.ts'
 
 import { CORS, traLoiPreflight } from '../_shared/cors.ts'
 
@@ -45,8 +47,54 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return traLoiPreflight(req)
   if (req.method !== 'POST') return json({ loi: 'Chỉ nhận POST.' }, 405)
 
-  let than: { dia_chi?: unknown; ten?: unknown; nhi_phan?: unknown }
+  let than: {
+    dia_chi?: unknown; ten?: unknown; nhi_phan?: unknown
+    ma_tep?: unknown; loai?: unknown; cau?: unknown
+  }
   try { than = await req.json() } catch { return json({ loi: 'Thân yêu cầu không phải JSON.' }, 400) }
+
+  // ĐƯỜNG ROBOT, khi đã cấu hình GOOGLE_SA_JSON. Đọc được cả tài liệu nội
+  // bộ, và với sổ Trang tính thì hỏi được tên tab TRƯỚC khi tải, nên không
+  // phải đoán tab nào đáng gửi nữa.
+  //
+  // Client gửi mã tệp và loại, KHÔNG gửi địa chỉ: đường này mang vé của
+  // robot, nên địa chỉ phải do máy chủ dựng.
+  let robot = null
+  try { robot = docRobot() } catch (e) {
+    return json({ loi: e instanceof Error ? e.message : String(e) }, 500)
+  }
+  const maTep = String(than.ma_tep ?? '')
+  const loaiTep = String(than.loai ?? '')
+
+  if (robot && maTep) {
+    try {
+      if (loaiTep === 'trang_tinh') {
+        const ds = await tenCacTab(maTep)
+        if ('ma' in ds) return json({ loi: cauLoi(ds.ma, robot.email) }, 200)
+        if (!ds.ten.length) return json({ loi: 'Sổ này không có tab nào.' }, 200)
+        const noi = await docCacTab(maTep, ds.ten)
+        if ('ma' in noi) return json({ loi: cauLoi(noi.ma, robot.email) }, 200)
+        if (!noi.chu.trim()) return json({ loi: 'Sổ có tab nhưng mọi ô đều rỗng.' }, 200)
+        return json({
+          ten: String(than.ten ?? 'so-drive'), chu: noi.chu,
+          dai: noi.chu.length, ten_tab: ds.ten, qua_robot: true,
+        })
+      }
+      if (loaiTep === 'tai_lieu' || loaiTep === 'trinh_chieu') {
+        const kqR = await xuatChu(maTep)
+        if ('ma' in kqR) return json({ loi: cauLoi(kqR.ma, robot.email) }, 200)
+        if (!kqR.chu.trim()) return json({ loi: 'Tài liệu không có chữ nào.' }, 200)
+        return json({
+          ten: String(than.ten ?? 'tai-lieu-drive'), chu: kqR.chu,
+          dai: kqR.chu.length, qua_robot: true,
+        })
+      }
+      // Loại khác (tệp nhị phân trên Drive) thì rơi xuống đường công khai.
+    } catch (e) {
+      const m = e instanceof Error ? e.message : String(e)
+      if (m !== 'CHUA_CAU_HINH_ROBOT') return json({ loi: m }, 502)
+    }
+  }
 
   const diaChi = String(than.dia_chi ?? '')
   if (!diaChi) return json({ loi: 'Thiếu dia_chi.' }, 400)

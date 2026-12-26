@@ -150,10 +150,16 @@ export function ChatAgentView(
       const ten = `${NHAN_LOAI[kq.loai]} ${kq.id.slice(0, 8)}.${kq.duoi}`
       const nhiPhan = laNhiPhan(kq.loai)
       const { data, error } = await db().functions.invoke('doc-drive', {
-        body: { dia_chi: kq.diaChiTai, ten, nhi_phan: nhiPhan },
+        // Gửi cả mã tệp và loại: nếu máy chủ đã có tài khoản robot thì nó
+        // tự dựng địa chỉ API và đọc được cả tài liệu nội bộ. Không có robot
+        // thì nó dùng dia_chi như cũ.
+        body: { dia_chi: kq.diaChiTai, ten, nhi_phan: nhiPhan, ma_tep: kq.id, loai: kq.loai },
       })
       if (error) throw error
-      const d = data as { chu?: string; nhi_phan?: string; loi?: string; dai?: number }
+      const d = data as {
+        chu?: string; nhi_phan?: string; loi?: string; dai?: number
+        ten_tab?: string[]; qua_robot?: boolean
+      }
       // Google trả trang đăng nhập thay vì tài liệu — hàm bên kia bắt được.
       // Nói thẳng, đừng để AI tóm tắt trang đăng nhập rồi nghe như đã đọc.
       if (d.loi === 'chua_mo_quyen') return { loi: cauChuaMo(kq.loai) }
@@ -162,6 +168,11 @@ export function ChatAgentView(
       // Trang tính về dạng sổ .xlsx: bóc ra chữ bằng đúng bộ đọc dùng cho
       // tệp người dùng tự đính kèm, nên nó cũng mang dấu "### SHEET:" và đi
       // qua đúng bộ chọn sheet theo câu hỏi.
+      // Robot đọc được thì nó trả về CHỮ sẵn, không cần đường nhị phân nữa.
+      if (d.qua_robot && d.chu) {
+        return { tep: { ten, chu: d.chu, soChuGoc: d.dai ?? d.chu.length } }
+      }
+
       if (nhiPhan) {
         if (!d.nhi_phan) return { loi: 'Tải được sổ nhưng không có nội dung.' }
         const nhi = Uint8Array.from(atob(d.nhi_phan), (c) => c.charCodeAt(0))

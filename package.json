@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test:scheduler": "esbuild src/lib/__tests__/scheduler.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/sched.mjs && node node_modules/.tmp/sched.mjs",
     "test:agent": "esbuild src/lib/__tests__/docTiengViet.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/agent.mjs && node node_modules/.tmp/agent.mjs",
-    "test": "npm run test:scheduler && npm run test:agent && npm run test:loinhac && npm run test:gan && npm run test:chay && npm run test:tomtat && npm run test:laban && npm run test:agentda && npm run test:khach && npm run test:phong && npm run test:loi && npm run test:duanmoi && npm run test:diachi && npm run test:tep && npm run test:vico && npm run test:setup && npm run test:noi && npm run test:benh && npm run test:drive && npm run test:hanmuc && npm run test:excel && npm run test:nhatky && npm run test:tran && npm run test:trai && npm run test:loa && npm run test:skill && npm run test:tinagent && npm run test:model && npm run test:maduan && npm run test:tuan && npm run test:catbang && npm run test:skillkhop && npm run test:skillmd && npm run test:dinhmuc && npm run test:buoc && npm run test:gemini && npm run test:soanlich",
+    "test": "npm run test:scheduler && npm run test:agent && npm run test:loinhac && npm run test:gan && npm run test:chay && npm run test:tomtat && npm run test:laban && npm run test:agentda && npm run test:khach && npm run test:phong && npm run test:loi && npm run test:duanmoi && npm run test:diachi && npm run test:tep && npm run test:vico && npm run test:setup && npm run test:noi && npm run test:benh && npm run test:drive && npm run test:hanmuc && npm run test:excel && npm run test:nhatky && npm run test:tran && npm run test:trai && npm run test:loa && npm run test:skill && npm run test:tinagent && npm run test:model && npm run test:maduan && npm run test:tuan && npm run test:catbang && npm run test:skillkhop && npm run test:skillmd && npm run test:dinhmuc && npm run test:buoc && npm run test:gemini && npm run test:soanlich && npm run test:driverobot",
     "sync:agent": "node scripts/sync-agent-schema.mjs",
     "soat-khoa": "node scripts/soat-khoa.mjs",
     "test:loinhac": "esbuild src/lib/__tests__/loiNhac.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/loinhac.mjs && node node_modules/.tmp/loinhac.mjs",
@@ -52,7 +52,8 @@
     "dung-dinh-muc": "node scripts/dung-dinh-muc-co-san.mjs",
     "test:dinhmuc": "esbuild src/lib/__tests__/dinhMucCoSan.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/dinhmuc.mjs && node node_modules/.tmp/dinhmuc.mjs",
     "test:gemini": "deno run --allow-all --no-check supabase/tests/gemini_agent.ts",
-    "test:soanlich": "deno run -A --no-lock supabase/tests/soan_lich.ts"
+    "test:soanlich": "deno run -A --no-lock supabase/tests/soan_lich.ts",
+    "test:driverobot": "deno run -A --no-lock supabase/tests/drive_robot.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",

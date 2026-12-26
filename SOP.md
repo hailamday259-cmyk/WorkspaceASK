@@ -4,7 +4,7 @@ Quy trình vận hành hệ thống, viết cho người dùng app chứ không 
 lập trình. Mỗi phần nói **làm gì**, **ai được làm**, và **cái gì chặn mình
 lại nếu làm sai thứ tự**.
 
-Bản này soát từ mã nguồn và cơ sở dữ liệu thật ngày 24/12/2026. Phần
+Bản này soát từ mã nguồn và cơ sở dữ liệu thật ngày 26/12/2026. Phần
 **Chưa có** ở cuối liệt kê những thứ app CHƯA làm được — đọc nó trước khi
 hứa với khách.
 
@@ -254,7 +254,27 @@ xuất, người vẫn bấm duyệt rồi mới ghi.
 
 ---
 
-## 11. Khoá API và bảo mật
+## 11. Đọc tài liệu Google Drive
+
+Hai đường, app tự chọn:
+
+| | Khi nào dùng | Đọc được gì |
+|---|---|---|
+| Công khai | Luôn có sẵn | Tài liệu đã mở "Bất kỳ ai có link" |
+| Tài khoản robot | Khi đã đặt `GOOGLE_SA_JSON` | Thêm: tài liệu nội bộ |
+
+Robot xin quyền `drive.readonly`, không sửa xoá được gì. Cách dựng: xem
+`supabase/DOC-DRIVE-NOI-BO.md`.
+
+Hai điều đáng nhớ:
+
+- **Sổ Trang tính phải lấy dạng `.xlsx`, không phải `.csv`.** CSV chỉ chở được
+  một bảng, nên Google trả về đúng tab đầu tiên và bỏ im lặng phần còn lại.
+- **Đường robot mang vé, nên địa chỉ do máy chủ dựng.** Client chỉ gửi mã tệp,
+  và mã ấy bị soi bằng mẫu chặt trước khi ghép. Để client đặt địa chỉ là giao
+  vé của robot cho người gọi.
+
+## 12. Khoá API và bảo mật
 
 **Khoá API không bao giờ nằm trong app.** Nó là secret của Supabase, chỉ
 hàm Edge đọc được. Màn *Máy agent* có ô nhập khoá, nhưng khoá **không được
@@ -275,7 +295,7 @@ giờ / hỏng. Bấm vào là sang màn *Máy agent*.
 
 ---
 
-## 12. Soạn lịch tự động
+## 13. Soạn lịch tự động
 
 Hệ thống tự soạn sẵn việc cho bảy ngày tới, rồi **chờ bạn duyệt**.
 
@@ -310,7 +330,7 @@ dự án sau.
 
 ---
 
-## 13. Việc cần làm sau mỗi lần cập nhật mã
+## 14. Việc cần làm sau mỗi lần cập nhật mã
 
 Thiếu bước nào thì bản mới không có tác dụng, mà giao diện vẫn chạy nên
 không ai biết.
@@ -328,8 +348,12 @@ không ai biết.
 
 Đọc kỹ phần này trước khi hứa với khách.
 
-**Đọc tệp:** PDF, Word, ảnh — chưa đọc được. Drive: thư mục, PDF, ảnh, và
-tệp riêng tư cần OAuth — chưa.
+**Đọc tệp:** PDF, Word, ảnh — chưa đọc được, dù trên máy hay trên Drive.
+Thư mục Drive: dán link vào vẫn chưa liệt kê được tệp bên trong.
+
+Tài liệu Drive **nội bộ** thì đọc được, nhưng phải dựng tài khoản robot
+trước — xem `supabase/DOC-DRIVE-NOI-BO.md`. Chưa dựng thì chỉ đọc được tài
+liệu đã mở "Bất kỳ ai có link".
 
 **Công cụ ngoài:** PageSpeed, Google Search Console — chưa nối. Công cụ
 crawl bản đồ link — chưa dựng. Nên mọi bước đòi bằng chứng từ công cụ đều
