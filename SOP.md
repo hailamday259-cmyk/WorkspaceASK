@@ -254,6 +254,22 @@ xuất, người vẫn bấm duyệt rồi mới ghi.
 
 ---
 
+## 10b. Nhật ký hoạt động
+
+Màn **Chat** ở thanh bên là nhật ký, chia hai tab:
+
+- **Đoạn chat** — từng phiên chat đã lưu, mở ra xem được câu đã hỏi, câu
+  agent trả lời, model nào trả lời, tệp đã gửi kèm (tên và độ dài) và các
+  bước app đã chạy. Lưu ở hai bảng `phien_chat` và `tin_nhan`.
+- **Thay đổi dữ liệu** — vết sửa từng dòng của 10 bảng, từ bảng `nhat_ky`.
+
+Đoạn chat được lưu **kể từ bản 26/12/2026**; những lượt chat trước đó không
+có trong CSDL và không lấy lại được. Nội dung tệp **không** được lưu, chỉ
+lưu tên và độ dài — nội dung là dữ liệu của khách, giữ bản sao thứ hai
+trong nhật ký là rủi ro không cần thiết.
+
+---
+
 ## 11. Đọc tài liệu Google Drive
 
 Hai đường, app tự chọn:

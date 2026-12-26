@@ -493,6 +493,96 @@ export async function layPhienKemDem(gioiHan = 30): Promise<PhienCoDem[]> {
   return (data ?? []) as PhienCoDem[]
 }
 
+/* ---------------------------------------------- Ghi lại đoạn chat
+
+   Hai bảng phien_chat và tin_nhan có từ đầu nhưng CHƯA TỪNG CÓ CHỖ NÀO GHI
+   VÀO. Hậu quả: mọi đoạn chat chỉ sống trong bộ nhớ trình duyệt, F5 là mất
+   sạch; mục "Gần đây" ở thanh bên luôn trống; và nhật ký chỉ hiện được
+   "Sửa việc" từ trigger của bảng viec, không hiện nổi người ta đã hỏi gì
+   hay gửi tệp nào.
+
+   noi_dung là jsonb nên chở được cả câu, tệp đính kèm, skill đã dùng và
+   các bước tiến trình — không phải đổi schema.                            */
+
+/** Một tệp đã gửi kèm trong lượt chat. KHÔNG chứa nội dung tệp, chỉ chứa
+ *  vết: nội dung có thể rất dài và là dữ liệu của khách. */
+export interface TepDaGui {
+  ten: string
+  dai: number
+  /** 'dinh_kem' người tự chọn tệp, 'drive' app đọc từ link dán trong câu. */
+  nguon: 'dinh_kem' | 'drive'
+}
+
+export interface NoiDungTin {
+  chu: string
+  tep?: TepDaGui[]
+  skill?: string[]
+  /** Các bước app đã chạy trong lượt đó, lấy từ khối tiến trình. */
+  buoc?: { ten: string; trangThai: string; ghiChu?: string }[]
+}
+
+/** Mở một phiên chat mới. Trả về id, hoặc null nếu không ghi được. */
+export async function moPhien(nguoiId: string, tieuDe: string): Promise<string | null> {
+  const { data, error } = await db()
+    .from('phien_chat')
+    // Cắt tiêu đề: nó là câu đầu của người dùng, có thể dài cả nghìn chữ.
+    .insert({ nguoi_id: nguoiId, tieu_de: tieuDe.slice(0, 120) })
+    .select('id')
+  // RLS chặn insert thì PostgREST trả 201 với THÂN RỖNG, không có lỗi nào.
+  // Phải soát độ dài, kẻo tưởng đã mở phiên rồi ghi tin nhắn vào hư không.
+  if (error || !data?.length) return null
+  return (data[0] as { id: string }).id
+}
+
+/**
+ * Ghi một lượt vào phiên.
+ *
+ * KHÔNG ném lỗi: mất một dòng nhật ký thì tiếc, nhưng làm hỏng lượt chat
+ * của người ta vì chuyện ghi nhật ký thì tệ hơn nhiều. Trả về true/false
+ * để chỗ gọi biết mà nói ra nếu cần.
+ */
+export async function ghiTinNhan(
+  phienId: string, vai: 'user' | 'assistant', noiDung: NoiDungTin,
+  model?: string | null,
+): Promise<boolean> {
+  const { data, error } = await db().from('tin_nhan')
+    .insert({ phien_id: phienId, vai, noi_dung: noiDung, model: model ?? null })
+    .select('id')
+  return !error && !!data?.length
+}
+
+/** Đẩy sua_luc của phiên lên, để danh sách "Gần đây" xếp đúng thứ tự. */
+export async function chamPhien(phienId: string): Promise<void> {
+  await db().from('phien_chat').update({ sua_luc: new Date().toISOString() }).eq('id', phienId)
+}
+
+export interface TinNhanDay {
+  id: string
+  vai: string
+  noi_dung: NoiDungTin
+  model: string | null
+  tao_luc: string
+}
+
+export interface PhienDay extends PhienChat {
+  tin_nhan: TinNhanDay[]
+}
+
+/** Phiên chat KÈM toàn bộ tin nhắn, cho màn nhật ký. */
+export async function layPhienKemTin(gioiHan = 20): Promise<PhienDay[]> {
+  const { data, error } = await db()
+    .from('phien_chat')
+    .select('*, tin_nhan(id, vai, noi_dung, model, tao_luc)')
+    .order('sua_luc', { ascending: false }).limit(gioiHan)
+  if (error) throw error
+  // PostgREST không đảm bảo thứ tự bảng con, mà đọc hội thoại ngược thứ tự
+  // thì vô nghĩa.
+  return ((data ?? []) as PhienDay[]).map((p) => ({
+    ...p,
+    tin_nhan: [...(p.tin_nhan ?? [])].sort((a, b) => a.tao_luc.localeCompare(b.tao_luc)),
+  }))
+}
+
 export interface DongNhatKy {
   id: number
   bang: string

@@ -11,7 +11,9 @@
  */
 
 import { useAuth } from '../lib/auth'
+import { useState } from 'react'
 import { useNhatKy } from '../hooks/useDuLieu'
+import { DoanChat } from './DoanChat'
 import { cauNhatKy, gomTheoNgay, nhanNgayNhatKy } from '../lib/nhatKy'
 import { Icon } from './generated/seodoUi'
 
@@ -19,6 +21,9 @@ export function NhatKyView() {
   const { toi } = useAuth()
   const { duLieu, dangTai, loi } = useNhatKy(200, toi?.id)
   const homNay = new Date().toISOString().slice(0, 10)
+  // Mặc định mở tab đoạn chat: đó là thứ người ta vào đây để tìm. Vết thay
+  // đổi từng dòng dữ liệu vẫn giữ, nhưng nó là việc của người đi soát.
+  const [tab, setTab] = useState<'chat' | 'du_lieu'>('chat')
 
   return (
     <div className="space-y-4">
@@ -32,20 +37,38 @@ export function NhatKyView() {
         </p>
       </div>
 
-      {loi && (
+      <div className="flex gap-1.5">
+        {([['chat', 'Đoạn chat'], ['du_lieu', 'Thay đổi dữ liệu']] as const).map(([k, n]) => (
+          <button
+            key={k}
+            onClick={() => setTab(k)}
+            className={`rounded-full px-3 py-1.5 text-[12.5px] font-medium transition ${
+              tab === k
+                ? 'bg-ask-600 text-white'
+                : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300'
+            }`}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'chat' && <DoanChat />}
+
+      {tab === 'du_lieu' && loi && (
         <p className="rounded-xl bg-rose-50 px-3 py-2.5 text-[13px] text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
           {loi}
         </p>
       )}
-      {dangTai && <p className="text-[13px] text-zinc-400">Đang tải…</p>}
+      {tab === 'du_lieu' && dangTai && <p className="text-[13px] text-zinc-400">Đang tải…</p>}
 
-      {!dangTai && !loi && (!duLieu || duLieu.length === 0) && (
+      {tab === 'du_lieu' && !dangTai && !loi && (!duLieu || duLieu.length === 0) && (
         <p className="text-[13px] text-zinc-500 dark:text-zinc-400">
           Chưa có hoạt động nào được ghi cho tài khoản này.
         </p>
       )}
 
-      {duLieu && duLieu.length > 0 && gomTheoNgay(duLieu).map(({ ngay, dong }) => (
+      {tab === 'du_lieu' && duLieu && duLieu.length > 0 && gomTheoNgay(duLieu).map(({ ngay, dong }) => (
         <section key={ngay}>
           <p className="mb-1.5 text-[12px] font-medium uppercase tracking-wide text-zinc-400">
             {nhanNgayNhatKy(ngay, homNay)}

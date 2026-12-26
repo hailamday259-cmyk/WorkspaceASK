@@ -86,6 +86,8 @@ export function ChatAgentView(
   // Tiến trình của lượt đang chạy. Mỗi bước là việc THẬT app vừa làm, không
   // phải hoạt ảnh cho đỡ sốt ruột.
   const [buoc, setBuoc] = useState<BuocChat[]>([])
+  // Phiên chat đang ghi. Mở ở lượt đầu, dùng lại cho các lượt sau.
+  const phienRef = useRef<string | null>(null)
   const [dangGhi, setDangGhi] = useState<number | null>(null)
   const [tep, setTep] = useState<TepDinhKem[]>([])
   const [loiTep, setLoiTep] = useState<string[]>([])
@@ -375,6 +377,30 @@ export function ChatAgentView(
         + `${boSheet.join(', ')}. Nếu cần sheet nào, nói rõ tên nó rồi gửi lại tệp.`])
     }
     setDangChay(true)
+
+    // Ghi lượt của NGƯỜI vào CSDL. Trước đây cả đoạn chat chỉ sống trong bộ
+    // nhớ trình duyệt: F5 là mất, và nhật ký không hiện nổi người ta đã hỏi
+    // gì hay gửi tệp nào.
+    //
+    // Bọc try/catch rộng: hỏng chuyện ghi nhật ký thì bỏ qua, KHÔNG được
+    // làm hỏng lượt chat của người ta.
+    const tepDaGui: Q.TepDaGui[] = [
+      ...tep.map((t) => ({ ten: t.ten, dai: t.chu.length, nguon: 'dinh_kem' as const })),
+      ...themTuLink.map((t) => ({ ten: t.ten, dai: t.chu.length, nguon: 'drive' as const })),
+    ]
+    try {
+      if (!phienRef.current && coSupabase) {
+        phienRef.current = await Q.moPhien(toi.id, cau)
+      }
+      if (phienRef.current) {
+        await Q.ghiTinNhan(phienRef.current, 'user', {
+          chu: cau,
+          tep: tepDaGui.length ? tepDaGui : undefined,
+          skill: tenChuan.length ? tenChuan : undefined,
+        })
+      }
+    } catch { /* mất một dòng nhật ký thì thôi */ }
+
     try {
       moBuoc(epMoHinh ? `Hỏi model ${epMoHinh}` : 'Hỏi model hiểu câu')
       const hieu = await hieuCau(cauDayDu, moiTep.length > 0, epMoHinh, epNha)
@@ -417,6 +443,16 @@ export function ChatAgentView(
         ai: 'agent', chu: kq.tomTat, kq, chuanDung: [...dungChuan],
         buoc: ds.map((y) => ({ ...y })),
       }])
+
+      try {
+        if (phienRef.current) {
+          await Q.ghiTinNhan(phienRef.current, 'assistant', {
+            chu: kq.tomTat,
+            buoc: ds.map((y) => ({ ten: y.ten, trangThai: y.trangThai, ghiChu: y.ghiChu })),
+          }, kq.moHinh ?? null)
+          await Q.chamPhien(phienRef.current)
+        }
+      } catch { /* như trên */ }
     } catch (e) {
       dongBuoc('hong', e instanceof Error ? e.message : 'lỗi không rõ')
       setLuot((x) => [
