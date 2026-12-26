@@ -12,7 +12,7 @@ import { daNoiKhach, duAnChuaCoKhach, tenKhachCuaDuAn } from "../../lib/duAnMoi"
 import { HopThemDuAn } from "../ThemDuAn";
 import * as Q from "../../lib/queries";
 import { loiDocDuoc } from "../../lib/loiHam";
-import { demViec, kpiThanhDong, kpiThanhThe, nguoiTrongViec, soNgayTrongThang, viecThanhTask } from "../../lib/ganDuLieu";
+import { demViec, khoangViec, kpiThanhDong, kpiThanhThe, nguoiTrongViec, ngayCuaCot, soNgayTrongThang, thangTrongKhoang, TOI_DA_NGAY, viecThanhTask } from "../../lib/ganDuLieu";
 import type { TaskHinh } from "../../lib/ganDuLieu";
 import type { Agent } from "../../lib/database.types";
 import { ChuaNoi, DangTai, Loi } from "../TrangThai";
@@ -359,8 +359,6 @@ export function PlanView() {
   const now = new Date();
   const NAM = now.getFullYear();
   const THANG = now.getMonth() + 1;
-  const DAYS = soNgayTrongThang(NAM, THANG);
-  const TODAY = now.getDate();
 
   const { demo, toi } = useAuth();
   const rViec = useViec();
@@ -372,17 +370,43 @@ export function PlanView() {
   const rChuan = useChuan();
   const rDuAn = useDuAn();
 
+  // Khoảng vẽ CHẠY THEO CÔNG VIỆC. Đóng cứng tháng hiện tại thì lịch AI
+  // soạn cho tháng sau bị kẹp hết vào ngày cuối tháng này, nhìn như cả lô
+  // cùng hạn một ngày.
+  const khoang = useMemo(
+    () => (demo
+      ? { tu: `${NAM}-${String(THANG).padStart(2, "0")}-01`, soNgay: soNgayTrongThang(NAM, THANG) }
+      : khoangViec(rViec.duLieu ?? [], now)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [demo, rViec.duLieu, NAM, THANG],
+  );
+  const DAYS = khoang.soNgay;
+  const cacThang = useMemo(() => thangTrongKhoang(khoang), [khoang]);
+  // Cột của hôm nay trong khoảng; ngoài khoảng thì không vẽ vạch.
+  const TODAY_COT = useMemo(() => {
+    const m = new Date(khoang.tu + "T00:00:00");
+    const c = Math.round((new Date(NAM, THANG - 1, now.getDate()).getTime() - m.getTime()) / 86400000) + 1;
+    return c >= 1 && c <= DAYS ? c : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [khoang, DAYS, NAM, THANG]);
+
+  const nhanKhoang = cacThang.length === 1
+    ? cacThang[0].nhan.toLowerCase()
+    : `${cacThang[0].nhan.toLowerCase()} → ${cacThang[cacThang.length - 1].nhan.toLowerCase()}`;
+
   const tasks = useMemo(
     () =>
       demo
         ? (TASKS as TaskHinh[])
-        : viecThanhTask(rViec.duLieu ?? [], rNguoi.duLieu ?? [], rDinhMuc.duLieu ?? [], NAM, THANG),
-    [demo, rViec.duLieu, rNguoi.duLieu, rDinhMuc.duLieu, NAM, THANG],
+        : viecThanhTask(rViec.duLieu ?? [], rNguoi.duLieu ?? [], rDinhMuc.duLieu ?? [], khoang),
+    [demo, rViec.duLieu, rNguoi.duLieu, rDinhMuc.duLieu, khoang],
   );
   const theKpi = useMemo(
     () => (demo ? KPIS.map((k) => ({ ...k, chuaCoSo: false })) : kpiThanhThe(rKpi.duLieu?.kpi ?? [], rKpi.duLieu?.thucTe ?? [])),
     [demo, rKpi.duLieu],
   );
+
+  const soNgoai = tasks.filter((t) => t.ngoaiKhoang).length;
 
   const filtered = tasks.filter(
     (t) =>
@@ -404,7 +428,7 @@ export function PlanView() {
     setChon((cu) => (cu.includes(id) ? cu.filter((x) => x !== id) : [...cu, id]));
 
   // Số trên đầu màn tính từ chính danh sách đang hiện, không đóng cứng.
-  const tt = tomTatViec(tasks, TODAY);
+  const tt = tomTatViec(tasks, now.getDate());
   const soDuAn = demo ? ROWS.length : (rDuAn.duLieu ?? []).length;
 
   const loi = rViec.loi ?? rNguoi.loi ?? rDinhMuc.loi ?? rKpi.loi;
@@ -418,7 +442,8 @@ export function PlanView() {
         moTa={
           soDuAn === 0
             ? "Chưa có dự án nào. Thêm dự án ở màn Dự án rồi việc mới hiện ở đây."
-            : `Việc của ${soDuAn} dự án · tháng ${THANG}/${NAM}`
+            // Nói đúng khoảng ĐANG VẼ, vì nó không còn luôn là tháng này.
+            : `Việc của ${soDuAn} dự án · ${nhanKhoang}`
         }
         the={tt.tong === 0 ? [] : [
           { nhan: `${tt.tre} việc trễ`, tone: tt.tre > 0 ? "red" : undefined },
@@ -522,6 +547,14 @@ export function PlanView() {
         ))}
       </div>
 
+      {view === "timeline" && soNgoai > 0 && (
+        <p className="rounded-lg border border-gold-200 bg-gold-50 px-3 py-2 text-[12.5px]
+          text-gold-900 dark:border-gold-900 dark:bg-gold-950/40 dark:text-gold-200">
+          {soNgoai} việc có ngày nằm ngoài khoảng đang vẽ (khoảng tối đa{" "}
+          {TOI_DA_NGAY} ngày) nên thanh của chúng vẽ ở mép. Lọc bớt theo người
+          hoặc trạng thái để xem đúng.
+        </p>
+      )}
       {view === "timeline" && (
         <Card pad={false} className="overflow-x-auto">
           <div className="min-w-[860px]">
@@ -530,15 +563,31 @@ export function PlanView() {
                 Việc · trạng thái
               </div>
               <div className="relative flex-1">
+                {/* Hàng THÁNG ở trên: khoảng vẽ có thể trải qua nhiều tháng,
+                    không có hàng này thì cột "15" của tháng nào cũng như nhau. */}
+                {cacThang.length > 1 && (
+                  <div className="flex border-b border-zinc-100 dark:border-zinc-800">
+                    {cacThang.map((m) => (
+                      <div
+                        key={m.nhan}
+                        style={{ width: `${(m.soNgay / DAYS) * 100}%` }}
+                        className="border-l border-zinc-100 py-1 text-center text-[10.5px] font-medium
+                          text-zinc-500 dark:border-zinc-800"
+                      >
+                        {m.nhan}
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <div className="flex h-full">
-                  {Array.from({ length: DAYS }, (_, i) => i + 1).map((d) => (
+                  {Array.from({ length: DAYS }, (_, i) => i + 1).map((i) => (
                     <div
-                      key={d}
+                      key={i}
                       className={`flex-1 border-l border-zinc-100 py-2.5 text-center text-[10px] tabular-nums dark:border-zinc-800 ${
-                        d === TODAY ? "font-semibold text-ask-600 dark:text-ask-400" : "text-zinc-400"
+                        i === TODAY_COT ? "font-semibold text-ask-600 dark:text-ask-400" : "text-zinc-400"
                       }`}
                     >
-                      {d}
+                      {DAYS > 62 ? (ngayCuaCot(khoang, i) === 1 ? ngayCuaCot(khoang, i) : "") : ngayCuaCot(khoang, i)}
                     </div>
                   ))}
                 </div>
@@ -582,10 +631,12 @@ export function PlanView() {
                               <div key={i} className="flex-1 border-l border-zinc-50 dark:border-zinc-800/60" />
                             ))}
                           </div>
-                          <div
-                            className="absolute top-0 bottom-0 w-px bg-ask-400/70"
-                            style={{ left: `${((TODAY - 0.5) / DAYS) * 100}%` }}
-                          />
+                          {TODAY_COT !== null && (
+                            <div
+                              className="absolute top-0 bottom-0 w-px bg-ask-400/70"
+                              style={{ left: `${((TODAY_COT - 0.5) / DAYS) * 100}%` }}
+                            />
+                          )}
                           <div
                             className={`relative mx-0 h-5 rounded-md ${
                               STATUS_TONE[t.status] === "red"

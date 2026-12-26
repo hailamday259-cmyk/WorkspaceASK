@@ -238,6 +238,15 @@ export interface ViecMoiTuChat {
   gio_tam_tinh?: boolean
   han: Ngay | null
   uu_tien: number
+  /**
+   * Nhóm định mức của việc, để Bảng việc gom theo nhóm.
+   *
+   * Trước đây chỗ này bỏ trống: app TRA được định mức theo tên việc để lấy
+   * giờ, rồi vứt luôn id đi. Hậu quả là mọi việc AI tạo đều rơi vào "Chưa
+   * phân nhóm" — bảng 71 việc thành một danh sách phẳng, dù app đã biết
+   * từng việc thuộc nhóm nào.
+   */
+  dinh_muc_id?: string | null
 }
 
 export interface KetQuaChay {
@@ -362,11 +371,11 @@ export async function chayYDinh(
 
     // Giờ: người dùng nói → định mức theo tên việc → chịu, hỏi lại.
     let gio = y.gio_uoc ?? 0
-    if (!gio) {
-      const dm = khop(y.ten, dsDinhMuc as { id: string; ten: string; ma: string }[],
-        (d) => [d.ten, d.ma])
-      if (dm) gio = Number((dm as unknown as { gio_uoc: number }).gio_uoc)
-    }
+    // Tra định mức DÙ ĐÃ BIẾT GIỜ: người dùng nói giờ không có nghĩa là việc
+    // không thuộc nhóm nào, mà nhóm mới là thứ Bảng việc dùng để gom dòng.
+    const dm = khop(y.ten, dsDinhMuc as { id: string; ten: string; ma: string }[],
+      (d) => [d.ten, d.ma])
+    if (!gio && dm) gio = Number((dm as unknown as { gio_uoc: number }).gio_uoc)
     // Không biết giờ thì TẠM TÍNH, chứ KHÔNG bỏ việc.
     //
     // Bản cũ bỏ hẳn việc rồi đẩy ra một dòng "Chưa biết mất bao nhiêu giờ".
@@ -401,6 +410,7 @@ export async function chayYDinh(
         nguoi_lam_id: nguoi?.id ?? null,
         gio_uoc: gio,
         gio_tam_tinh: tamTinh,
+        dinh_muc_id: dm?.id ?? null,
         han: han[i] ?? null,
         uu_tien: y.uu_tien ?? 3,
       })
@@ -552,6 +562,7 @@ export async function ganVaoLich(
           ?? (v.du_an_ten_moi ? idTheoTen.get(khoaTen(v.du_an_ten_moi)) ?? null : null),
         nguoi_lam_id: v.nguoi_lam_id ?? toiId,
         nguoi_tao_id: toiId,
+        dinh_muc_id: v.dinh_muc_id ?? null,
         gio_uoc: v.gio_uoc,
         han: v.han,
         uu_tien: v.uu_tien,

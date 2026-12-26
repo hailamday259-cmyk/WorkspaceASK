@@ -1,7 +1,8 @@
 import {
   chuanThanhThe, demViec, duAnChamTienDo, duAnThanhBangKpi, duAnThanhDong,
   kpiThanhDong, kpiThanhThe, nguoiTrongViec, nhomTheoMucDat, soNgay,
-  phongTheoNhom, soNgayTrongThang, trungViMucDat, viecThanhTask,
+  khoangViec, ngayCuaCot, phongTheoNhom, soNgayTrongThang, thangTrongKhoang,
+  TOI_DA_NGAY, trungViMucDat, viecThanhTask,
 } from '../ganDuLieu'
 import type { BaiHoc, ChuanSkill, DinhMucViec, DuAn, Kpi, KpiThucTe, Nguoi, Viec } from '../database.types'
 
@@ -31,33 +32,80 @@ bang('tháng 2/2028 nhuận có 29 ngày', soNgayTrongThang(2028, 2), 29)
 bang('tháng 4 có 30 ngày', soNgayTrongThang(2026, 4), 30)
 
 /* ---- việc thành thanh trên dòng thời gian ---- */
+// Khoảng "đúng tháng 12/2026", để các phép kiểm cũ giữ nguyên ý nghĩa.
+const T12 = { tu: '2026-12-01', soNgay: 31 }
 const dm: DinhMucViec[] = [{ id: 'm1', ten: 'Content', gio_chuan: 4, mo_ta: null, tao_luc: '' } as DinhMucViec]
 const ng = [n('n1', 'Chị A'), n('n2', 'Anh B')]
 
-let t = viecThanhTask([v({ bat_dau: '2026-12-05', han: '2026-12-09', nguoi_lam_id: 'n1', dinh_muc_id: 'm1' })], ng, dm, 2026, 12)
+let t = viecThanhTask([v({ bat_dau: '2026-12-05', han: '2026-12-09', nguoi_lam_id: 'n1', dinh_muc_id: 'm1' })], ng, dm, T12)
 bang('ngày bắt đầu và hạn trong tháng', [t[0].start, t[0].end], [5, 9])
 bang('lấy tên người làm', t[0].owner, 'Chị A')
 bang('lấy tên nhóm từ định mức', t[0].group, 'Content')
 
-t = viecThanhTask([v({ nguoi_lam_id: null, dinh_muc_id: null })], ng, dm, 2026, 12)
+t = viecThanhTask([v({ nguoi_lam_id: null, dinh_muc_id: null })], ng, dm, T12)
 bang('chưa giao thì ghi Chưa giao', t[0].owner, 'Chưa giao')
 bang('chưa có định mức thì ghi Chưa phân nhóm', t[0].group, 'Chưa phân nhóm')
 bang('không có ngày nào thì vẽ đúng 1 ô', [t[0].start, t[0].end], [1, 1])
 
-t = viecThanhTask([v({ han: '2026-12-20' })], ng, dm, 2026, 12)
+t = viecThanhTask([v({ han: '2026-12-20' })], ng, dm, T12)
 bang('chỉ có hạn thì start = end = hạn', [t[0].start, t[0].end], [20, 20])
 
-t = viecThanhTask([v({ bat_dau: '2026-11-28', han: '2027-01-04' })], ng, dm, 2026, 12)
-bang('việc vắt qua tháng bị kẹp vào mép', [t[0].start, t[0].end], [1, 31])
+t = viecThanhTask([v({ bat_dau: '2026-11-28', han: '2027-01-04' })], ng, dm, T12)
+bang('việc vắt qua hai đầu khoảng thì phủ cả khoảng', [t[0].start, t[0].end], [1, 31])
+la('và được ĐÁNH DẤU là ngoài khoảng', t[0].ngoaiKhoang === true)
 
-t = viecThanhTask([v({ bat_dau: '2026-12-09', han: '2026-12-05' })], ng, dm, 2026, 12)
+/* ---- khoảng vẽ chạy theo công việc ---- */
+// Đây là cảnh đã cắn thật: hôm nay 26/12/2026, AI soạn lịch cho tháng
+// 1/2027. Bản cũ đóng cứng tháng 12 nên KẸP cả lô vào ngày 31, trông như
+// 71 việc cùng hạn một ngày.
+const homNay = new Date('2026-12-26T00:00:00')
+const lichT1 = [
+  v({ id: 'x1', han: '2027-01-15' }),
+  v({ id: 'x2', han: '2027-01-18' }),
+]
+let k = khoangViec(lichT1, homNay)
+bang('khoảng bắt đầu từ đầu tháng này', k.tu, '2026-12-01')
+bang('và kéo hết tháng có việc xa nhất', k.soNgay, 31 + 31)
+
+t = viecThanhTask(lichT1, ng, dm, k)
+la('việc tháng 1 KHÔNG còn bị kẹp vào ngày cuối tháng 12', t[0].start > 31)
+bang('việc 15/1 rơi đúng cột của nó', t[0].start, 31 + 15)
+bang('việc 18/1 rơi đúng cột của nó', t[1].start, 31 + 18)
+la('và không việc nào bị đánh dấu ngoài khoảng',
+   t.every((x) => !x.ngoaiKhoang))
+la('hai việc KHÁC cột nhau — thứ bản cũ làm hỏng', t[0].start !== t[1].start)
+
+bang('không có việc nào thì vẫn là tháng hiện tại',
+     khoangViec([], homNay), { tu: '2026-12-01', soNgay: 31 })
+
+k = khoangViec([v({ han: '2026-10-09' })], homNay)
+bang('việc ở quá khứ thì khoảng lùi về đầu tháng đó', k.tu, '2026-10-01')
+la('và vẫn phủ tới hết tháng này', k.soNgay >= 31 + 30 + 31)
+
+la('khoảng dài quá bị chặn lại',
+   khoangViec([v({ han: '2030-01-01' })], homNay).soNgay === TOI_DA_NGAY)
+
+/* ---- nhãn tháng và số ngày của từng cột ---- */
+const km = thangTrongKhoang({ tu: '2026-12-01', soNgay: 31 + 31 })
+bang('chia đúng hai tháng', km.map((x) => x.nhan),
+     ['Tháng 12/2026', 'Tháng 1/2027'])
+bang('số ngày mỗi tháng đúng', km.map((x) => x.soNgay), [31, 31])
+bang('một tháng thì chỉ một nhãn',
+     thangTrongKhoang(T12).length, 1)
+
+bang('cột 1 là ngày 1', ngayCuaCot(T12, 1), 1)
+bang('cột 31 là ngày 31', ngayCuaCot(T12, 31), 31)
+bang('cột 32 của khoảng hai tháng là ngày 1 tháng sau',
+     ngayCuaCot({ tu: '2026-12-01', soNgay: 62 }, 32), 1)
+
+t = viecThanhTask([v({ bat_dau: '2026-12-09', han: '2026-12-05' })], ng, dm, T12)
 la('hạn trước ngày bắt đầu thì end không nhỏ hơn start', t[0].end >= t[0].start)
 
-t = viecThanhTask([v({ ma: null as unknown as string, id: 'abcdef1234' })], ng, dm, 2026, 12)
+t = viecThanhTask([v({ ma: null as unknown as string, id: 'abcdef1234' })], ng, dm, T12)
 la('không có mã thì lấy đầu id', t[0].code.length > 0)
 
 t = viecThanhTask(
-  [v({ id: 'a', viec_cha_id: null }), v({ id: 'b', viec_cha_id: 'a' })], ng, dm, 2026, 12)
+  [v({ id: 'a', viec_cha_id: null }), v({ id: 'b', viec_cha_id: 'a' })], ng, dm, T12)
 bang('việc con được đánh dấu sub', [t[0].sub, t[1].sub], [undefined, true])
 
 bang('danh sách người lọc có Mọi người đứng đầu',

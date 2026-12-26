@@ -28,6 +28,8 @@ export interface TaskHinh {
   chuan_ma?: string | null
   /** Ai được giao, theo id — để biết người đang xem có phải người làm không. */
   nguoi_lam_id?: string | null
+  /** Việc có ngày, nhưng ngày ấy nằm ngoài khoảng đang vẽ. */
+  ngoaiKhoang?: boolean
 }
 
 /** Số ngày của tháng chứa `moc` (chuỗi YYYY-MM-DD hoặc Date). */
@@ -35,33 +37,125 @@ export function soNgayTrongThang(nam: number, thang: number): number {
   return new Date(nam, thang, 0).getDate()
 }
 
-function ngayTrongThang(iso: string | null, nam: number, thang: number): number | null {
+/**
+ * Cột của một ngày trong khoảng, đếm từ 1.
+ *
+ * Ngày nằm ngoài khoảng thì KẸP vào mép và báo `ngoai: true`. Kẹp ở đây
+ * đúng, khác với bản cũ: một việc chạy 28/11 → 4/1 thì nó THẬT SỰ phủ hết
+ * tháng 12, nên vẽ kín khoảng là đúng. Cái sai của bản cũ là kẹp một việc
+ * CHỈ CÓ hạn 15/1 vào ngày 31/12 — việc ấy không hề diễn ra trong tháng 12.
+ * Nay khoảng vẽ đã chạy theo công việc nên chuyện đó chỉ còn xảy ra khi
+ * khoảng bị chặn bởi TOI_DA_NGAY, và lúc ấy cờ `ngoai` để màn hình nói ra.
+ */
+function cotCuaNgay(
+  iso: string | null, tu: string, soNgay: number,
+): { cot: number; ngoai: boolean } | null {
   if (!iso) return null
   const d = new Date(iso + 'T00:00:00')
-  if (Number.isNaN(d.getTime())) return null
-  if (d.getFullYear() !== nam || d.getMonth() + 1 !== thang) {
-    // Việc nằm ngoài tháng đang xem: kẹp vào mép để thanh vẫn vẽ được, thay vì
-    // biến mất không lời giải thích.
-    const truoc = d.getFullYear() < nam || (d.getFullYear() === nam && d.getMonth() + 1 < thang)
-    return truoc ? 1 : soNgayTrongThang(nam, thang)
+  const m = new Date(tu + 'T00:00:00')
+  if (Number.isNaN(d.getTime()) || Number.isNaN(m.getTime())) return null
+  const c = Math.round((d.getTime() - m.getTime()) / 86_400_000) + 1
+  if (c < 1) return { cot: 1, ngoai: true }
+  if (c > soNgay) return { cot: soNgay, ngoai: true }
+  return { cot: c, ngoai: false }
+}
+
+/** Cộng `n` ngày vào một ngày ISO. */
+function themNgay(iso: string, n: number): string {
+  const d = new Date(iso + 'T00:00:00')
+  d.setDate(d.getDate() + n)
+  return d.toISOString().slice(0, 10)
+}
+
+export interface KhoangXem {
+  /** Ngày đầu khoảng, dạng YYYY-MM-DD. */
+  tu: string
+  /** Số cột ngày. */
+  soNgay: number
+}
+
+/** Trần số ngày vẽ được. Quá dài thì mỗi ngày mỏng tới mức không đọc nổi. */
+export const TOI_DA_NGAY = 186
+
+/**
+ * Khoảng thời gian mà bảng việc nên vẽ: CHẠY THEO CÔNG VIỆC, không theo
+ * tháng của đồng hồ.
+ *
+ * Vì sao phải đổi: bản cũ đóng cứng đúng tháng hiện tại, và việc nằm ngoài
+ * tháng bị KẸP VÀO MÉP cho "khỏi biến mất". Nhưng kẹp vào mép thì bảng nói
+ * sai: AI soạn lịch tháng 1/2027, bảng tháng 12/2026 vẽ tất cả thành một
+ * cụm xám ở ngày 31 — trông như cả 71 việc cùng hạn một ngày. Không vẽ còn
+ * đỡ hơn vẽ sai.
+ *
+ * Luôn phủ cả tháng hiện tại, để vạch "hôm nay" có chỗ đứng kể cả khi mọi
+ * việc đều ở tương lai.
+ */
+export function khoangViec(ds: Viec[], homNay: Date): KhoangXem {
+  const moc: string[] = []
+  for (const v of ds) {
+    if (v.bat_dau) moc.push(v.bat_dau)
+    if (v.han) moc.push(v.han)
   }
-  return d.getDate()
+  const nam = homNay.getFullYear()
+  const thang = homNay.getMonth() + 1
+  const dauThang = `${nam}-${String(thang).padStart(2, '0')}-01`
+  const cuoiThang = `${nam}-${String(thang).padStart(2, '0')}-${soNgayTrongThang(nam, thang)}`
+  moc.push(dauThang, cuoiThang)
+
+  const hopLe = moc.filter((x) => !Number.isNaN(new Date(x + 'T00:00:00').getTime())).sort()
+  const dau = hopLe[0]
+  const cuoi = hopLe[hopLe.length - 1]
+
+  // Mở rộng ra đầu và cuối THÁNG, để hàng tiêu đề đọc ra tháng chứ không
+  // phải một khoảng lẻ bắt đầu từ ngày 7.
+  const d0 = new Date(dau + 'T00:00:00')
+  const tu = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-01`
+  const d1 = new Date(cuoi + 'T00:00:00')
+  const het = soNgayTrongThang(d1.getFullYear(), d1.getMonth() + 1)
+  const den = `${d1.getFullYear()}-${String(d1.getMonth() + 1).padStart(2, '0')}-${het}`
+
+  const soNgay = Math.round(
+    (new Date(den + 'T00:00:00').getTime() - new Date(tu + 'T00:00:00').getTime()) / 86_400_000,
+  ) + 1
+  return { tu, soNgay: Math.min(TOI_DA_NGAY, Math.max(1, soNgay)) }
+}
+
+/** Nhãn từng tháng trong khoảng, để vẽ hàng tiêu đề gộp theo tháng. */
+export function thangTrongKhoang(k: KhoangXem): { nhan: string; soNgay: number }[] {
+  const ra: { nhan: string; soNgay: number }[] = []
+  for (let i = 0; i < k.soNgay; i++) {
+    const d = new Date(themNgay(k.tu, i) + 'T00:00:00')
+    const nhan = `Tháng ${d.getMonth() + 1}/${d.getFullYear()}`
+    const cuoi = ra[ra.length - 1]
+    if (cuoi && cuoi.nhan === nhan) cuoi.soNgay++
+    else ra.push({ nhan, soNgay: 1 })
+  }
+  return ra
+}
+
+/** Số ngày trong tháng của cột thứ `i` (đếm từ 1) — để vẽ nhãn ngày. */
+export function ngayCuaCot(k: KhoangXem, i: number): number {
+  return new Date(themNgay(k.tu, i - 1) + 'T00:00:00').getDate()
 }
 
 export function viecThanhTask(
-  ds: Viec[], nguoi: Nguoi[], dinhMuc: DinhMucViec[], nam: number, thang: number,
+  ds: Viec[], nguoi: Nguoi[], dinhMuc: DinhMucViec[], k: KhoangXem,
 ): TaskHinh[] {
   const tenNguoi = new Map(nguoi.map((n) => [n.id, n.ho_ten]))
   const tenNhom = new Map(dinhMuc.map((d) => [d.id, d.ten]))
-  const hetThang = soNgayTrongThang(nam, thang)
 
   return ds.map((v) => {
-    const bd = ngayTrongThang(v.bat_dau, nam, thang)
-    const han = ngayTrongThang(v.han, nam, thang)
-    // Chưa có ngày nào thì vẽ đúng một ô ở ngày 1 — không kéo dài cả tháng để
-    // khỏi trông như một việc dài ngày.
+    const cbd = cotCuaNgay(v.bat_dau, k.tu, k.soNgay)
+    const chan = cotCuaNgay(v.han, k.tu, k.soNgay)
+    const bd = cbd?.cot ?? null
+    const han = chan?.cot ?? null
+    // Chưa có ngày nào thì vẽ đúng một ô ở cột 1 — không kéo dài cả khoảng
+    // để khỏi trông như một việc dài ngày.
     const start = bd ?? han ?? 1
-    const end = Math.min(hetThang, Math.max(start, han ?? bd ?? start))
+    const end = Math.min(k.soNgay, Math.max(start, han ?? bd ?? start))
+    // Có ngày mà ngày ấy nằm NGOÀI khoảng vẽ: đánh dấu, để màn hình nói ra
+    // thay vì lặng lẽ vẽ sai chỗ.
+    const ngoaiKhoang = !!cbd?.ngoai || !!chan?.ngoai
     return {
       code: v.ma ?? v.id.slice(0, 8),
       name: v.ten,
@@ -69,17 +163,16 @@ export function viecThanhTask(
       owner: (v.nguoi_lam_id && tenNguoi.get(v.nguoi_lam_id)) || 'Chưa giao',
       start, end,
       status: v.trang_thai,
-      // Việc con = việc có cha. Bản trước em dựng một Set id các việc CÓ cha
-      // rồi hỏi ngược, nên không việc nào được đánh dấu con.
+      // Việc con = việc có cha.
       sub: v.viec_cha_id ? true : undefined,
       id: v.id,
       chuan_ma: v.chuan_ma,
       nguoi_lam_id: v.nguoi_lam_id,
+      ngoaiKhoang: ngoaiKhoang || undefined,
     }
   })
 }
 
-/** Danh sách người để lọc, lấy từ chính các việc đang hiện. */
 export function nguoiTrongViec(ds: TaskHinh[]): string[] {
   return ['Mọi người', ...Array.from(new Set(ds.map((t) => t.owner))).sort()]
 }
