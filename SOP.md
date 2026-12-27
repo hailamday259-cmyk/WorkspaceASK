@@ -270,6 +270,27 @@ trong nhật ký là rủi ro không cần thiết.
 
 ---
 
+## 10c. Dọn việc (xoá hàng loạt)
+
+Màn **Dọn việc** ở thanh bên xoá việc theo hai lối:
+
+- **Theo thời gian & dự án** — chọn dự án (hoặc tất cả / việc chưa gắn dự án),
+  chọn lọc theo hạn, ngày bắt đầu hay lúc tạo, rồi khoảng ngày. Lọc thêm được
+  "chỉ việc do AI tạo". Mặc định **giữ lại việc đã xong**, vì xoá việc xong là
+  xoá lịch sử.
+- **Theo cụm AI soạn** — mỗi cụm là một lượt AI soạn lịch, nhận ra bằng mốc
+  `tao_luc` (một lần ghi là một giao dịch nên mọi dòng cùng mốc).
+
+Luôn phải **Xem trước danh sách** rồi mới có nút xoá. Phần xem trước nêu riêng
+**việc con bị xoá lây**: `viec.viec_cha_id` là `on delete cascade`, nên xoá
+việc cha thì việc con biến mất theo, kể cả việc con nằm ngoài khoảng ngày.
+
+Chỉ **quản trị và quản lý** xoá được, và chỉ trong dự án mình quản lý. RLS
+không báo lỗi khi chặn xoá — nó xoá 0 dòng và trả về thành công — nên màn này
+đếm lại số dòng thật xoá được và nói rõ nếu xoá hụt.
+
+---
+
 ## 11. Đọc tài liệu Google Drive
 
 Hai đường, app tự chọn:

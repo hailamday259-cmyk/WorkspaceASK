@@ -493,6 +493,169 @@ export async function layPhienKemDem(gioiHan = 30): Promise<PhienCoDem[]> {
   return (data ?? []) as PhienCoDem[]
 }
 
+/* ------------------------------------------------------- Dọn việc
+
+   Xoá việc theo khoảng thời gian và theo dự án. Trước đây app KHÔNG có
+   đường nào xoá việc: một lượt AI soạn nhầm 70 việc thì chỉ còn cách vào
+   thẳng Supabase.
+
+   Ba điều đã đo trên Postgres thật, và quyết định cách viết ở đây:
+
+   1. viec.viec_cha_id là "on delete cascade". Xoá việc cha thì việc con
+      BIẾN MẤT THEO, kể cả việc con nằm ngoài khoảng ngày đang chọn. Nên
+      phần xem trước phải tìm và nêu riêng đám con bị xoá lây.
+   2. RLS KHÔNG báo lỗi khi chặn xoá — dòng chỉ vô hình, câu lệnh xoá 0
+      dòng và trả về thành công. Nên phải đếm lại số dòng thật xoá được,
+      chứ "không có lỗi" không có nghĩa là đã xoá.
+   3. Một lần INSERT nhiều việc thì mọi dòng mang CÙNG MỘT tao_luc (now()
+      là mốc đầu giao dịch). Nhờ vậy một "cụm" = một lượt AI soạn lịch,
+      nhận ra được chính xác, không phải đoán theo phút.                   */
+
+/** Phạm vi dự án: tất cả, việc chưa gắn dự án, hoặc một dự án cụ thể. */
+export type PhamViDuAn = 'tat_ca' | 'khong_du_an' | (string & {})
+
+export interface LocDonViec {
+  duAn: PhamViDuAn
+  /** Lọc theo hạn, theo ngày bắt đầu, hay theo lúc việc được tạo. */
+  truong: 'han' | 'bat_dau' | 'tao_luc'
+  tu?: string | null
+  den?: string | null
+  /** Chỉ lấy việc do AI tạo. */
+  chiAgent?: boolean
+  /** Giữ lại việc đã xong — mặc định BẬT, vì xoá việc xong là xoá lịch sử. */
+  giuViecXong?: boolean
+}
+
+export interface ViecSeXoa {
+  id: string
+  ten: string
+  du_an_id: string | null
+  han: string | null
+  bat_dau: string | null
+  trang_thai: string
+  tu_agent: boolean
+  tao_luc: string
+  viec_cha_id: string | null
+}
+
+export interface XemTruocXoa {
+  /** Việc khớp bộ lọc. */
+  viec: ViecSeXoa[]
+  /** Việc con NGOÀI bộ lọc nhưng sẽ bị xoá lây theo việc cha. */
+  conLay: ViecSeXoa[]
+}
+
+const COT_XOA = 'id,ten,du_an_id,han,bat_dau,trang_thai,tu_agent,tao_luc,viec_cha_id'
+
+/** Cộng một ngày, để chặn trên của khoảng timestamptz là "< ngày sau". */
+function ngaySau(iso: string): string {
+  const t = new Date(iso + 'T00:00:00Z')
+  t.setUTCDate(t.getUTCDate() + 1)
+  return t.toISOString().slice(0, 10)
+}
+
+/** Liệt kê việc sẽ bị xoá, KÈM đám con bị xoá lây. Không xoá gì cả. */
+export async function xemTruocXoa(loc: LocDonViec): Promise<XemTruocXoa> {
+  let q = db().from('viec').select(COT_XOA)
+  if (loc.duAn === 'khong_du_an') q = q.is('du_an_id', null)
+  else if (loc.duAn !== 'tat_ca') q = q.eq('du_an_id', loc.duAn)
+  if (loc.chiAgent) q = q.eq('tu_agent', true)
+  if (loc.giuViecXong !== false) q = q.neq('trang_thai', 'xong')
+  if (loc.tu) q = q.gte(loc.truong, loc.tu)
+  if (loc.den) {
+    // tao_luc là timestamptz: "<= ngày" sẽ bỏ sót mọi việc tạo trong ngày
+    // đó sau 00:00. Phải chặn bằng "< ngày hôm sau".
+    q = loc.truong === 'tao_luc' ? q.lt(loc.truong, ngaySau(loc.den)) : q.lte(loc.truong, loc.den)
+  }
+  const { data, error } = await q.order('han', { ascending: true, nullsFirst: false })
+  if (error) throw error
+  const viec = (data ?? []) as ViecSeXoa[]
+
+  // Tìm con bị xoá lây, theo từng lớp: con của con cũng mất.
+  const trong = new Set(viec.map((v) => v.id))
+  const conLay: ViecSeXoa[] = []
+  let lop = viec.map((v) => v.id)
+  for (let vong = 0; vong < 10 && lop.length; vong++) {
+    const con: ViecSeXoa[] = []
+    for (const me of chiaMe(lop, 100)) {
+      const { data: d, error: e } = await db().from('viec').select(COT_XOA).in('viec_cha_id', me)
+      if (e) throw e
+      con.push(...((d ?? []) as ViecSeXoa[]))
+    }
+    const moi = con.filter((c) => !trong.has(c.id))
+    if (!moi.length) break
+    for (const c of moi) trong.add(c.id)
+    conLay.push(...moi)
+    lop = moi.map((c) => c.id)
+  }
+  return { viec, conLay }
+}
+
+export interface KetQuaXoa {
+  /** Số dòng CSDL thật sự xoá, đếm lại từ kết quả trả về. */
+  daXoa: number
+  /** Số việc đã yêu cầu xoá. */
+  yeuCau: number
+}
+
+/**
+ * Xoá đúng những việc có id trong danh sách.
+ *
+ * Nhận id chứ không nhận bộ lọc: người dùng duyệt danh sách nào thì xoá
+ * đúng danh sách đó. Chạy lại bộ lọc lúc xoá thì giữa hai thời điểm có thể
+ * thêm việc mới lọt vào, và họ sẽ xoá thứ chưa từng nhìn thấy.
+ */
+export async function xoaViec(ids: string[]): Promise<KetQuaXoa> {
+  let daXoa = 0
+  // Chia mẻ: danh sách id đi trong URL, vài trăm id là vượt giới hạn độ dài.
+  for (const me of chiaMe(ids, 100)) {
+    const { data, error } = await db().from('viec').delete().in('id', me).select('id')
+    if (error) throw error
+    daXoa += (data ?? []).length
+  }
+  return { daXoa, yeuCau: ids.length }
+}
+
+function chiaMe<T>(ds: T[], co: number): T[][] {
+  const ra: T[][] = []
+  for (let i = 0; i < ds.length; i += co) ra.push(ds.slice(i, i + co))
+  return ra
+}
+
+export interface CumAgent {
+  /** Mốc tạo, dùng làm khoá của cụm. */
+  tao_luc: string
+  soViec: number
+  duAnIds: (string | null)[]
+  tenMau: string[]
+  ids: string[]
+}
+
+/**
+ * Gom việc do AI tạo thành từng CỤM — mỗi cụm là một lượt soạn lịch.
+ *
+ * Gom theo tao_luc nguyên vẹn, vì một lần ghi là một giao dịch và mọi dòng
+ * trong đó mang đúng cùng một mốc.
+ */
+export async function layCumAgent(gioiHan = 40): Promise<CumAgent[]> {
+  const { data, error } = await db().from('viec').select(COT_XOA)
+    .eq('tu_agent', true).order('tao_luc', { ascending: false })
+  if (error) throw error
+  const theoMoc = new Map<string, ViecSeXoa[]>()
+  for (const v of (data ?? []) as ViecSeXoa[]) {
+    const c = theoMoc.get(v.tao_luc)
+    if (c) c.push(v)
+    else theoMoc.set(v.tao_luc, [v])
+  }
+  return [...theoMoc.entries()].slice(0, gioiHan).map(([tao_luc, ds]) => ({
+    tao_luc,
+    soViec: ds.length,
+    duAnIds: [...new Set(ds.map((v) => v.du_an_id))],
+    tenMau: ds.slice(0, 3).map((v) => v.ten),
+    ids: ds.map((v) => v.id),
+  }))
+}
+
 /* ---------------------------------------------- Ghi lại đoạn chat
 
    Hai bảng phien_chat và tin_nhan có từ đầu nhưng CHƯA TỪNG CÓ CHỖ NÀO GHI
