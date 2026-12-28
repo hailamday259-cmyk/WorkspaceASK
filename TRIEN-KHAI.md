@@ -162,6 +162,28 @@ dir supabase\functions\agent\index.ts
 Thấy rồi thì chạy ba lệnh ở mục 2b. **Những lần sau** chỉ cần `cd` về thư mục
 này rồi `git pull`, không clone lại.
 
+### Địa chỉ link trong thư: Site URL và Redirect URLs
+
+Làm bước này **trước khi mời ai**. Bỏ qua thì link trong thư mời dẫn về
+`http://localhost:3000` — địa chỉ mặc định của Supabase, không phải app —
+và người nhận thấy "This site can't be reached".
+
+Vào https://supabase.com/dashboard → dự án → **Authentication → URL
+Configuration**, rồi khai hai ô:
+
+| Ô | Điền gì |
+|---|---|
+| **Site URL** | Địa chỉ app đang chạy, ví dụ `https://<tên>.workers.dev`. Đây là nơi Supabase đẩy về khi lời mời không kèm địa chỉ riêng |
+| **Redirect URLs** | Thêm chính địa chỉ đó. Supabase chỉ chấp nhận địa chỉ nằm trong danh sách này; không khớp thì nó lẳng lặng quay về Site URL |
+
+Mời từ **Supabase Dashboard → Invite** thì luôn về Site URL, vì màn đó
+không gửi kèm địa chỉ nào. Mời từ trang *Người dùng & phân quyền* trong
+app thì hàm `moi-nguoi` gửi kèm địa chỉ của chính app — nhưng vẫn phải có
+trong Redirect URLs mới được dùng.
+
+Đang kẹt một thư mời đã gửi? Không cần mời lại: chép nguyên mẩu băm sau
+dấu `#` rồi dán sau địa chỉ app thật. Mã trong đó sống khoảng một giờ.
+
 ### Từ số 0 bằng Git Bash
 
 Git Bash đi kèm bộ cài Git cho Windows. Mở bằng cách bấm chuột phải trong
