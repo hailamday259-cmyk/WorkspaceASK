@@ -11,6 +11,7 @@ import { duongDan } from "../../lib/diaChi";
 import { daNoiKhach, duAnChuaCoKhach, tenKhachCuaDuAn } from "../../lib/duAnMoi";
 import { HopThemDuAn } from "../ThemDuAn";
 import * as Q from "../../lib/queries";
+import { HopXoa, type DongHauQua } from "../HopXoa";
 import { loiDocDuoc } from "../../lib/loiHam";
 import { demViec, khoangViec, kpiThanhDong, kpiThanhThe, nguoiTrongViec, ngayCuaCot, soNgayTrongThang, thangTrongKhoang, TOI_DA_NGAY, viecThanhTask } from "../../lib/ganDuLieu";
 import type { TaskHinh } from "../../lib/ganDuLieu";
@@ -74,6 +75,35 @@ export function ProjectListView({ go }: { go: Go }) {
   const { laQuanTri } = quyen(toi?.vai_tro);
   const [moThem, setMoThem] = useState(false);
   const [loiGan, setLoiGan] = useState<string | null>(null);
+  // Dự án đang hỏi xoá, kèm số liệu đã đếm. Chỉ mở hộp khi ĐÃ đếm xong:
+  // không bao giờ hỏi "xoá nhé?" trước khi biết mình xoá mất những gì.
+  const [hoiXoa, setHoiXoa] = useState<
+    { id: string; ten: string; hauQua: DongHauQua[] } | null>(null);
+  const [dangXoaDA, setDangXoaDA] = useState(false);
+  const [loiXoa, setLoiXoa] = useState("");
+
+  const moHoiXoa = async (id: string, ten: string) => {
+    setLoiXoa("");
+    try {
+      const t = await Q.xemTruocXoaDuAn(id);
+      setHoiXoa({ id, ten, hauQua: [
+        { nhan: "việc bị xoá theo", so: t.viec, mat: true },
+        { nhan: "chỉ tiêu KPI bị xoá theo", so: t.kpi, mat: true },
+        { nhan: "đoạn chat bị xoá theo", so: t.phienChat, mat: true },
+        { nhan: "câu hồ sơ dự án bị xoá theo", so: t.hoSo, mat: true },
+        { nhan: "agent gắn dự án bị gỡ", so: t.agent, mat: true },
+        { nhan: "người trong dự án bị gỡ khỏi dự án", so: t.thanhVien, mat: false },
+      ] });
+    } catch (e) { setLoiGan(loiDocDuoc(e, "đếm dữ liệu của dự án")); }
+  };
+
+  const xacNhanXoa = async () => {
+    if (!hoiXoa) return;
+    setDangXoaDA(true); setLoiXoa("");
+    try { await Q.xoaDuAn(hoiXoa.id); setHoiXoa(null); taiLai(); }
+    catch (e) { setLoiXoa(loiDocDuoc(e, "xoá dự án")); }
+    finally { setDangXoaDA(false); }
+  };
   // Màn Khách hàng bấm "Mở" thì sang đây kèm ?khach=<id>.
   const locKhachId = useThamSoHash("khach");
   const dsKhach = rKhach.duLieu ?? [];
@@ -244,6 +274,14 @@ export function ProjectListView({ go }: { go: Go }) {
         </div>
       )}
 
+      {hoiXoa && (
+        <HopXoa
+          ten={hoiXoa.ten} loai="dự án" hauQua={hoiXoa.hauQua} goTen
+          dangXoa={dangXoaDA} loi={loiXoa}
+          onXoa={() => void xacNhanXoa()} onDong={() => setHoiXoa(null)}
+        />
+      )}
+
       <Card pad={false} className="overflow-x-auto">
         {dangTai && (
           <div className="px-5">
@@ -311,12 +349,25 @@ export function ProjectListView({ go }: { go: Go }) {
                 </Td>
                 <Td className="tabular-nums text-zinc-600 dark:text-zinc-300">{r.report}</Td>
                 <Td>
-                  <button
-                    onClick={() => go("ke-hoach")}
-                    className="rounded-lg border border-zinc-200 px-2.5 py-1 text-[12px] font-medium text-zinc-600 transition hover:border-ask-300 hover:text-ask-700 dark:border-zinc-700 dark:text-zinc-300"
-                  >
-                    Mở
-                  </button>
+                  <div className="flex gap-1.5">
+                    <button
+                      onClick={() => go("ke-hoach")}
+                      className="rounded-lg border border-zinc-200 px-2.5 py-1 text-[12px] font-medium text-zinc-600 transition hover:border-ask-300 hover:text-ask-700 dark:border-zinc-700 dark:text-zinc-300"
+                    >
+                      Mở
+                    </button>
+                    {/* Chỉ quản trị thấy nút này. RLS cũng chặn sẵn, nhưng để
+                        nút hiện rồi báo lỗi thì người ta tưởng app hỏng. */}
+                    {!demo && laQuanTri && (
+                      <button
+                        onClick={() => void moHoiXoa(r.id, r.name)}
+                        aria-label={`Xoá dự án ${r.name}`}
+                        className="rounded-lg border border-zinc-200 px-2.5 py-1 text-[12px] font-medium text-zinc-500 transition hover:border-rose-300 hover:text-rose-700 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-rose-500/50 dark:hover:text-rose-300"
+                      >
+                        Xoá
+                      </button>
+                    )}
+                  </div>
                 </Td>
               </tr>
             ))}

@@ -493,6 +493,78 @@ export async function layPhienKemDem(gioiHan = 30): Promise<PhienCoDem[]> {
   return (data ?? []) as PhienCoDem[]
 }
 
+/* -------------------------------------- Xoá dự án và xoá khách hàng
+
+   Chỉ quản trị. RLS đã chặn sẵn từ migration 0002 (du_an_xoa) và 0009
+   (khach_xoa), cả hai dùng la_quan_tri() — đã dựng lại trên Postgres thật:
+   tài khoản quản lý xoá cả bảng chỉ ra "DELETE 0", KHÔNG lỗi nào. Nên ở
+   đây vẫn phải đếm lại số dòng thật xoá được, và màn vẫn phải tự giấu nút
+   với người không phải quản trị.
+
+   Hai lệnh xoá này khác hẳn nhau về sức tàn phá, nên hai hàm xem trước
+   riêng chứ không gộp:
+
+   - Xoá DỰ ÁN kéo theo 6 bảng, tất cả đều "on delete cascade": viec, kpi,
+     phien_chat, ho_so_du_an, agent_du_an, thanh_vien_du_an. Nghĩa là mất
+     luôn toàn bộ việc, KPI và đoạn chat của dự án đó.
+   - Xoá KHÁCH HÀNG thì nhẹ hơn nhiều: du_an.khach_hang_id là "on delete
+     set null", nên dự án KHÔNG mất, chỉ rơi mất liên kết khách. Nói rõ
+     điều này, kẻo người ta tưởng xoá khách là xoá sạch dự án của khách. */
+
+export interface SucTanPhaDuAn {
+  viec: number
+  kpi: number
+  phienChat: number
+  hoSo: number
+  agent: number
+  thanhVien: number
+}
+
+async function dem(bang: string, cot: string, giaTri: string): Promise<number> {
+  const { count, error } = await db().from(bang)
+    .select('*', { count: 'exact', head: true }).eq(cot, giaTri)
+  if (error) throw error
+  return count ?? 0
+}
+
+/** Đếm những gì sẽ mất theo dự án. Không xoá gì cả. */
+export async function xemTruocXoaDuAn(duAnId: string): Promise<SucTanPhaDuAn> {
+  const [viec, kpi, phienChat, hoSo, agent, thanhVien] = await Promise.all([
+    dem('viec', 'du_an_id', duAnId),
+    dem('kpi', 'du_an_id', duAnId),
+    dem('phien_chat', 'du_an_id', duAnId),
+    dem('ho_so_du_an', 'du_an_id', duAnId),
+    dem('agent_du_an', 'du_an_id', duAnId),
+    dem('thanh_vien_du_an', 'du_an_id', duAnId),
+  ])
+  return { viec, kpi, phienChat, hoSo, agent, thanhVien }
+}
+
+/** Số dự án sẽ rơi mất liên kết khi xoá khách. Dự án KHÔNG bị xoá. */
+export async function xemTruocXoaKhach(khachId: string): Promise<{ duAn: number }> {
+  return { duAn: await dem('du_an', 'khach_hang_id', khachId) }
+}
+
+/** Xoá một dự án. Ném lỗi nếu CSDL từ chối (xoá 0 dòng mà không báo lỗi). */
+export async function xoaDuAn(id: string): Promise<void> {
+  const { data, error } = await db().from('du_an').delete().eq('id', id).select('id')
+  if (error) throw error
+  if (!(data ?? []).length) {
+    throw new Error('Cơ sở dữ liệu từ chối xoá dự án này. Chỉ tài khoản quản trị '
+      + 'mới xoá được dự án.')
+  }
+}
+
+/** Xoá một khách hàng. Dự án của khách KHÔNG bị xoá, chỉ mất liên kết. */
+export async function xoaKhach(id: string): Promise<void> {
+  const { data, error } = await db().from('khach_hang').delete().eq('id', id).select('id')
+  if (error) throw error
+  if (!(data ?? []).length) {
+    throw new Error('Cơ sở dữ liệu từ chối xoá khách này. Chỉ tài khoản quản trị '
+      + 'mới xoá được khách hàng.')
+  }
+}
+
 /* ------------------------------------------------------- Dọn việc
 
    Xoá việc theo khoảng thời gian và theo dự án. Trước đây app KHÔNG có

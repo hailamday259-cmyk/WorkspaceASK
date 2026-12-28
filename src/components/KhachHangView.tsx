@@ -8,6 +8,7 @@ import {
   useDuAn, useHoSoTatCa, useKhachHang, useMucHoSo, useNguoi,
 } from "../hooks/useDuLieu";
 import * as Q from "../lib/queries";
+import { HopXoa, type DongHauQua } from "./HopXoa";
 import {
   locKhach, NHAN_TRANG_THAI_KHACH, nhanDangCo, raCsv, thongKeKhach, tienDoLaBan,
 } from "../lib/khachHang";
@@ -190,6 +191,33 @@ export function KhachHangView() {
   const tk = thongKeKhach(ds, dsDuAn);
   const soMuc = (rMuc.duLieu ?? []).length;
 
+  // Khách đang hỏi xoá. Chỉ mở hộp khi ĐÃ đếm xong số dự án bị ảnh hưởng.
+  const [hoiXoa, setHoiXoa] = useState<
+    { id: string; ten: string; hauQua: DongHauQua[] } | null>(null);
+  const [dangXoa, setDangXoa] = useState(false);
+  const [loiXoa, setLoiXoa] = useState("");
+
+  const moHoiXoa = async (k: KhachHang) => {
+    setLoiXoa("");
+    try {
+      const t = await Q.xemTruocXoaKhach(k.id);
+      setHoiXoa({ id: k.id, ten: k.ten, hauQua: [
+        // du_an.khach_hang_id là "on delete set null": dự án KHÔNG mất.
+        // Nói thẳng ra, kẻo tưởng xoá khách là xoá sạch dự án của khách.
+        { nhan: "dự án rơi mất liên kết khách (KHÔNG bị xoá)", so: t.duAn, mat: false },
+        { nhan: "việc, KPI, đoạn chat bị xoá", so: 0, mat: true },
+      ] });
+    } catch (e) { setLoiDuyet(loiDocDuoc(e, `đếm dự án của khách “${k.ten}”`)); }
+  };
+
+  const xacNhanXoa = async () => {
+    if (!hoiXoa) return;
+    setDangXoa(true); setLoiXoa("");
+    try { await Q.xoaKhach(hoiXoa.id); setHoiXoa(null); rKhach.taiLai(); rDuAn.taiLai(); }
+    catch (e) { setLoiXoa(loiDocDuoc(e, "xoá khách hàng")); }
+    finally { setDangXoa(false); }
+  };
+
   const duyet = async (k: KhachHang, tt: TrangThaiKhach) => {
     setLoiDuyet(null);
     try {
@@ -371,6 +399,15 @@ export function KhachHangView() {
                           className="rounded-lg border border-zinc-300 px-2 py-0.5 text-[12px] text-zinc-600 hover:bg-zinc-50 disabled:opacity-40 dark:border-zinc-600 dark:text-zinc-300">
                           Mở
                         </button>
+                        {/* Chỉ quản trị. RLS (khach_xoa) cũng chặn sẵn, nhưng
+                            để nút hiện rồi báo lỗi thì tưởng app hỏng. */}
+                        {q.laQuanTri && (
+                          <button type="button" onClick={() => void moHoiXoa(k)}
+                            aria-label={`Xoá khách ${k.ten}`}
+                            className="ml-1.5 rounded-lg border border-zinc-300 px-2 py-0.5 text-[12px] text-zinc-500 hover:border-rose-300 hover:text-rose-700 dark:border-zinc-600 dark:text-zinc-400 dark:hover:border-rose-500/50 dark:hover:text-rose-300">
+                            Xoá
+                          </button>
+                        )}
                       </Td>
                     </tr>
                   );
@@ -387,6 +424,14 @@ export function KhachHangView() {
         gần nhất</b>. Cơ sở dữ liệu chưa có chỗ nào chứa số hợp đồng theo khách
         hay mốc giai đoạn, nên em để trống còn hơn hiện số không có thật.
       </p>
+
+      {hoiXoa && (
+        <HopXoa
+          ten={hoiXoa.ten} loai="khách hàng" hauQua={hoiXoa.hauQua}
+          dangXoa={dangXoa} loi={loiXoa}
+          onXoa={() => void xacNhanXoa()} onDong={() => setHoiXoa(null)}
+        />
+      )}
 
       {moHop && (
         <HopThemKhach tuDuyet={q.duyetDuoc} toiId={toi?.id ?? null}

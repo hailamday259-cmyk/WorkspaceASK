@@ -291,6 +291,24 @@ không báo lỗi khi chặn xoá — nó xoá 0 dòng và trả về thành cô
 
 ---
 
+## 10d. Xoá dự án và xoá khách hàng
+
+Nút **Xoá** nằm ngay trên từng dòng của màn **Danh sách dự án** và màn
+**Khách hàng**. Chỉ **quản trị** thấy nút; RLS (`du_an_xoa`, `khach_xoa`)
+cũng chặn sẵn ở tầng cơ sở dữ liệu, nên quản lý có gọi thẳng API cũng
+không xoá được.
+
+Hai lệnh này khác hẳn nhau về sức tàn phá:
+
+- **Xoá dự án** kéo theo 6 bảng, tất cả `on delete cascade`: `viec`, `kpi`,
+  `phien_chat`, `ho_so_du_an`, `agent_du_an`, `thanh_vien_du_an`. Hộp xác
+  nhận đếm sẵn từng con số, và phải **gõ đúng tên dự án** mới bấm xoá được.
+- **Xoá khách hàng** nhẹ hơn: `du_an.khach_hang_id` là `on delete set null`,
+  nên **dự án không mất**, chỉ rơi mất liên kết khách. Hộp nói rõ điều đó và
+  không đòi gõ tên.
+
+---
+
 ## 11. Đọc tài liệu Google Drive
 
 Hai đường, app tự chọn:
