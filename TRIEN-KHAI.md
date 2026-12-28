@@ -181,8 +181,17 @@ không gửi kèm địa chỉ nào. Mời từ trang *Người dùng & phân qu
 app thì hàm `moi-nguoi` gửi kèm địa chỉ của chính app — nhưng vẫn phải có
 trong Redirect URLs mới được dùng.
 
-Đang kẹt một thư mời đã gửi? Không cần mời lại: chép nguyên mẩu băm sau
-dấu `#` rồi dán sau địa chỉ app thật. Mã trong đó sống khoảng một giờ.
+**Link mời chỉ dùng được MỘT LẦN.** Bấm lần đầu là Supabase tiêu mã đó,
+dù lần ấy có rơi về đúng app hay không. Bấm lại lần hai luôn ra:
+
+    #error=access_denied&error_code=otp_expired
+
+Nên một thư đã bấm hỏng thì **phải mời lại**, không chữa được. App đọc mẩu
+băm này và nói thẳng ra ở màn đăng nhập, kèm việc cần làm tiếp.
+
+Một nguyên nhân khác hay gặp: bộ quét thư của Outlook hay Gmail tự mở link
+trước người nhận để kiểm an toàn — và thế là tiêu mất mã. Nếu mời ai mà họ
+luôn gặp `otp_expired` ngay lần bấm đầu, gần như chắc là do chỗ này.
 
 ### Từ số 0 bằng Git Bash
 

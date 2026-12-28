@@ -140,6 +140,24 @@ async function vao(p, email) {
   chot(/chưa giống nhau/i.test(await p.locator('[role=alert]').first().innerText().catch(() => '')),
        'hai ô lệch nhau thì chặn lại');
 
+  // ---------- link mời đã dùng rồi / hết hạn ----------
+  // Link của Supabase chỉ dùng được MỘT LẦN. Bấm lần hai thì mẩu băm mang
+  // lỗi chứ không mang mã, và app phải nói rõ là mời lại — không thì người
+  // ta đứng trước màn đăng nhập trống trơn mà không hiểu vì sao.
+  // Ngữ cảnh SẠCH: người được mời bấm link hỏng thì chưa có phiên nào. Dùng
+  // lại trang cũ thì nó còn phiên và còn cả lời báo lỗi cũ trên màn.
+  await c.close();
+  c = await b.newContext({ viewport: { width: 1100, height: 800 } });
+  p = await c.newPage();
+  await p.goto('http://localhost:5178/#error=access_denied&error_code=otp_expired'
+    + '&error_description=Email+link+is+invalid+or+has+expired&sb=',
+    { waitUntil: 'domcontentloaded' });
+  await p.waitForTimeout(2500);
+  const loiLink = await p.locator('[role=alert]').first().innerText().catch(() => '');
+  chot(/đã dùng rồi|hết hạn/i.test(loiLink), 'link đã dùng rồi thì nói rõ vì sao',
+       loiLink.slice(0, 50));
+  chot(/mời lại|lời mời mới/i.test(loiLink), 'và nói luôn phải làm gì tiếp');
+
   await b.close();
   sql(`delete from loi_moi`);
   console.log(hong ? `\n${hong} HỎNG` : '\nTất cả đậu');
