@@ -34,7 +34,7 @@ supabase link --project-ref hqrglhgilnhfjtytquav
 supabase db push
 ```
 
-Chạy cả 12 file trong `supabase/migrations/` theo thứ tự. **Đừng chạy
+Chạy cả 15 file trong `supabase/migrations/` theo thứ tự. **Đừng chạy
 `supabase/tests/shim_auth.sql`** — file đó chỉ dành cho máy chạy thử, đưa lên
 Supabase thật là hỏng phần xác thực.
 
@@ -161,6 +161,73 @@ dir supabase\functions\agent\index.ts
 
 Thấy rồi thì chạy ba lệnh ở mục 2b. **Những lần sau** chỉ cần `cd` về thư mục
 này rồi `git pull`, không clone lại.
+
+### Từ số 0 bằng Git Bash
+
+Git Bash đi kèm bộ cài Git cho Windows. Mở bằng cách bấm chuột phải trong
+thư mục muốn chứa mã → **Open Git Bash here**.
+
+Bản này dùng được mọi lệnh `bash` trong repo, kể cả `./supabase/dat-khoa.sh`
+— thứ PowerShell không chạy được. Nên nếu phải chọn một, chọn Git Bash.
+
+Kiểm có Git và Node chưa (thiếu Node thì tải ở https://nodejs.org):
+
+```bash
+git --version && node --version
+```
+
+Tải repo về rồi vào đúng nhánh:
+
+```bash
+git clone https://github.com/hailamday259-cmyk/WorkspaceASK.git
+```
+
+```bash
+cd WorkspaceASK && git checkout claude/charming-feynman-xot737
+```
+
+Soát đã đứng đúng chỗ chưa — phải thấy đường dẫn hiện ra:
+
+```bash
+ls supabase/functions/agent/index.ts
+```
+
+Đăng nhập Supabase CLI. Lệnh này in ra một mã rồi mở trình duyệt để xác thực:
+
+```bash
+npx supabase login
+```
+
+> Nếu cửa sổ đứng im không nhận phím, đó là tật của Git Bash với lệnh hỏi đáp.
+> Thêm `winpty` ở đầu: `winpty npx supabase login`. Cách này dùng được cho mọi
+> lệnh hỏi đáp khác, kể cả `./supabase/dat-khoa.sh`.
+
+Chạy migration, rồi vào **Settings → API → Reload schema** trên Supabase:
+
+```bash
+npx supabase db push --remote=hqrglhgilnhfjtytquav
+```
+
+Deploy cả năm hàm Edge:
+
+```bash
+npx supabase functions deploy agent doc-drive lam-viec kaizen soan-lich --use-api --remote=hqrglhgilnhfjtytquav
+```
+
+Đặt khoá AI. Script này đọc khoá mà không hiện lên màn hình và không lưu vào
+`~/.bash_history` — đừng gõ thẳng khoá vào terminal:
+
+```bash
+./supabase/dat-khoa.sh
+```
+
+Soát lại xem migration đã khớp hết chưa:
+
+```bash
+npx supabase migration list --remote=hqrglhgilnhfjtytquav
+```
+
+**Những lần sau** chỉ cần `cd` về thư mục này rồi `git pull`, không clone lại.
 
 ### Lỗi "no such file or directory: supabase/functions/agent/index.ts"
 
