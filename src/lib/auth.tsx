@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import type { Session } from '@supabase/supabase-js'
 import { coSupabase, supabase } from './supabase'
 import type { Nguoi, VaiTro } from './database.types'
+import { khaiThietBi, mayBiThuHoi } from './queries'
+import { moTaMay } from './thietBi'
 
 interface AuthState {
   /** true khi chưa cấu hình Supabase — app chạy bằng dữ liệu mẫu. */
@@ -96,6 +98,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       huy = true
     }
+  }, [nguoiId])
+
+  // Khai thiết bị này, rồi canh xem nó có bị thu hồi không.
+  //
+  // Canh ĐỊNH KỲ chứ không chỉ lúc mở app: thu hồi một máy đang mở sẵn mà
+  // phải chờ người ta tự tải lại trang thì thu hồi gần như vô nghĩa.
+  //
+  // Và nói thẳng giới hạn: chỗ này đăng xuất trình duyệt đó khỏi app, nó
+  // KHÔNG huỷ refresh token của Supabase. Muốn cắt sạch thì quản trị phải
+  // đăng xuất tài khoản đó trong bảng điều khiển Supabase.
+  useEffect(() => {
+    if (!coSupabase || !nguoiId) return
+    let huy = false
+    const mo = moTaMay()
+    const roiDi = async () => {
+      if (huy) return
+      await supabase?.auth.signOut()
+      setLoi('Thiết bị này đã bị thu hồi. Liên hệ quản trị nếu bạn cho là nhầm.')
+    }
+    void khaiThietBi(nguoiId, mo).then((biThuHoi) => { if (biThuHoi) void roiDi() })
+    const hen = setInterval(() => {
+      void mayBiThuHoi(nguoiId, mo.ma_thiet_bi).then((b) => { if (b) void roiDi() })
+    }, 60_000)
+    return () => { huy = true; clearInterval(hen) }
   }, [nguoiId])
 
   const value: AuthState = {

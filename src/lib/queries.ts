@@ -493,6 +493,132 @@ export async function layPhienKemDem(gioiHan = 30): Promise<PhienCoDem[]> {
   return (data ?? []) as PhienCoDem[]
 }
 
+/* ------------------------------------- Người dùng, phân quyền, thiết bị
+
+   Phân quyền nằm ở cột nguoi.vai_tro, và RLS đọc nó qua auth_vai_tro().
+   Chỉ quản trị đổi được (chính sách nguoi_ghi_quan_tri); chính sách
+   nguoi_tu_sua cho người ta sửa hồ sơ của mình nhưng CHẶN tự nâng vai trò
+   và tự nới quỹ giờ — đã dựng lại trên Postgres thật.                     */
+
+export type VaiTro = 'quan_tri' | 'quan_ly' | 'nhan_vien' | 'chi_xem'
+
+export const NHAN_VAI_TRO: Record<VaiTro, string> = {
+  quan_tri: 'Quản trị',
+  quan_ly: 'Quản lý',
+  nhan_vien: 'Nhân viên',
+  chi_xem: 'Chỉ xem',
+}
+
+export const TA_VAI_TRO: Record<VaiTro, string> = {
+  quan_tri: 'Toàn quyền: tạo và xoá dự án, khách hàng, người dùng.',
+  quan_ly: 'Quản lý dự án mình phụ trách: giao việc, duyệt, xoá việc.',
+  nhan_vien: 'Tự nhận và làm việc của mình trong dự án mình tham gia.',
+  chi_xem: 'Chỉ đọc. Không ghi được gì.',
+}
+
+/** Đổi vai trò. Ném lỗi nếu CSDL từ chối (xoá/sửa 0 dòng mà không báo lỗi). */
+export async function doiVaiTro(nguoiId: string, vaiTro: VaiTro): Promise<void> {
+  const { data, error } = await db().from('nguoi')
+    .update({ vai_tro: vaiTro }).eq('id', nguoiId).select('id')
+  if (error) throw error
+  if (!(data ?? []).length) {
+    throw new Error('Cơ sở dữ liệu từ chối đổi vai trò. Chỉ quản trị đổi được '
+      + 'vai trò của người khác.')
+  }
+}
+
+export async function doiQuyGio(nguoiId: string, gio: number): Promise<void> {
+  const { data, error } = await db().from('nguoi')
+    .update({ quy_gio_ngay: gio }).eq('id', nguoiId).select('id')
+  if (error) throw error
+  if (!(data ?? []).length) throw new Error('Cơ sở dữ liệu từ chối đổi quỹ giờ.')
+}
+
+export async function datDangLamViec(nguoiId: string, bat: boolean): Promise<void> {
+  const { data, error } = await db().from('nguoi')
+    .update({ dang_lam_viec: bat }).eq('id', nguoiId).select('id')
+  if (error) throw error
+  if (!(data ?? []).length) throw new Error('Cơ sở dữ liệu từ chối đổi trạng thái.')
+}
+
+export interface ThietBi {
+  id: string
+  nguoi_id: string
+  ma_thiet_bi: string
+  trinh_duyet: string | null
+  he_dieu_hanh: string | null
+  man_hinh: string | null
+  tac_nhan: string | null
+  lan_dau: string
+  lan_cuoi: string
+  thu_hoi_luc: string | null
+  thu_hoi_boi: string | null
+}
+
+/**
+ * Khai thiết bị này lên CSDL, hoặc cập nhật mốc dùng gần nhất.
+ *
+ * Trả về true nếu máy này ĐANG BỊ THU HỒI — chỗ gọi phải đăng xuất ngay.
+ *
+ * Không ném lỗi: app phải chạy được cả khi chưa chạy migration 0015 hoặc khi
+ * mạng chập. Mất một dòng nhật ký thiết bị thì tiếc, chặn người ta vào làm
+ * việc vì chuyện đó thì tệ hơn.
+ */
+export async function khaiThietBi(
+  nguoiId: string, mo: Omit<ThietBi, 'id' | 'nguoi_id' | 'lan_dau' | 'lan_cuoi'
+    | 'thu_hoi_luc' | 'thu_hoi_boi'>,
+): Promise<boolean> {
+  try {
+    const { data, error } = await db().from('thiet_bi')
+      .upsert({ ...mo, nguoi_id: nguoiId, lan_cuoi: new Date().toISOString() },
+        { onConflict: 'nguoi_id,ma_thiet_bi' })
+      .select('thu_hoi_luc')
+    if (error) return false
+    // RLS chặn upsert thì PostgREST trả 201 với thân rỗng: không có dòng nào
+    // để đọc, và cũng không có cớ gì để đăng xuất người ta.
+    const d = (data ?? [])[0] as { thu_hoi_luc: string | null } | undefined
+    return Boolean(d?.thu_hoi_luc)
+  } catch { return false }
+}
+
+/** Máy này còn bị thu hồi không. Gọi định kỳ, không chỉ lúc mở app. */
+export async function mayBiThuHoi(nguoiId: string, maThietBi: string): Promise<boolean> {
+  try {
+    const { data, error } = await db().from('thiet_bi').select('thu_hoi_luc')
+      .eq('nguoi_id', nguoiId).eq('ma_thiet_bi', maThietBi).maybeSingle()
+    if (error || !data) return false
+    return Boolean((data as { thu_hoi_luc: string | null }).thu_hoi_luc)
+  } catch { return false }
+}
+
+/** Thiết bị của một người, hoặc của tất cả nếu bỏ trống (quản trị). */
+export async function layThietBi(nguoiId?: string): Promise<ThietBi[]> {
+  let q = db().from('thiet_bi').select('*').order('lan_cuoi', { ascending: false })
+  if (nguoiId) q = q.eq('nguoi_id', nguoiId)
+  const { data, error } = await q
+  if (error) throw error
+  return (data ?? []) as ThietBi[]
+}
+
+export async function thuHoiThietBi(id: string, boiAi: string): Promise<void> {
+  const { data, error } = await db().from('thiet_bi')
+    .update({ thu_hoi_luc: new Date().toISOString(), thu_hoi_boi: boiAi })
+    .eq('id', id).select('id')
+  if (error) throw error
+  if (!(data ?? []).length) {
+    throw new Error('Cơ sở dữ liệu từ chối thu hồi. Chỉ chủ máy hoặc quản trị '
+      + 'thu hồi được.')
+  }
+}
+
+/** Bỏ thu hồi, để máy đó đăng nhập lại được. */
+export async function boThuHoi(id: string): Promise<void> {
+  const { data, error } = await db().from('thiet_bi')
+    .update({ thu_hoi_luc: null, thu_hoi_boi: null }).eq('id', id).select('id')
+  if (error) throw error
+  if (!(data ?? []).length) throw new Error('Cơ sở dữ liệu từ chối bỏ thu hồi.')
+}
+
 /* -------------------------------------- Xoá dự án và xoá khách hàng
 
    Chỉ quản trị. RLS đã chặn sẵn từ migration 0002 (du_an_xoa) và 0009

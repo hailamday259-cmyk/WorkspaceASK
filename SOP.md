@@ -309,6 +309,37 @@ Hai lệnh này khác hẳn nhau về sức tàn phá:
 
 ---
 
+## 10e. Người dùng & phân quyền, và thiết bị
+
+Màn **Người dùng & phân quyền** nằm trong khu **Cài đặt**.
+
+**Thêm người:** mời ở *Supabase → Authentication → Users → Invite*. Từ
+migration 0015, một trigger trên `auth.users` tự tạo dòng `nguoi` ngay khi
+họ đăng ký, vai trò **Chỉ xem** — quản trị nâng vai trò ở màn này. Trước đó
+phải vào SQL editor gõ tay, nên nhiều người đăng nhập được mà app báo "chưa
+có trong bảng nguoi".
+
+App **cố ý không** tự tạo tài khoản đăng nhập: việc đó cần khoá máy chủ của
+Supabase, mà khoá đó nằm trong bản web thì ai mở F12 cũng đọc được và nó bỏ
+qua toàn bộ RLS.
+
+**Phân quyền** là đổi cột `nguoi.vai_tro`, cũng chính là cột RLS đọc — nên
+đổi ở đây là đổi quyền thật. Quản trị không tự đổi vai trò của chính mình,
+để không khoá cửa mà bỏ quên chìa bên trong.
+
+**Thiết bị:** mỗi trình duyệt tự khai lên bảng `thiet_bi` khi mở app. Quản
+trị xem mọi máy, người khác chỉ xem máy của mình. Thu hồi thì máy đó bị đăng
+xuất khỏi app trong vòng một phút (app canh mỗi 60 giây).
+
+Hai giới hạn phải nhớ:
+
+- Thông tin máy **do trình duyệt tự khai nên giả được**. Dùng để nhận ra máy
+  lạ bằng mắt, đừng coi là hàng rào an ninh.
+- Thu hồi **không huỷ phiên Supabase**. Mất máy thật thì đổi mật khẩu và
+  đăng xuất tài khoản đó trong bảng điều khiển Supabase.
+
+---
+
 ## 11. Đọc tài liệu Google Drive
 
 Hai đường, app tự chọn:

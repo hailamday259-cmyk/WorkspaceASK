@@ -45,6 +45,7 @@ export const BREADCRUMB: Record<string, string[]> = {
   "kho-skill": ["Cài đặt", "Kho skill"],
   "tu-dong": ["Cài đặt", "Tự động"],
   "day-skill": ["Cài đặt", "Dạy skill"],
+  "nguoi-dung": ["Cài đặt", "Người dùng & phân quyền"],
   "may-agent": ["Cài đặt", "Máy agent & tài khoản AI"],
   "huong-dan": ["Cài đặt", "Hướng dẫn"],
   kaizen: ["Kaizen"],
@@ -58,6 +59,7 @@ export const SETTINGS_NAV: NavItem[] = [
   { id: "kho-skill", label: "Kho skill" },
   { id: "tu-dong", label: "Tự động" },
   { id: "day-skill", label: "Dạy skill" },
+  { id: "nguoi-dung", label: "Người dùng & phân quyền" },
   { id: "may-agent", label: "Máy agent & tài khoản AI" },
   { id: "huong-dan", label: "Hướng dẫn" },
 ];

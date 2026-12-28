@@ -2,7 +2,11 @@ import { useState, type FormEvent } from 'react'
 import { useAuth } from '../lib/auth'
 
 export function DangNhap() {
-  const { dangNhap } = useAuth()
+  // loiPhien là lỗi của chính phiên đăng nhập, không phải của lần bấm này:
+  // "chưa có trong bảng nguoi", hay "thiết bị đã bị thu hồi". Trước đây màn
+  // này chỉ hiện lỗi cục bộ của mình, nên người bị thu hồi máy bị đá ra mà
+  // không biết vì sao — tưởng app hỏng.
+  const { dangNhap, loi: loiPhien } = useAuth()
   const [email, setEmail] = useState('')
   const [matKhau, setMatKhau] = useState('')
   const [loi, setLoi] = useState<string | null>(null)
@@ -64,12 +68,12 @@ export function DangNhap() {
             />
           </label>
 
-          {loi && (
+          {(loi ?? loiPhien) && (
             <p
               role="alert"
               className="mt-3.5 rounded-xl bg-ember-50 px-3 py-2 text-[12.5px] text-ember-700 dark:bg-ember-500/10 dark:text-ember-300"
             >
-              {loi}
+              {loi ?? loiPhien}
             </p>
           )}
 
