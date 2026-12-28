@@ -182,7 +182,7 @@ export function NguoiDungView() {
                 type="email"
                 value={emailMoi}
                 onChange={(e) => setEmailMoi(e.target.value)}
-                placeholder="ten@congty.vn"
+                placeholder="ten@vi-du.vn"
                 aria-label="Email người được mời"
                 className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[13px] text-zinc-900 outline-none focus:border-ask-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
               />
