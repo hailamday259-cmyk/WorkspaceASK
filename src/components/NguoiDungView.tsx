@@ -46,6 +46,11 @@ export function NguoiDungView() {
   const [loi, setLoi] = useState('')
   const [bao, setBao] = useState('')
   const [dangLuu, setDangLuu] = useState('')
+  const [emailMoi, setEmailMoi] = useState('')
+  const [vaiMoi, setVaiMoi] = useState<Q.VaiTro>('nhan_vien')
+  const [dangMoi, setDangMoi] = useState(false)
+  const [ketQuaMoi, setKetQuaMoi] = useState('')
+  const [loiMoi, setLoiMoi] = useState('')
   const [hoiThuHoi, setHoiThuHoi] = useState<
     { id: string; ten: string; hauQua: DongHauQua[] } | null>(null)
 
@@ -98,8 +103,24 @@ export function NguoiDungView() {
     finally { setDangLuu('') }
   }
 
+  const guiLoiMoi = async () => {
+    setKetQuaMoi(''); setLoiMoi(''); setDangMoi(true)
+    try {
+      const r = await Q.moiNguoi(emailMoi, vaiMoi, window.location.origin)
+      setKetQuaMoi(`Đã gửi lời mời tới ${r.email} — vai trò ${Q.NHAN_VAI_TRO[vaiMoi]}. `
+        + 'Họ bấm link trong thư, đặt mật khẩu, là vào được.')
+      setEmailMoi('')
+      // Họ chưa có trong bảng nguoi cho tới khi bấm link, nên không tải lại
+      // danh sách ở đây — tải lại chỉ cho ra đúng danh sách cũ.
+    } catch (e) {
+      setLoiMoi(loiDocDuoc(e, 'gửi lời mời'))
+    } finally {
+      setDangMoi(false)
+    }
+  }
+
   if (demo) {
-    return (
+  return (
       <div className="space-y-3">
         <h2 className="text-[17px] font-semibold text-zinc-900 dark:text-zinc-50">
           Người dùng &amp; phân quyền
@@ -140,28 +161,80 @@ export function NguoiDungView() {
         ))}
       </div>
 
-      {/* Thêm người: không làm được từ trình duyệt, và nói rõ tại sao thay vì
-          dựng một ô nhập chẳng chạy. Tạo tài khoản đăng nhập cần khoá máy chủ
-          của Supabase, mà khoá đó TUYỆT ĐỐI không được nằm trong bản web —
-          ai mở F12 cũng đọc được, và nó bỏ qua toàn bộ RLS. */}
+      {/* Mời người mới: gọi hàm Edge moi-nguoi, vì tạo tài khoản đăng nhập
+          cần khoá máy chủ của Supabase — khoá đó TUYỆT ĐỐI không được nằm
+          trong bản web, ai mở F12 cũng đọc được và nó bỏ qua toàn bộ RLS.
+          Vai trò đi kèm lời mời được ghi xuống bảng loi_moi TRƯỚC khi thư
+          gửi đi, rồi trigger đọc ra lúc họ bấm link. Xem migration 0016. */}
       {q.laQuanTri && (
         <Card>
-          <div className="flex items-start gap-2.5">
-            <Icon name="help" className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" />
-            <div className="text-[12.5px] text-zinc-600 dark:text-zinc-300">
-              <b className="text-zinc-800 dark:text-zinc-100">Thêm người dùng mới</b>
-              <p className="mt-1">
-                Mời họ ở <b>Supabase → Authentication → Users → Invite</b>. Ngay khi
-                họ đăng ký xong, hồ sơ tự hiện ở bảng dưới với vai trò{' '}
-                <b>Chỉ xem</b> — anh nâng vai trò ở đây là xong.
-              </p>
-              <p className="mt-1 text-zinc-500 dark:text-zinc-400">
-                App cố ý không tự tạo tài khoản đăng nhập: việc đó cần khoá máy
-                chủ của Supabase, mà khoá đó nằm trong bản web thì ai mở F12
-                cũng đọc được, và nó bỏ qua mọi phân quyền.
-              </p>
-            </div>
+          <div className="text-[13px] font-semibold text-zinc-800 dark:text-zinc-100">
+            Mời người mới
           </div>
+          <p className="mt-1 text-[12.5px] text-zinc-500 dark:text-zinc-400">
+            Họ nhận thư, tự đặt mật khẩu, rồi vào app đúng vai trò anh chọn ở đây.
+          </p>
+
+          <div className="mt-3 flex flex-wrap items-end gap-2">
+            <label className="min-w-[220px] flex-1 text-[12px] font-medium text-zinc-600 dark:text-zinc-300">
+              Email người được mời
+              <input
+                type="email"
+                value={emailMoi}
+                onChange={(e) => setEmailMoi(e.target.value)}
+                placeholder="ten@congty.vn"
+                aria-label="Email người được mời"
+                className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[13px] text-zinc-900 outline-none focus:border-ask-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+              />
+            </label>
+            <label className="text-[12px] font-medium text-zinc-600 dark:text-zinc-300">
+              Vai trò
+              <select
+                value={vaiMoi}
+                onChange={(e) => setVaiMoi(e.target.value as Q.VaiTro)}
+                aria-label="Vai trò của người được mời"
+                className="mt-1 block rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[13px] text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+              >
+                {VAI.map((v) => (
+                  <option key={v} value={v}>{Q.NHAN_VAI_TRO[v]}</option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              disabled={dangMoi || !emailMoi.trim()}
+              onClick={guiLoiMoi}
+              className="rounded-lg bg-ask-600 px-3 py-1.5 text-[12.5px] font-medium text-white transition hover:bg-ask-700 disabled:opacity-50"
+            >
+              {dangMoi ? 'Đang gửi…' : 'Gửi lời mời'}
+            </button>
+          </div>
+
+          <p className="mt-2 text-[12px] text-zinc-500 dark:text-zinc-400">
+            {Q.TA_VAI_TRO[vaiMoi]}
+          </p>
+
+          {ketQuaMoi && (
+            <p
+              role="status"
+              className="mt-2.5 rounded-lg bg-leaf-50 px-2.5 py-2 text-[12.5px] text-leaf-700 dark:bg-leaf-500/10 dark:text-leaf-300"
+            >
+              {ketQuaMoi}
+            </p>
+          )}
+          {loiMoi && (
+            <p
+              role="alert"
+              className="mt-2.5 rounded-lg bg-ember-50 px-2.5 py-2 text-[12.5px] text-ember-700 dark:bg-ember-500/10 dark:text-ember-300"
+            >
+              {loiMoi}
+            </p>
+          )}
+
+          <p className="mt-2.5 text-[12px] text-zinc-400 dark:text-zinc-500">
+            Lời mời hết hạn sau 7 ngày. Quá hạn mới bấm link thì họ vẫn vào
+            được nhưng chỉ ở vai trò Chỉ xem — mời lại là xong.
+          </p>
         </Card>
       )}
 

@@ -17,6 +17,7 @@
 import { doc, them, sua, coKhoaMayChu } from '../_shared/db.ts'
 
 import { CORS, traLoiPreflight } from '../_shared/cors.ts'
+import { nguoiDangGoi } from '../_shared/aiDangGoi.ts'
 const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), {
     status: s,
@@ -298,11 +299,10 @@ export const xuLy = async (req: Request): Promise<Response> => {
     if (!auth.toLowerCase().startsWith('bearer ')) return json({ loi: 'Thiếu quyền.' }, 401)
     // Hỏi Supabase xem người này là ai, dưới chính quyền của họ: token giả
     // hoặc hết hạn thì câu này trả rỗng.
-    const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/rest/v1/nguoi?select=vai_tro`, {
-      headers: { apikey: Deno.env.get('SUPABASE_ANON_KEY') ?? '', authorization: auth },
-    })
-    const ds = r.ok ? await r.json() : []
-    const toi = Array.isArray(ds) ? ds.find((x: { vai_tro?: string }) => x?.vai_tro) : null
+    // ĐÃ TỪNG HỎNG Ở ĐÂY: bản cũ đọc /nguoi?select=vai_tro rồi .find hàng đầu
+    // tiên có vai trò. RLS cho mọi người đăng nhập đọc cả bảng, nên câu đó
+    // trả về NGƯỜI KHÁC, và một tài khoản Chỉ xem vẫn chạy được lần quét.
+    const toi = await nguoiDangGoi(auth)
     if (!toi || toi.vai_tro !== 'quan_tri') {
       return json({ loi: 'Chỉ quản trị chạy được lần quét.' }, 403)
     }

@@ -1,10 +1,17 @@
+import { useState } from 'react'
 import { AuthProvider, useAuth } from './lib/auth'
+import { DatMatKhau } from './components/DatMatKhau'
+import { loaiLinkMoi } from './lib/linkMoi'
 import { DangNhap } from './components/DangNhap'
 import { DangTai, Loi } from './components/TrangThai'
 import SeodoWorkflowApp from './components/generated/SeodoWorkflowApp'
 
 function Cong() {
   const { demo, dangTai, session, toi, loi, dangXuat } = useAuth()
+  // Đọc MỘT LẦN lúc dựng, vì xongLinkMoi() xoá giá trị đi; đọc lại mỗi lần
+  // vẽ thì màn đặt mật khẩu biến mất giữa chừng.
+  const [queLinkMoi] = useState(loaiLinkMoi)
+  const [daDatMk, setDaDatMk] = useState(false)
 
   // Chưa cấu hình Supabase: vào thẳng, dùng dữ liệu mẫu.
   if (demo) return <SeodoWorkflowApp />
@@ -18,6 +25,13 @@ function Cong() {
   }
 
   if (!session) return <DangNhap />
+
+  // Vừa bấm link mời hoặc link đặt lại mật khẩu: chắn ở đây cho tới khi đặt
+  // xong. Họ đã có phiên nhưng chưa có mật khẩu — thả vào thẳng thì lần sau
+  // không đăng nhập lại được. Chắn TRƯỚC cả nhánh "chưa có hồ sơ" bên dưới:
+  // trigger tạo hồ sơ chạy khi tài khoản sinh ra, nhưng nếu vì lý do nào đó
+  // chưa có, bắt họ đặt mật khẩu vẫn đúng hơn là đá ra màn lỗi.
+  if (queLinkMoi && !daDatMk) return <DatMatKhau xong={() => setDaDatMk(true)} />
 
   // Đăng nhập được nhưng chưa có hồ sơ trong bảng nguoi.
   if (loi || !toi) {

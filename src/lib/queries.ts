@@ -541,6 +541,29 @@ export async function datDangLamViec(nguoiId: string, bat: boolean): Promise<voi
   if (!(data ?? []).length) throw new Error('Cơ sở dữ liệu từ chối đổi trạng thái.')
 }
 
+/**
+ * Mời một người qua email, kèm sẵn vai trò.
+ *
+ * Đi qua hàm Edge moi-nguoi chứ không gọi thẳng: tạo tài khoản đăng nhập
+ * cần khoá máy chủ của Supabase, mà khoá đó bỏ qua toàn bộ RLS nên tuyệt
+ * đối không được nằm trong bản web.
+ *
+ * veDiaChi là nơi link trong thư trỏ về — thường là chính app này. Địa chỉ
+ * phải nằm trong danh sách Redirect URLs của Supabase, nếu không Supabase
+ * sẽ lẳng lặng đẩy người ta về Site URL mặc định.
+ */
+export async function moiNguoi(
+  email: string, vaiTro: VaiTro, veDiaChi?: string,
+): Promise<{ email: string }> {
+  const { data, error } = await db().functions.invoke('moi-nguoi', {
+    body: { email: email.trim().toLowerCase(), vai_tro: vaiTro, ve_dia_chi: veDiaChi },
+  })
+  // supabase-js nuốt thân câu trả lời khi mã không phải 2xx; lý do thật
+  // nằm trong error.context. doLoiHam moi nó ra.
+  if (error) throw new Error(await doLoiHam(error))
+  return (data ?? { email }) as { email: string }
+}
+
 export interface ThietBi {
   id: string
   nguoi_id: string

@@ -1,5 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { bocBao } from './baoGhi'
+// Nhập TRƯỚC khi createClient chạy: mô-đun này phải đọc mẩu băm của link mời
+// trước khi supabase-js nuốt mất. Xem đầu linkMoi.ts.
+import './linkMoi'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 // Supabase đã đổi sang hệ khoá mới: "publishable key" (sb_publishable_...)

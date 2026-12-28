@@ -313,15 +313,28 @@ Hai lệnh này khác hẳn nhau về sức tàn phá:
 
 Màn **Người dùng & phân quyền** nằm trong khu **Cài đặt**.
 
-**Thêm người:** mời ở *Supabase → Authentication → Users → Invite*. Từ
-migration 0015, một trigger trên `auth.users` tự tạo dòng `nguoi` ngay khi
-họ đăng ký, vai trò **Chỉ xem** — quản trị nâng vai trò ở màn này. Trước đó
-phải vào SQL editor gõ tay, nên nhiều người đăng nhập được mà app báo "chưa
-có trong bảng nguoi".
+**Mời người mới, ngay trong app.** Gõ email, chọn vai trò, bấm *Gửi lời
+mời*. Họ nhận thư của Supabase, bấm link, app bắt **đặt mật khẩu**, rồi vào
+thẳng với đúng vai trò đã chọn.
 
-App **cố ý không** tự tạo tài khoản đăng nhập: việc đó cần khoá máy chủ của
-Supabase, mà khoá đó nằm trong bản web thì ai mở F12 cũng đọc được và nó bỏ
-qua toàn bộ RLS.
+Vai trò **không** đi trong thư. Nó được ghi vào bảng `loi_moi` trước khi
+thư gửi đi, và trigger trên `auth.users` đọc ra lúc họ bấm link. Lý do nằm
+ở đầu migration 0016: nếu đọc vai trò từ user metadata thì bất kỳ ai tự
+đăng ký cũng gửi lên được `vai_tro: quan_tri` từ trình duyệt của họ.
+
+Lời mời **hết hạn sau 7 ngày**. Quá hạn mới bấm link thì họ vẫn vào được
+nhưng chỉ ở vai trò **Chỉ xem** — mời lại là xong. Người tự đăng ký mà
+không có lời mời cũng rơi về Chỉ xem.
+
+Việc gửi thư là của Supabase. Dự án chưa khai SMTP riêng thì mỗi giờ chỉ
+gửi được vài thư; quá thì app báo rõ và chỉ chỗ khai, ở *Authentication →
+Emails*. Và địa chỉ app phải nằm trong **Redirect URLs** của Supabase, nếu
+không link trong thư sẽ đẩy người ta về đâu đó khác.
+
+App **cố ý không** tạo tài khoản ngay trong trình duyệt: việc đó cần khoá
+máy chủ của Supabase, mà khoá đó nằm trong bản web thì ai mở F12 cũng đọc
+được và nó bỏ qua toàn bộ RLS. Nên lời mời đi qua hàm Edge `moi-nguoi`,
+nơi giữ khoá ở phía máy chủ.
 
 **Phân quyền** là đổi cột `nguoi.vai_tro`, cũng chính là cột RLS đọc — nên
 đổi ở đây là đổi quyền thật. Quản trị không tự đổi vai trò của chính mình,
