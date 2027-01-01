@@ -19,6 +19,9 @@ export interface Nguoi {
   vai_tro: VaiTro
   quy_gio_ngay: number
   dang_lam_viec: boolean
+  /** Phòng ban chính. Null nghĩa là chưa xếp phòng — người đó không thấy tệp
+   *  của phòng nào cả, trừ khi là quản trị. */
+  phong_ban_ma: string | null
   tao_luc: string
 }
 

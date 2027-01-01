@@ -24,6 +24,7 @@ const NGUOI_DEMO: Nguoi = {
   email: 'demo@askgroup.vn',
   ho_ten: 'Người dùng thử',
   vai_tro: 'quan_tri',
+  phong_ban_ma: 'dieu_phoi',
   quy_gio_ngay: 6,
   dang_lam_viec: true,
   tao_luc: new Date().toISOString(),

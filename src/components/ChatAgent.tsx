@@ -19,8 +19,8 @@ import type { KetQuaChayViec } from '../lib/queries'
 import { NHAN_CANH_BAO } from '../lib/lapLich'
 import { nhanNgay } from '../lib/ngay'
 import { Icon } from './generated/seodoUi'
-import { duoiTep, ghepCau, khoiTep, nhanDuoc, type TepDinhKem } from '../lib/tepDinhKem'
-import { docExcel, laExcel } from '../lib/docExcel'
+import { docTep, ghepCau, khoiTep, type TepDinhKem } from '../lib/tepDinhKem'
+import { docExcel } from '../lib/docExcel'
 import { ghepChuan } from '../lib/ghepChuan'
 import { cauNoiSkill, chuanChoViec, skillMacDinh } from '../lib/agent/skillMacDinh'
 import { ghiNhanHong, ghiNhanNoi } from '../lib/trangThaiAgent'
@@ -109,15 +109,8 @@ export function ChatAgentView(
     const loi: string[] = []
     const moi: TepDinhKem[] = []
     for (const f of Array.from(ds)) {
-      const kq = nhanDuoc(f.name, f.size)
-      if (!kq.nhan) { loi.push(`${f.name}: ${kq.vi_sao}`); continue }
       try {
-        // Excel không đọc bằng f.text() được — nó là tệp nén nhị phân. Phải
-        // lấy ArrayBuffer rồi đổi từng sheet thành CSV.
-        const xl = laExcel(duoiTep(f.name)) ? docExcel(await f.arrayBuffer()) : null
-        const chu = xl ? xl.chu : await f.text()
-        if (!chu.trim()) { loi.push(`${f.name}: đọc được nhưng không có nội dung.`); continue }
-        moi.push({ ten: f.name, chu, soChuGoc: chu.length, sheet: xl?.tenSheet })
+        moi.push(await docTep(f))
       } catch (e) {
         loi.push(`${f.name}: không đọc được (${e instanceof Error ? e.message : 'lỗi lạ'})`)
       }

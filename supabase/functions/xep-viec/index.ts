@@ -221,11 +221,35 @@ export async function xuLy(req: Request): Promise<Response> {
         `bai_hoc?chuan_ma=eq.${chuan.ma}&trang_thai=eq.dang_dung` +
           `&select=noi_dung,vi_du_sai,vi_du_dung&order=so_lan_gap.desc`)
 
+      // Tệp gắn vào việc — nội dung đã được rút thành chữ LÚC TẢI LÊN, nên
+      // ở đây chỉ đọc cột chu chứ không tải tệp về. Hàm này chạy trên máy chủ
+      // Deno, không mở được .xlsx nén nhị phân; bộ đọc đó nằm ở trình duyệt.
+      const dsTep = await doc<{ ten: string; chu: string | null; doc_duoc: boolean }>(
+        `tep?viec_id=eq.${v.id}&select=ten,chu,doc_duoc&order=tao_luc`)
+
+      // Trần để một tệp to không đẩy hết chỗ của việc và bài học ra ngoài cửa
+      // sổ ngữ cảnh. Cắt thì NÓI RÕ là đã cắt, đừng để model tưởng nó đọc hết
+      // rồi kết luận trên nửa bảng.
+      const TRAN_CHU = 40_000
+      let conLai = TRAN_CHU
+      const khoiTep = dsTep.map((t) => {
+        if (!t.doc_duoc || !t.chu) {
+          return `--- Tệp "${t.ten}": KHÔNG đọc được nội dung (PDF, Word, ảnh `
+            + `chưa đọc được). Đừng đoán nội dung tệp này.`
+        }
+        if (conLai <= 0) return `--- Tệp "${t.ten}": bỏ qua vì đã hết chỗ.`
+        const lay = t.chu.slice(0, conLai)
+        const cat = lay.length < t.chu.length
+        conLai -= lay.length
+        return `--- Tệp "${t.ten}"${cat ? ' (CẮT BỚT, chưa phải toàn bộ)' : ''}:\n${lay}`
+      }).join('\n\n')
+
       const dauVao =
         [
           `Việc: ${v.ten}`,
           v.mo_ta ? `Mô tả: ${v.mo_ta}` : '',
           `Tên miền: ${mien}`,
+          khoiTep ? `\nTệp đính kèm của việc này:\n${khoiTep}` : '',
         ].filter(Boolean).join('\n') + '\n\nLàm bước này và nộp sản phẩm cuối cùng.'
       const heThong = loiHeThong(chuan, baiHoc, mien)
 

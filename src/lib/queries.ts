@@ -660,6 +660,120 @@ export async function datTuChay(ma: string, bat: boolean): Promise<void> {
   if (!data?.length) throw new Error('Không đổi được cờ tự chạy — chỉ quản trị mới bật tắt được.')
 }
 
+// ------------------------------------------------------------------ kho tệp
+
+export const KHO = 'kho-tep'
+
+export interface Tep {
+  id: string
+  ten: string
+  duong_dan: string
+  phong_ban_ma: string
+  du_an_id: string | null
+  viec_id: string | null
+  co_chu: number
+  loai: string | null
+  chu: string | null
+  doc_duoc: boolean
+  nguoi_tai_id: string | null
+  tao_luc: string
+}
+
+export async function layTep(phongMa?: string): Promise<Tep[]> {
+  // Không lọc theo phòng ở đây khi phongMa trống: RLS đã lọc rồi, và lọc hai
+  // lần thì màn của quản trị (thấy mọi phòng) sẽ trống trơn.
+  let q = db().from('tep')
+    .select('id,ten,duong_dan,phong_ban_ma,du_an_id,viec_id,co_chu,loai,chu,'
+      + 'doc_duoc,nguoi_tai_id,tao_luc')
+    .order('tao_luc', { ascending: false }).limit(500)
+  if (phongMa) q = q.eq('phong_ban_ma', phongMa)
+  const { data, error } = await q
+  if (error) throw error
+  return (data ?? []) as unknown as Tep[]
+}
+
+/** Tệp gắn vào một việc — agent đọc chúng khi chạy việc đó. */
+export async function layTepCuaViec(viecId: string): Promise<Tep[]> {
+  const { data, error } = await db().from('tep')
+    .select('id,ten,duong_dan,phong_ban_ma,du_an_id,viec_id,co_chu,loai,chu,'
+      + 'doc_duoc,nguoi_tai_id,tao_luc')
+    .eq('viec_id', viecId).order('tao_luc')
+  if (error) throw error
+  return (data ?? []) as unknown as Tep[]
+}
+
+/**
+ * Tải tệp lên kho rồi ghi một dòng trong bảng tep.
+ *
+ * Thứ tự cố ý: KHO TRƯỚC, BẢNG SAU. Nếu ghi bảng trước mà tải kho hỏng thì
+ * màn hình liệt kê một tệp không tồn tại, bấm tải về là lỗi. Ngược lại, kho
+ * có tệp mà bảng chưa có thì chỉ là một tệp mồ côi không ai thấy — dọn được,
+ * và không lừa ai cả.
+ *
+ * nguoi_tai_id KHÔNG truyền từ đây: cột đó mặc định auth.uid() dưới CSDL, và
+ * chính sách RLS chặn việc khai man thành người khác.
+ */
+export async function taiTepLen(
+  tep: File, phongMa: string,
+  kem?: { du_an_id?: string | null; viec_id?: string | null; chu?: string | null },
+): Promise<Tep> {
+  // Đường dẫn LUÔN bắt đầu bằng mã phòng — chính sách RLS trên kho đọc đoạn
+  // đầu này để biết tệp của phòng nào.
+  const sach = tep.name.replace(/[^\w.\-]+/g, '_').slice(0, 80)
+  const duongDan = `${phongMa}/${crypto.randomUUID()}-${sach}`
+
+  const { error: loiKho } = await db().storage.from(KHO)
+    .upload(duongDan, tep, { upsert: false })
+  if (loiKho) {
+    throw new Error(
+      'Không tải được tệp lên kho: ' + loiKho.message
+      + '. Nếu báo không đủ quyền thì tài khoản của bạn chưa được xếp vào '
+      + 'phòng ban nào — nhờ quản trị xếp phòng trong màn Người dùng.')
+  }
+
+  const { data, error } = await db().from('tep').insert({
+    ten: tep.name, duong_dan: duongDan, phong_ban_ma: phongMa,
+    co_chu: tep.size, loai: tep.type || null,
+    du_an_id: kem?.du_an_id ?? null, viec_id: kem?.viec_id ?? null,
+    chu: kem?.chu ?? null, doc_duoc: !!kem?.chu,
+  }).select()
+  if (error) throw error
+  if (!data?.length) {
+    // RLS chặn insert thì PostgREST trả 201 với thân RỖNG, không báo lỗi.
+    // Dọn tệp vừa tải lên, đừng để lại rác.
+    await db().storage.from(KHO).remove([duongDan])
+    throw new Error('Cơ sở dữ liệu từ chối ghi tệp — bạn không có quyền tải '
+      + 'lên cho phòng này.')
+  }
+  return data[0] as unknown as Tep
+}
+
+/** Link tải về có hạn giờ. Kho để riêng tư nên không có link vĩnh viễn. */
+export async function linkTaiTep(duongDan: string): Promise<string> {
+  const { data, error } = await db().storage.from(KHO)
+    .createSignedUrl(duongDan, 300)
+  if (error) throw error
+  return data.signedUrl
+}
+
+export async function xoaTep(t: Tep): Promise<void> {
+  // BẢNG TRƯỚC, KHO SAU — ngược với lúc tải lên, cùng một lý do: nếu xoá kho
+  // trước mà xoá bảng hỏng thì màn hình còn tên tệp đã mất.
+  const { data, error } = await db().from('tep').delete().eq('id', t.id).select('id')
+  if (error) throw error
+  if (!data?.length) throw new Error('Không xoá được — chỉ người tải lên, '
+    + 'quản lý phòng hoặc quản trị mới xoá được tệp này.')
+  await db().storage.from(KHO).remove([t.duong_dan])
+}
+
+/** Xếp một người vào phòng ban. Chỉ quản trị. */
+export async function xepPhongChoNguoi(nguoiId: string, phongMa: string | null): Promise<void> {
+  const { data, error } = await db().from('nguoi')
+    .update({ phong_ban_ma: phongMa }).eq('id', nguoiId).select('id')
+  if (error) throw error
+  if (!data?.length) throw new Error('Không xếp được phòng — chỉ quản trị mới làm được.')
+}
+
 export type VaiTro = 'quan_tri' | 'quan_ly' | 'nhan_vien' | 'chi_xem'
 
 export const NHAN_VAI_TRO: Record<VaiTro, string> = {

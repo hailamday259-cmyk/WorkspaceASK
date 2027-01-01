@@ -43,6 +43,7 @@ export function NguoiDungView() {
   const maMayNay = demo ? '' : maThietBi()
 
   const [dsMay, setDsMay] = useState<Q.ThietBi[] | null>(null)
+  const [dsPhong, setDsPhong] = useState<Q.PhongBan[]>([])
   const [loi, setLoi] = useState('')
   const [bao, setBao] = useState('')
   const [dangLuu, setDangLuu] = useState('')
@@ -53,6 +54,12 @@ export function NguoiDungView() {
   const [loiMoi, setLoiMoi] = useState('')
   const [hoiThuHoi, setHoiThuHoi] = useState<
     { id: string; ten: string; hauQua: DongHauQua[] } | null>(null)
+
+  useEffect(() => {
+    if (demo) return
+    // Phòng trống thì ô chọn chỉ còn "chưa xếp" — vẫn xem được màn, không vỡ.
+    Q.layPhongBan().then(setDsPhong).catch(() => { /* bỏ qua */ })
+  }, [demo])
 
   const taiMay = () => {
     if (demo) return
@@ -245,6 +252,7 @@ export function NguoiDungView() {
             <tr className="border-b border-zinc-100 dark:border-zinc-800">
               <th className="px-4 py-2.5 text-left text-[12px] font-medium text-zinc-500">Người</th>
               <th className="px-4 py-2.5 text-left text-[12px] font-medium text-zinc-500">Vai trò</th>
+              <th className="px-4 py-2.5 text-left text-[12px] font-medium text-zinc-500">Phòng ban</th>
               <th className="px-4 py-2.5 text-left text-[12px] font-medium text-zinc-500">Giờ/ngày</th>
               <th className="px-4 py-2.5 text-left text-[12px] font-medium text-zinc-500">Đang làm</th>
               <th className="px-4 py-2.5 text-left text-[12px] font-medium text-zinc-500">Thiết bị</th>
@@ -284,6 +292,25 @@ export function NguoiDungView() {
                             không tự đổi vai trò của mình
                           </span>
                         )}
+                      </span>
+                    )}
+                  </td>
+                  {/* Phòng ban quyết định người này thấy tệp của phòng nào
+                      trong kho tệp. Chưa xếp phòng thì không thấy tệp nào. */}
+                  <td className="px-4 py-2.5">
+                    {q.laQuanTri ? (
+                      <select value={n.phong_ban_ma ?? ''} disabled={dangLuu === n.id}
+                        aria-label={`Phòng ban của ${n.email}`}
+                        onChange={(e) => void doi(n.id,
+                          () => Q.xepPhongChoNguoi(n.id, e.target.value || null))}
+                        className="rounded-lg border border-zinc-300 bg-white px-2 py-1 text-[12.5px]
+                          disabled:opacity-50 dark:border-zinc-600 dark:bg-zinc-800">
+                        <option value="">— chưa xếp —</option>
+                        {dsPhong.map((p) => <option key={p.ma} value={p.ma}>{p.ten}</option>)}
+                      </select>
+                    ) : (
+                      <span className="text-[12.5px] text-zinc-600 dark:text-zinc-300">
+                        {dsPhong.find((p) => p.ma === n.phong_ban_ma)?.ten ?? '—'}
                       </span>
                     )}
                   </td>

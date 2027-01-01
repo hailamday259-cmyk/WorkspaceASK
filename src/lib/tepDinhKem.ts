@@ -72,6 +72,27 @@ export interface TepDinhKem {
 }
 
 import { catTheoSheet, coSheet } from './catBang'
+import { docExcel, laExcel } from './docExcel'
+
+/**
+ * Đọc một tệp của trình duyệt thành chữ.
+ *
+ * Tách ra từ ChatAgent.tsx để kho tệp dùng CHUNG một bản. Chép lại thì sớm
+ * muộn một bản biết đọc thêm định dạng mới còn bản kia thì không, và người
+ * dùng gặp cảnh cùng một tệp: chat đọc được, kho tệp bảo không.
+ *
+ * Ném lỗi nếu tệp không nhận được hoặc rỗng — người gọi bắt rồi báo lại.
+ */
+export async function docTep(f: File): Promise<TepDinhKem> {
+  const kq = nhanDuoc(f.name, f.size)
+  if (!kq.nhan) throw new Error(kq.vi_sao ?? 'Không nhận được tệp này.')
+  // Excel không đọc bằng f.text() được — nó là tệp nén nhị phân. Phải lấy
+  // ArrayBuffer rồi đổi từng sheet thành CSV.
+  const xl = laExcel(duoiTep(f.name)) ? docExcel(await f.arrayBuffer()) : null
+  const chu = xl ? xl.chu : await f.text()
+  if (!chu.trim()) throw new Error('Đọc được nhưng không có nội dung.')
+  return { ten: f.name, chu, soChuGoc: chu.length, sheet: xl?.tenSheet }
+}
 
 export interface KhoiTep { chu: string; biCat: string[]; boSheet: string[] }
 
