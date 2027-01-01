@@ -13,7 +13,8 @@ const la = (t: string, ok: boolean, ct = '') => {
   hong++; console.error(`HỎNG: ${t}${ct ? ' — ' + ct : ''}`)
 }
 
-const KHO = ['lap_lich_tu_ke_hoach', 'doc_bang_csv_xlsx', 'v62_2_3_plan_tong_the',
+const KHO = ['lap_ke_hoach_seo_geo',
+  'lap_lich_tu_ke_hoach', 'doc_bang_csv_xlsx', 'v62_2_3_plan_tong_the',
   'v62_1_4_ke_hoach_onsite', 'cn_technical_crawl_audit', 'cn_layout_audit',
   'cn_onpage_fix_spec']
 const ma = (cau: string, tep: string[] = [], chon: string[] = []) =>
@@ -100,4 +101,39 @@ if (hong) process.exit(1)
 }
 
 console.log(`skillMacDinh (gắn vào việc): ${dau} đậu, ${hong} hỏng`)
+if (hong) process.exit(1)
+
+
+// ------------------------------------------- skill lập kế hoạch SEO/GEO
+//
+// Đây là CÂU THẬT người dùng gửi trong ảnh báo lỗi. Trước đây nó không khớp
+// luật nào, nên chat báo "không skill nào khớp" dù kho có skill lập lịch.
+la('CÂU THẬT trong ảnh lỗi nay khớp skill kế hoạch',
+   ma('Soan ke hoach SEO 3 thang cho du an X theo tep dinh kem')
+     .includes('lap_ke_hoach_seo_geo'))
+la('và khớp cả skill lập lịch — hai skill bù nhau, không thay nhau',
+   ma('Soan ke hoach SEO 3 thang cho du an X')
+     .includes('lap_lich_tu_ke_hoach'))
+la('câu nhắc timeline cũng khớp',
+   ma('Dung lich viec theo sheet TIMELINE GIAI DOAN 2')
+     .includes('lap_ke_hoach_seo_geo'))
+la('câu nhắc lộ trình cũng khớp',
+   ma('Len lo trinh 6 thang cho du an A').includes('lap_ke_hoach_seo_geo'))
+la('tệp .xlsx kèm kế hoạch thì áp cả skill đọc bảng',
+   ma('Soan ke hoach theo tep', ['timeline.xlsx'])
+     .includes('doc_bang_csv_xlsx'))
+
+// Hướng hỏng ngược: áp bừa. Câu không dính dáng kế hoạch thì đừng khớp.
+la('câu audit KHÔNG kéo theo skill kế hoạch',
+   !ma('Audit ky thuat website vi-du.vn').includes('lap_ke_hoach_seo_geo'))
+la('câu báo nghỉ KHÔNG kéo theo skill kế hoạch',
+   !ma('Toi xin nghi phep thu 5 tuan sau').includes('lap_ke_hoach_seo_geo'))
+la('người dùng đã chọn tay thì KHÔNG áp gì cả',
+   ma('Soan ke hoach SEO 3 thang', [], ['cn_layout_audit']).length === 0)
+
+// Kho chưa nạp thì im, chứ không gửi một mã trống để model đoán.
+la('kho trống thì không áp skill kế hoạch',
+   skillMacDinh('Soan ke hoach SEO 3 thang', [], []).length === 0)
+
+console.log(`skillMacDinh (kế hoạch SEO/GEO): ${dau} đậu, ${hong} hỏng`)
 if (hong) process.exit(1)

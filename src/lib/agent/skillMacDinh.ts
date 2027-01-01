@@ -31,8 +31,20 @@ export interface SkillGoiY {
 /** Dấu hiệu trong câu → skill. Xét theo thứ tự, câu khớp nhiều thì lấy nhiều. */
 const LUAT: { ma: string; mau: RegExp; viSao: string }[] = [
   {
+    // Đặt TRƯỚC lap_lich_tu_ke_hoach, nhưng cả hai cùng khớp là cố ý: skill
+    // này lo đối chiếu và chia giai đoạn, skill kia lo đọc bảng thành việc.
+    //
+    // «ke hoach» đứng một mình là đủ rộng nhưng không rộng quá: câu có chữ
+    // ấy mà không phải nhờ soạn kế hoạch thì hiếm, còn bỏ sót thì đúng lỗi
+    // trong ảnh người dùng gửi — «soạn kế hoạch SEO 3 tháng» không khớp luật
+    // nào, nên chat báo "không skill nào khớp" dù kho có skill lập lịch.
+    ma: 'lap_ke_hoach_seo_geo',
+    mau: /\b(ke hoach|timeline|lo trinh|roadmap)\b/,
+    viSao: 'câu yêu cầu soạn kế hoạch hoặc đọc timeline',
+  },
+  {
     ma: 'lap_lich_tu_ke_hoach',
-    mau: /\b(lich|timeline|len lich|soan lich|xep lich|ke hoach tuan|ke hoach thang|tao viec|len viec|phan viec)\b/,
+    mau: /\b(lich|timeline|len lich|soan lich|xep lich|ke hoach|tao viec|len viec|phan viec)\b/,
     viSao: 'câu yêu cầu lên lịch hoặc tạo việc',
   },
   {

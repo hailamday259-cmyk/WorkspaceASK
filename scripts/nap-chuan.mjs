@@ -23,6 +23,16 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 const GOC = 'chuan-nghe'
+/**
+ * Tiêu chuẩn dùng chung, không thuộc một quy trình nghề nào: cách đọc bảng,
+ * cách lập lịch từ kế hoạch. Mỗi tệp một skill, frontmatter khai ten/ma/agent.
+ *
+ * TRƯỚC ĐÂY thư mục này KHÔNG được đọc: hai skill trong đó được chép tay vào
+ * cuối tệp seed, sau cả `commit;`. Nghĩa là chạy lại `node scripts/nap-chuan.mjs`
+ * đúng như dòng đầu tệp seed dặn là XOÁ SẠCH chúng — và chẳng ai biết cho tới
+ * lúc chat báo "không skill nào khớp".
+ */
+const GOC_TIEU_CHUAN = 'tieu-chuan'
 
 /** Nháy đơn trong chuỗi SQL phải nhân đôi. Dùng cho mọi giá trị chữ. */
 const sql = (s) => `'${String(s).replace(/'/g, "''")}'`
@@ -183,6 +193,34 @@ for (const thuMuc of readdirSync(GOC).sort()) {
     }
     if ((kn[b.ten] ?? []).length) ra.push('')
   }
+}
+
+// ------------------------------------------------- tiêu chuẩn dùng chung
+// Nằm TRONG cùng giao dịch với phần trên: bản chép tay cũ đặt sau `commit;`,
+// nên seed hỏng giữa chừng là kho skill còn một nửa mà không ai hay.
+for (const tep of readdirSync(GOC_TIEU_CHUAN).sort()) {
+  if (!tep.endsWith('.md')) continue
+  const tho = readFileSync(join(GOC_TIEU_CHUAN, tep), 'utf8')
+  const dau = /^---\n([\s\S]*?)\n---\n/.exec(tho)
+  if (!dau) throw new Error(`${tep}: thiếu phần khai báo giữa hai dòng ---`)
+  const lay = (k) => (new RegExp(`^${k}:\\s*(.+)$`, 'm').exec(dau[1]) ?? [])[1]?.trim()
+  const ten = lay('ten')
+  const ma = lay('ma')
+  if (!ten || !ma) throw new Error(`${tep}: thiếu ten: hoặc ma: trong phần khai báo`)
+  // Mã trong tệp viết gạch nối cho dễ đọc; cột ma trong CSDL dùng gạch dưới.
+  const maDb = ma.replace(/-/g, '_')
+  const than = tho.slice(dau[0].length).trim()
+
+  ra.push(`-- ${ten}. Nguồn: ${join(GOC_TIEU_CHUAN, tep)}`)
+  ra.push(
+    `insert into chuan_skill (ma, ten, noi_dung, agent_ma) values\n` +
+      `  (${sql(maDb)}, ${sql(ten)}, ${sql(than)}, null)\n` +
+      `on conflict (ma) do update set\n` +
+      `  ten = excluded.ten, noi_dung = excluded.noi_dung,\n` +
+      `  phien_ban = chuan_skill.phien_ban + 1, dang_dung = true, sua_luc = now();`,
+  )
+  ra.push('')
+  soChuan++
 }
 
 ra.push('commit;')
