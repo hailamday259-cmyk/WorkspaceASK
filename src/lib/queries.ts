@@ -1,5 +1,6 @@
 import { db } from './supabase'
 import { doLoiHam } from './loiHam'
+import type { ViecThongKe } from './thongKePhong'
 import { dungLoiNhac } from './loiNhac'
 import type {
   Agent,
@@ -560,6 +561,27 @@ export async function doiPhongChoAgent(agentMa: string, phongMa: string | null):
     .update({ phong_ban_ma: phongMa }).eq('ma', agentMa).select('ma')
   if (error) throw error
   if (!data?.length) throw new Error('Không đổi được phòng của agent — cần quyền quản trị.')
+}
+
+/** Việc của một phòng, đủ cột cho dashboard tính. Không kéo mô tả dài. */
+export async function layViecPhong(phongMa: string): Promise<ViecThongKe[]> {
+  const { data, error } = await db().from('viec')
+    .select('id,ten,trang_thai,gio_uoc,han,xong_luc,tu_agent,chuan_ma,phong_ban_ma')
+    .eq('phong_ban_ma', phongMa)
+  if (error) throw error
+  return (data ?? []) as unknown as ViecThongKe[]
+}
+
+/** Bản đồ bước chuẩn → agent, để dashboard gom giờ theo agent mà không phải
+ *  nối bảng trong từng truy vấn. */
+export async function banDoChuanAgent(): Promise<Record<string, string>> {
+  const { data, error } = await db().from('chuan_skill').select('ma,agent_ma')
+  if (error) throw error
+  const d: Record<string, string> = {}
+  for (const c of (data ?? []) as { ma: string; agent_ma: string | null }[]) {
+    if (c.agent_ma) d[c.ma] = c.agent_ma
+  }
+  return d
 }
 
 export type VaiTro = 'quan_tri' | 'quan_ly' | 'nhan_vien' | 'chi_xem'

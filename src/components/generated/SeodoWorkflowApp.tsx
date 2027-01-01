@@ -31,6 +31,7 @@ import { NoiAIView } from "../NoiAIView";
 import { NhatKyView } from "../NhatKyView";
 import { DonViecView } from "../DonViec";
 import { PhongBanView } from "../PhongBanView";
+import { ChonPhongView, PhongDashboard } from "../PhongDashboard";
 import { NguoiDungView } from "../NguoiDungView";
 import { GanttView } from "../Gantt";
 import { KaizenAIView } from "../KaizenAI";
@@ -40,6 +41,7 @@ const ICON: Record<string, TenIcon> = {
   "bang-viec": "grid",
   "don-viec": "alert",
   "phong-ban": "grid",
+  phong: "chart",
   "nguoi-dung": "bot",
   "quan-tri-muc-tieu": "chart",
   "chat-495": "chat",
@@ -146,6 +148,7 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
     "bang-viec": <PlanView />,
     "don-viec": <DonViecView />,
     "phong-ban": <PhongBanView />,
+    phong: <ChonPhongView />,
     "nguoi-dung": <NguoiDungView />,
     "ke-hoach": <PlanView />,
     "xep-lich": <XepLichView />,
@@ -171,7 +174,10 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
     "quan-ly-du-an": <KpiView />,
   };
 
-  const crumbs = BREADCRUMB[view] ?? ["Trang chủ"];
+  // #/phong/<ma> không có trong BREADCRUMB vì mã phòng do người dùng đặt.
+  const crumbs = view.startsWith("phong/")
+    ? ["Dashboard phòng", view.slice("phong/".length)]
+    : BREADCRUMB[view] ?? ["Trang chủ"];
   const isChatRoute = view.startsWith("chat-");
 
   return (
@@ -470,7 +476,11 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
                   có băng này, nên 14 màn còn lại hiện số liệu mẫu mà không nói
                   gì — nhìn y như số thật. */}
               {demo && <BangDemo />}
-              {VIEWS[view] ?? VIEWS["trang-chu"]}
+              {/* #/phong/<ma> mang mã phòng trong đường dẫn, nên không tra
+                  thẳng trong VIEWS được như các màn khác. */}
+              {view.startsWith("phong/")
+                ? <PhongDashboard phongMa={view.slice("phong/".length)} />
+                : VIEWS[view] ?? VIEWS["trang-chu"]}
             </div>
           </main>
         </div>
