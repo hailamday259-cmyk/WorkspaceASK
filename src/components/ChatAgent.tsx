@@ -8,7 +8,7 @@
  * thì lịch vẫn phải qua người duyệt.
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { quyen, useAuth } from '../lib/auth'
 import {
   chayYDinh, ganVaoLich, hieuCau,
@@ -67,7 +67,15 @@ const GOI_Y = [
 ]
 
 export function ChatAgentView(
-  { nhung = false, goiY = [] }: { nhung?: boolean; goiY?: string[] } = {},
+  { nhung = false, goiY = [], phongMa, agentMa, duAnId }: {
+    nhung?: boolean; goiY?: string[]
+    /** Phòng ban sở hữu hội thoại: quyết định AI ĐỌC ĐƯỢC nó. */
+    phongMa?: string
+    /** Phòng làm việc (agent) của chip đang chọn: mỗi chip một mạch hội
+     *  thoại riêng, và kho skill thu lại còn chuẩn của agent ấy. */
+    agentMa?: string
+    duAnId?: string | null
+  } = {},
 ) {
   const { toi } = useAuth()
   const { chiXem } = quyen(toi?.vai_tro)
@@ -81,7 +89,67 @@ export function ChatAgentView(
   // Bên của model đang ép, đi liền với epMoHinh. Giữ riêng chứ không đoán
   // theo tên model: tên model đổi liên tục, đoán sai là gửi nhầm nhà.
   const [epNha, setEpNha] = useState('')
-  const rChuan = useChuan()
+  const rChuanTatCa = useChuan()
+  // Tên phòng ban, chỉ để câu nhắc gọi đúng tên thay vì đọc ra mã.
+  const [tenPhong, setTenPhong] = useState<string | null>(null)
+  useEffect(() => {
+    if (!phongMa) { setTenPhong(null); return }
+    let con = true
+    Q.layPhongBan()
+      .then((ds) => { if (con) setTenPhong(ds.find((b) => b.ma === phongMa)?.ten ?? null) })
+      .catch(() => { if (con) setTenPhong(null) })
+    return () => { con = false }
+  }, [phongMa])
+
+  // Hội thoại cũ của phòng, đọc lại khi mở tab.
+  const [dangDocCu, setDangDocCu] = useState(false)
+  useEffect(() => {
+    if (!phongMa || !coSupabase) return
+    let con = true
+    setDangDocCu(true)
+    ;(async () => {
+      try {
+        const pid = await Q.layPhienPhong(phongMa, duAnId ?? null, agentMa ?? null)
+        if (!con || !pid) return
+        phienRef.current = pid
+        const ds = await Q.layTinNhanPhien(pid)
+        if (!con) return
+        // Dựng lại dưới dạng chữ thôi. KHÔNG dựng lại nút "duyệt và tạo
+        // việc" của lượt cũ: bấm lại là tạo việc lần hai, mà người đọc
+        // không có cách nào biết lượt đó đã duyệt hay chưa.
+        setLuot(ds.map((t) => t.vai === 'user'
+          ? { ai: 'nguoi' as const, chu: t.noi_dung?.chu ?? '' }
+          : { ai: 'agent' as const, chu: t.noi_dung?.chu ?? '' }))
+      } catch { /* đọc hỏng thì bắt đầu hội thoại mới, không chặn người ta gõ */ }
+      finally { if (con) setDangDocCu(false) }
+    })()
+    return () => { con = false }
+  }, [phongMa, agentMa, duAnId])
+
+  // Chuẩn của riêng phòng này. Không chỉ cho gọn: chat trong phòng SEO mà
+  // thấy cả chuẩn của phòng khác thì model có thể vớ nhầm chuẩn, và câu trả
+  // lời sai chứ không phải chỉ dài.
+  const [maPhong, setMaPhong] = useState<Set<string> | null>(null)
+  useEffect(() => {
+    if (!agentMa) { setMaPhong(null); return }
+    let con = true
+    Q.chuanTheoAgent(agentMa)
+      .then((ds) => { if (con) setMaPhong(new Set(ds)) })
+      // Đọc hỏng thì KHÔNG mở lại cả kho: thà không gợi ý skill nào còn hơn
+      // gợi ý nhầm chuẩn của phòng khác.
+      .catch(() => { if (con) setMaPhong(new Set()) })
+    return () => { con = false }
+  }, [agentMa])
+
+  const rChuan = useMemo(() => (
+    !agentMa
+      ? rChuanTatCa
+      : {
+          ...rChuanTatCa,
+          dangTai: rChuanTatCa.dangTai || maPhong === null,
+          duLieu: (rChuanTatCa.duLieu ?? []).filter((c) => maPhong?.has(c.ma)),
+        }
+  ), [rChuanTatCa, agentMa, maPhong])
   const [dangChay, setDangChay] = useState(false)
   // Tiến trình của lượt đang chạy. Mỗi bước là việc THẬT app vừa làm, không
   // phải hoạt ảnh cho đỡ sốt ruột.
@@ -383,7 +451,10 @@ export function ChatAgentView(
     ]
     try {
       if (!phienRef.current && coSupabase) {
-        phienRef.current = await Q.moPhien(toi.id, cau)
+        phienRef.current = await Q.moPhien(toi.id, cau,
+          phongMa
+            ? { phong_ban_ma: phongMa, du_an_id: duAnId ?? null, agent_ma: agentMa ?? null }
+            : undefined)
       }
       if (phienRef.current) {
         await Q.ghiTinNhan(phienRef.current, 'user', {
@@ -515,6 +586,14 @@ export function ChatAgentView(
     // nhung = đặt trong Trang chủ: không chiếm hết chiều cao, và khung lời
     // thoại tự co theo nội dung thay vì cuộn riêng.
     <div className={nhung ? 'flex flex-col' : 'flex h-full flex-col'}>
+      {phongMa && (
+        <p className="mb-2 rounded-xl bg-amber-50 px-3 py-2 text-[12px] text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+          Mạch riêng của phòng làm việc này, <b>dùng chung cả phòng
+          {' '}{tenPhong ?? phongMa}</b> — mọi người trong phòng đọc được.
+          Cần hỏi riêng thì sang màn Chat.
+          {dangDocCu && <span className="ml-1 opacity-70">Đang đọc lại hội thoại cũ…</span>}
+        </p>
+      )}
       <div className={nhung
         ? 'space-y-4 pb-4'
         : 'min-h-0 flex-1 space-y-4 overflow-y-auto pb-4'}>

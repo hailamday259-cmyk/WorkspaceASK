@@ -830,6 +830,47 @@ export async function layBaiHocTheoId(ids: string[]): Promise<{ id: string; noi_
   return (data ?? []) as { id: string; noi_dung: string }[]
 }
 
+
+/** Mã các bước chuẩn của một agent — kho skill của phòng làm việc đó. */
+export async function chuanTheoAgent(agentMa: string): Promise<string[]> {
+  const { data, error } = await db().from('chuan_skill')
+    .select('ma').eq('dang_dung', true).eq('agent_ma', agentMa)
+  if (error) throw error
+  return (data ?? []).map((c) => (c as { ma: string }).ma)
+}
+
+/**
+ * Phiên chat đang mở của một phòng làm việc trong một dự án.
+ *
+ * Mỗi bộ (phòng ban × dự án × phòng làm việc) dùng CHUNG một phiên, nên cả
+ * phòng nối tiếp được câu chuyện của nhau thay vì mỗi người một mạch riêng.
+ * Lấy phiên mới chạm gần nhất; không có thì trả null và chỗ gọi tự mở phiên
+ * mới ở lượt đầu.
+ */
+export async function layPhienPhong(
+  phongMa: string, duAnId: string | null, agentMa?: string | null,
+): Promise<string | null> {
+  let q = db().from('phien_chat').select('id')
+    .eq('phong_ban_ma', phongMa).order('sua_luc', { ascending: false }).limit(1)
+  q = duAnId ? q.eq('du_an_id', duAnId) : q.is('du_an_id', null)
+  q = agentMa ? q.eq('agent_ma', agentMa) : q.is('agent_ma', null)
+  const { data, error } = await q
+  if (error || !data?.length) return null
+  return (data[0] as { id: string }).id
+}
+
+/** Các lượt đã lưu của một phiên, cũ trước mới sau. */
+export async function layTinNhanPhien(
+  phienId: string, gioiHan = 60,
+): Promise<{ id: string; vai: string; noi_dung: NoiDungTin; tao_luc: string }[]> {
+  const { data, error } = await db().from('tin_nhan')
+    .select('id,vai,noi_dung,tao_luc')
+    .eq('phien_id', phienId).order('tao_luc', { ascending: true }).limit(gioiHan)
+  if (error) throw error
+  return (data ?? []) as unknown as
+    { id: string; vai: string; noi_dung: NoiDungTin; tao_luc: string }[]
+}
+
 export type VaiTro = 'quan_tri' | 'quan_ly' | 'nhan_vien' | 'chi_xem'
 
 export const NHAN_VAI_TRO: Record<VaiTro, string> = {
@@ -1236,11 +1277,19 @@ export interface NoiDungTin {
 }
 
 /** Mở một phiên chat mới. Trả về id, hoặc null nếu không ghi được. */
-export async function moPhien(nguoiId: string, tieuDe: string): Promise<string | null> {
+export async function moPhien(
+  nguoiId: string, tieuDe: string,
+  kem?: { phong_ban_ma?: string | null; du_an_id?: string | null; agent_ma?: string | null },
+): Promise<string | null> {
   const { data, error } = await db()
     .from('phien_chat')
     // Cắt tiêu đề: nó là câu đầu của người dùng, có thể dài cả nghìn chữ.
-    .insert({ nguoi_id: nguoiId, tieu_de: tieuDe.slice(0, 120) })
+    .insert({
+      nguoi_id: nguoiId, tieu_de: tieuDe.slice(0, 120),
+      phong_ban_ma: kem?.phong_ban_ma ?? null,
+      du_an_id: kem?.du_an_id ?? null,
+      agent_ma: kem?.agent_ma ?? null,
+    })
     .select('id')
   // RLS chặn insert thì PostgREST trả 201 với THÂN RỖNG, không có lỗi nào.
   // Phải soát độ dài, kẻo tưởng đã mở phiên rồi ghi tin nhắn vào hư không.

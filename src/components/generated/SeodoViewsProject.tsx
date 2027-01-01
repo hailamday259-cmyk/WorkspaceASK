@@ -22,6 +22,7 @@ import { ChayNhieuViec } from "../ChayNhieuViec";
 import { chayDuoc } from "../../lib/chayDuoc";
 import { tomTatViec } from "../../lib/tomTatViec";
 import { gopAgent } from "../../lib/agentDuAn";
+import { ChatAgentView } from "../ChatAgent";
 import {
   locPhong, phongCuaDuAn, theLoc, theViec, viecCuaPhong, viecKhongPhong,
   type BoLoc,
@@ -946,25 +947,18 @@ export function RoomView() {
             })}
           </div>
 
-          {/* Bản mẫu có ô chat phòng kèm dòng "vẫn nhớ chuyện cũ". Chỗ chat thật
-              (màn Chat) giữ hội thoại trong bộ nhớ trình duyệt, tải lại là mất,
-              và CSDL chưa có chỗ gắn hội thoại vào từng phòng. Dựng ô chat ở
-              đây là hứa nhớ mà thực ra quên, nên thay bằng lối sang màn Chat. */}
-          <Card className="mb-4 !py-3">
-            <div className="flex flex-wrap items-center gap-2 text-[12px] text-zinc-500 dark:text-zinc-400">
-              <Icon name="help" className="h-3.5 w-3.5" />
-              <span>
-                Hội thoại riêng từng phòng chưa lưu được: CSDL chưa có chỗ gắn hội
-                thoại vào phòng, nên chưa làm ô chat ở đây.
-              </span>
-              <button
-                type="button"
-                onClick={() => { window.location.hash = "#/chat"; }}
-                className="ml-auto rounded-lg border border-zinc-200 px-2.5 py-1 text-[12px] font-medium text-zinc-600 hover:border-zinc-300 dark:border-zinc-700 dark:text-zinc-300"
-              >
-                Mở màn Chat
-              </button>
-            </div>
+          {/* Ô chat của riêng phòng này, dùng chung cả phòng. Trước đây chỗ
+              này là một lời xin lỗi kèm nút "Mở màn Chat" — mà nút đó lại đưa
+              sang màn Nhật ký, vì ở chế độ thật #/chat là nhật ký chứ không
+              phải ô chat. Giờ chat nằm ngay đây, và kho skill bị giới hạn vào
+              agent của phòng để model không vớ nhầm chuẩn phòng khác. */}
+          <Card className="mb-4">
+            <ChatAgentView
+              nhung
+              agentMa={phong ?? undefined}
+              phongMa={dsPhong.find((x) => x.ma === phong)?.phong_ban_ma ?? undefined}
+              duAnId={duAnId}
+            />
           </Card>
 
           <div className="mb-3 flex flex-wrap gap-1.5">

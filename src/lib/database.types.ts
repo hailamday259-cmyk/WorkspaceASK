@@ -343,6 +343,8 @@ export interface Agent {
   ma: string
   ten: string
   nhom: string
+  /** Phòng ban của agent (0017). Null với agent chưa xếp phòng. */
+  phong_ban_ma: string | null
   mo_ta: string | null
   thu_tu: number
   dang_dung: boolean
