@@ -584,6 +584,82 @@ export async function banDoChuanAgent(): Promise<Record<string, string>> {
   return d
 }
 
+// ---------------------------------------------------------------- hàng đợi
+
+export interface DongHangDoi {
+  id: string
+  viec_id: string
+  agent_ma: string
+  phong_ban_ma: string | null
+  trang_thai: 'cho' | 'can_duyet' | 'dang_chay' | 'xong' | 'hong'
+  lan_thu: number
+  loi: string | null
+  tao_luc: string
+  viec: { ten: string; chuan_ma: string | null } | null
+}
+
+export async function layHangDoi(): Promise<DongHangDoi[]> {
+  const { data, error } = await db().from('hang_doi_agent')
+    .select('id,viec_id,agent_ma,phong_ban_ma,trang_thai,lan_thu,loi,tao_luc,'
+      + 'viec:viec_id(ten,chuan_ma)')
+    .order('tao_luc', { ascending: false }).limit(200)
+  if (error) throw error
+  return (data ?? []) as unknown as DongHangDoi[]
+}
+
+/**
+ * Duyệt cho chạy: đổi 'can_duyet' hoặc 'hong' sang 'cho'.
+ *
+ * Đặt lại lan_thu về 0 khi duyệt lại việc hỏng — nếu không, việc đã thử 3 lần
+ * sẽ bị hàng đợi bỏ qua ngay lập tức và người duyệt tưởng là đã cho chạy.
+ */
+export async function duyetChoChay(ids: string[]): Promise<number> {
+  if (ids.length === 0) return 0
+  const { data, error } = await db().from('hang_doi_agent')
+    .update({ trang_thai: 'cho', lan_thu: 0, loi: null })
+    .in('id', ids).select('id')
+  if (error) throw error
+  return (data ?? []).length
+}
+
+/** Bỏ khỏi hàng đợi. Việc vẫn còn, chỉ là không tự chạy nữa. */
+export async function boKhoiHangDoi(ids: string[]): Promise<number> {
+  if (ids.length === 0) return 0
+  const { data, error } = await db().from('hang_doi_agent')
+    .delete().in('id', ids).select('id')
+  if (error) throw error
+  return (data ?? []).length
+}
+
+/** Gọi hàm xep-viec một lượt bằng tay. */
+export async function chayHangDoi(chiXep = false): Promise<{
+  da_xep: number; da_chay: number; hong?: number; loi?: string; dung_vi?: string
+}> {
+  const { data, error } = await db().functions.invoke('xep-viec', {
+    body: { chi_xep: chiXep },
+  })
+  if (error) throw new Error(await doLoiHam(error))
+  return data as { da_xep: number; da_chay: number }
+}
+
+/** Bước chuẩn kèm cờ tự chạy, cho màn bật tắt cửa an toàn. */
+export async function layChuanTuChay(): Promise<
+  { ma: string; ten: string; agent_ma: string | null; tu_chay_duoc: boolean }[]
+> {
+  const { data, error } = await db().from('chuan_skill')
+    .select('ma,ten,agent_ma,tu_chay_duoc').eq('dang_dung', true).order('ma')
+  if (error) throw error
+  return (data ?? []) as { ma: string; ten: string; agent_ma: string | null; tu_chay_duoc: boolean }[]
+}
+
+/** Bật tắt cờ tự chạy. Chỉ quản trị — trigger chot_co_tu_chay() chặn phần còn lại. */
+export async function datTuChay(ma: string, bat: boolean): Promise<void> {
+  const { data, error } = await db().from('chuan_skill')
+    .update({ tu_chay_duoc: bat }).eq('ma', ma).select('ma')
+  if (error) throw error
+  if (!data?.length) throw new Error('Không đổi được cờ tự chạy — chỉ quản trị mới bật tắt được.')
+}
+
 export type VaiTro = 'quan_tri' | 'quan_ly' | 'nhan_vien' | 'chi_xem'
 
 export const NHAN_VAI_TRO: Record<VaiTro, string> = {
@@ -1286,6 +1362,18 @@ export interface DuAnMoiVao {
   ngay_ket_thuc?: string | null
   phu_trach_id?: string | null
   so_hop_dong?: string | null
+  /** Tên miền chính, ví dụ vi-du.vn. Hàng đợi tự chạy cần nó để biết đang
+   *  làm cho site nào; không có thì việc của dự án bị bỏ qua. */
+  ten_mien?: string | null
+}
+
+/** Sửa tên miền của một dự án đã có. */
+export async function doiTenMien(duAnId: string, mien: string | null): Promise<void> {
+  const { data, error } = await db().from('du_an')
+    .update({ ten_mien: mien }).eq('id', duAnId).select('id')
+  if (error) throw error
+  // RLS chặn update thì KHÔNG báo lỗi, chỉ 0 dòng.
+  if (!data?.length) throw new Error('Không đổi được tên miền — cần quyền quản trị hoặc quản lý.')
 }
 
 /**

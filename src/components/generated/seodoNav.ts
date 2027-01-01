@@ -15,6 +15,7 @@ export const NAV_MAIN: NavItem[] = [
   { id: "gantt", label: "Gantt theo giờ" },
   { id: "kaizen-ai", label: "Kaizen AI" },
   { id: "phong", label: "Dashboard phòng" },
+  { id: "hang-doi", label: "Hàng đợi agent" },
   { id: "quan-tri-muc-tieu", label: "Quản trị mục tiêu" },
   { id: "bao-cao", label: "Báo cáo toàn công ty" },
 ];
@@ -48,6 +49,7 @@ export const BREADCRUMB: Record<string, string[]> = {
   "day-skill": ["Cài đặt", "Dạy skill"],
   "phong-ban": ["Cài đặt", "Phòng ban"],
   phong: ["Phòng ban", "Dashboard"],
+  "hang-doi": ["Phòng ban", "Hàng đợi agent"],
   "nguoi-dung": ["Cài đặt", "Người dùng & phân quyền"],
   "may-agent": ["Cài đặt", "Máy agent & tài khoản AI"],
   "huong-dan": ["Cài đặt", "Hướng dẫn"],

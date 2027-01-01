@@ -57,6 +57,10 @@ export function HopThemDuAn({
     { ma: maHien, ten, ngay_bat_dau: batDau, ngay_ket_thuc: ketThuc }, maDaCo,
   );
   const loiCua = (t: string) => loi.find((l) => l.truong === t)?.cau;
+  // Tên miền: hàng đợi tự chạy CẦN nó để biết đang làm cho site nào. Trước
+  // đây người dùng gõ tên miền mỗi lần bấm "Giao cho AI" và nó không được lưu
+  // ở đâu, nên không có ai gõ là AI không chạy được.
+  const [tenMien, setTenMien] = useState("");
   const [daGui, setDaGui] = useState(false);
 
   const luu = async () => {
@@ -69,6 +73,8 @@ export function HopThemDuAn({
         khach_hang_id: khachId || null, loai,
         ngay_bat_dau: batDau || null, ngay_ket_thuc: ketThuc || null,
         phu_trach_id: phuTrach || null,
+        ten_mien: tenMien.trim().toLowerCase()
+          .replace(/^https?:\/\//, "").replace(/\/.*$/, "") || null,
       }, toiId);
       xong(d); dong();
     } catch (e) {
@@ -111,6 +117,13 @@ export function HopThemDuAn({
               </select>
             </label>
           </div>
+
+          <O nhanO="Tên miền" gt={tenMien} dat={setTenMien}
+             placeholder="vi-du.vn" />
+          <p className="-mt-2 text-[11.5px] text-zinc-400 dark:text-zinc-500">
+            Để trống cũng được, nhưng hàng đợi tự chạy sẽ bỏ qua việc của dự án
+            này vì không biết làm cho site nào.
+          </p>
 
           <O nhanO="Tên dự án" gt={ten} dat={setTen}
              placeholder="SEO tổng thể 2026" loi={daGui ? loiCua("ten") : undefined} />
