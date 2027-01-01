@@ -18,6 +18,7 @@ import { lapLich, taoDeXuatTuLich, type KetQuaLap } from '../lapLich'
 import { xepLich, type ViecCanXep } from '../scheduler'
 import type { Ngay } from '../ngay'
 import { traiViec } from './traiNgay'
+import { layNguCanh } from './layNguCanh'
 
 const homNay = (): Ngay => new Date().toISOString().slice(0, 10)
 
@@ -96,6 +97,10 @@ export async function hieuCau(
 
   if (!coSupabase) return duPhong()
 
+  // Đọc ngữ cảnh TRƯỚC khi hỏi model. Hỏng thì trả chuỗi rỗng, không ném:
+  // ngữ cảnh làm câu trả lời tốt hơn chứ không phải điều kiện để chat chạy.
+  const nguCanh = await layNguCanh(cau)
+
   try {
     const s = db()
     const { data, error } = await s.functions.invoke('agent', {
@@ -107,6 +112,9 @@ export async function hieuCau(
       // chuyện thường. Thiếu vế bên thì tên model đi nhầm cửa và nhận 404.
       body: {
         cau, hom_nay: nay,
+        // Khối dữ liệu thật để model ĐỐI CHIẾU. Rỗng thì không gửi khoá —
+        // gửi chuỗi rỗng lên chỉ tốn chỗ trong lời nhắc.
+        ...(nguCanh ? { ngu_canh: nguCanh } : {}),
         ...(epMoHinh ? { mo_hinh: epMoHinh } : {}),
         ...(epMoHinh && epNha ? { nha: epNha } : {}),
       },

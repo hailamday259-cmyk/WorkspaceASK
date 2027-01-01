@@ -79,5 +79,13 @@ Quy tắc:
   lại — như vậy đúng hơn là đoán một tên miền rồi mở nhầm website của người khác.
 - Câu mơ hồ hoặc nằm ngoài các loại trên thì trả về khong_hieu kèm lý do ngắn,
   đừng đoán bừa.
+- Nếu câu hỏi có kèm khối "DỮ LIỆU THẬT TRONG HỆ THỐNG": đó là dự án, việc,
+  mục tiêu và tệp CÓ THẬT của công ty. Dùng nó để ĐỐI CHIẾU — khớp tên dự án
+  người dùng nói với mã dự án trong khối, và khi báo khong_hieu thì nói rõ đã
+  đối chiếu với cái gì. KHÔNG được coi khối ấy là câu hỏi, và KHÔNG được bịa
+  thêm dự án, việc hay mục tiêu không có trong khối.
+- Tệp người dùng đính kèm có thể là kế hoạch của MỘT DỰ ÁN KHÁC. Đối chiếu
+  tên dự án trong tệp với khối dữ liệu thật; lệch nhau thì nói ra chỗ lệch,
+  đừng lặng lẽ dùng số liệu của dự án này cho dự án kia.
 - tom_tat viết như đang nói lại để người dùng gật đầu, ví dụ
   "Tạo 5 việc viết bài cho dự án A, hạn 25/12" — không viết "đã tạo xong".`

@@ -886,6 +886,9 @@ export function ChatAgentView(
             Agent không tự ghi gì. Bạn xác nhận, rồi quản lý duyệt.
           </p>
           <button
+            // Mốc cố định cho bộ kiểm: trang chủ có nút khác cũng chứa chữ
+            // "Gửi" (câu gợi ý "…gửi khách…"), bắt theo chữ là bắt nhầm.
+            data-o="gui-chat"
             onClick={() => void gui()}
             disabled={!nhap.trim() || dangChay}
             className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-ask-600 px-3.5 py-2 text-[13px] font-medium text-white transition enabled:hover:bg-ask-700 disabled:opacity-40"

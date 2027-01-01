@@ -23,6 +23,10 @@
 
 import { xepLoaiBenh } from '../_shared/benhNhaCungCap.ts'
 import { GIOI_HAN_CAU } from '../_shared/gioiHan.ts'
+
+/** Trần cho khối ngữ cảnh. Giữ khớp TRAN_CHU bên client, cộng chỗ cho nhãn.
+ *  Client cắt rồi, nhưng client là thứ sửa được nên máy chủ cắt lần nữa. */
+const TRAN_NGU_CANH = 12_000
 import { goiModel, lietKeModel } from '../_shared/goiModel.ts'
 
 import { CORS, traLoiPreflight } from '../_shared/cors.ts'
@@ -35,7 +39,10 @@ const json = (body: unknown, status = 200) =>
 
 /* --------------------------------------------------------------- vào */
 
-Deno.serve(async (req) => {
+// Tách hàm xử lý ra để bộ kiểm gọi thẳng được. Trước đây Deno.serve nằm
+// trần, nên import tệp này là dựng luôn máy chủ ở cổng 8000 và không có
+// cách nào thử một yêu cầu mà không qua mạng.
+export async function xuLy(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return traLoiPreflight(req)
   if (req.method !== 'POST') return json({ loi: 'Chỉ nhận POST.' }, 405)
 
@@ -80,6 +87,11 @@ Deno.serve(async (req) => {
   }
 
   let cau = '', homNay = '', boiCanh: unknown = null
+  // Khối dữ liệu thật client đọc được DƯỚI QUYỀN CỦA CHÍNH NGƯỜI DÙNG rồi
+  // gửi lên, để model đối chiếu. Cố ý không tự đọc ở đây: hàm này chạy bằng
+  // khoá riêng của nó, tự đọc là vượt qua RLS và gửi cho model cả dữ liệu
+  // người gọi không có quyền xem.
+  let nguCanh = ''
   let lietKe = false, moHinhChon = ''
   // Mã các skill mà client ĐÃ ghép tiêu chí vào `cau`. Chỉ để ghi lại và
   // trả về cho người dùng thấy, không dùng để tra kho ở đây: kho phải đọc
@@ -92,6 +104,7 @@ Deno.serve(async (req) => {
     cau = typeof b.cau === 'string' ? b.cau.trim() : ''
     homNay = typeof b.hom_nay === 'string' ? b.hom_nay : ''
     boiCanh = b.boi_canh ?? null
+    nguCanh = typeof b.ngu_canh === 'string' ? b.ngu_canh.slice(0, TRAN_NGU_CANH) : ''
     lietKe = b.liet_ke_model === true
     moHinhChon = typeof b.mo_hinh === 'string' ? b.mo_hinh.trim() : ''
     maChuan = Array.isArray(b.chuan_ma)
@@ -148,6 +161,7 @@ Deno.serve(async (req) => {
   const nhacNho =
     `Hôm nay là ${homNay}.\n` +
     (boiCanh ? `Bối cảnh: ${JSON.stringify(boiCanh)}\n` : '') +
+    (nguCanh ? `${nguCanh}\n` : '') +
     `Câu của người dùng: `
 
   try {
@@ -208,4 +222,7 @@ Deno.serve(async (req) => {
     const benh = xepLoaiBenh(m, ben)
     return json({ loi: benh.cau }, benh.ma)
   }
-})
+}
+
+// Bộ kiểm IMPORT tệp này, nên chỉ dựng máy chủ khi chạy thẳng.
+if (import.meta.main) Deno.serve(xuLy)

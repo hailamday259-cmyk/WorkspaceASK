@@ -226,7 +226,12 @@ async function hoiClaude(
   khoa: string, cau: string, nhacNho: string, ep = '',
 ): Promise<KetQua> {
   const moHinh = ep || Deno.env.get('ANTHROPIC_MODEL') || 'claude-opus-5-6'
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
+  // Đọc ANTHROPIC_BASE_URL như OPENAI_BASE_URL và GEMINI_BASE_URL. Trước đây
+  // chỗ này ghi cứng, nên bộ kiểm nào đi qua đường Claude là GỌI RA MẠNG
+  // THẬT — tốn tiền, và hỏng khi máy chạy kiểm không có mạng.
+  const goc = (Deno.env.get('ANTHROPIC_BASE_URL') ?? 'https://api.anthropic.com')
+    .replace(/\/+$/, '')
+  const r = await fetch(`${goc}/v1/messages`, {
     method: 'POST',
     headers: {
       'x-api-key': khoa,
