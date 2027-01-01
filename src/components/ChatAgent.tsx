@@ -23,6 +23,7 @@ import { docTep, ghepCau, khoiTep, type TepDinhKem } from '../lib/tepDinhKem'
 import { docExcel } from '../lib/docExcel'
 import { ghepChuan } from '../lib/ghepChuan'
 import { cauNoiSkill, chuanChoViec, skillMacDinh } from '../lib/agent/skillMacDinh'
+import { loiDocDuoc } from '../lib/loiHam'
 import { ghiNhanHong, ghiNhanNoi } from '../lib/trangThaiAgent'
 import { ChonModel } from './ChonModel'
 import { TienTrinhChat, type BuocChat } from './TienTrinhChat'
@@ -162,6 +163,10 @@ export function ChatAgentView(
   const oTep = useRef<HTMLInputElement>(null)
   const cuoi = useRef<HTMLDivElement>(null)
   const [hienDrive, setHienDrive] = useState(false)
+  // Kho tệp của phòng, để đính kèm thẳng thay vì tải lên lại.
+  const [hienKho, setHienKho] = useState(false)
+  const [kho, setKho] = useState<Q.Tep[] | null>(null)
+  const [loiKho, setLoiKho] = useState<string | null>(null)
   const [linkDrive, setLinkDrive] = useState('')
   const [dangTaiDrive, setDangTaiDrive] = useState(false)
 
@@ -172,6 +177,39 @@ export function ChatAgentView(
    * /api/lessons, cả hai nhận JSON. Đọc ở đây thì chạy với mọi bên, vì rốt
    * cuộc chỉ là chữ trong câu hỏi.
    */
+  /**
+   * Mở kho tệp của phòng. RLS đã lọc theo phòng rồi, nên KHÔNG lọc lại ở
+   * đây: lọc hai lần thì màn của quản trị (thấy mọi phòng) sẽ trống trơn.
+   * Chỉ thu theo dự án, vì chat này đang ở trong một dự án cụ thể.
+   */
+  async function moKho() {
+    setHienKho((v) => !v)
+    if (kho !== null) return
+    try {
+      const ds = await Q.layTep()
+      setKho(ds.filter((t) => !duAnId || t.du_an_id === duAnId || t.du_an_id === null))
+      setLoiKho(null)
+    } catch (e) {
+      setKho([])
+      setLoiKho(loiDocDuoc(e, 'đọc kho tệp của phòng'))
+    }
+  }
+
+  /**
+   * Đính một tệp sẵn trong kho. Dùng chữ đã rút lúc tải lên, không tải lại
+   * tệp gốc: nội dung đã nằm sẵn trong CSDL, tải lại là tốn công vô ích.
+   */
+  function dinhTuKho(t: Q.Tep) {
+    if (!t.doc_duoc || !t.chu) {
+      setLoiTep([`${t.ten}: kho có tệp này nhưng chưa rút được chữ `
+        + `(PDF, Word, ảnh). Agent sẽ không đọc được nội dung.`])
+      return
+    }
+    const moi: TepDinhKem = { ten: t.ten, chu: t.chu, soChuGoc: t.chu.length }
+    setTep((cu) => [...cu.filter((x) => x.ten !== moi.ten), moi])
+    setLoiTep([])
+  }
+
   async function themTep(ds: FileList | null) {
     if (!ds || ds.length === 0) return
     const loi: string[] = []
@@ -728,6 +766,44 @@ export function ChatAgentView(
           </div>
         )}
 
+        {hienKho && (
+          <div data-o="kho-tep-chat"
+            className="mb-2 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
+            <p className="text-[12.5px] text-zinc-500 dark:text-zinc-400">
+              Tệp phòng này đã tải lên kho. Chọn là đính thẳng vào câu, khỏi
+              tải lên lần nữa.
+            </p>
+            {loiKho && <p className="mt-2 text-[12.5px] text-ember-600">{loiKho}</p>}
+            {kho === null && (
+              <p className="mt-2 text-[13px] text-zinc-400">Đang đọc kho…</p>
+            )}
+            {kho !== null && kho.length === 0 && !loiKho && (
+              <p className="mt-2 text-[13px] text-zinc-400">
+                Kho của phòng chưa có tệp nào cho dự án này. Tải lên ở màn Kho tệp.
+              </p>
+            )}
+            <div className="mt-2 max-h-52 overflow-auto">
+              {(kho ?? []).map((t) => (
+                <button key={t.id} type="button"
+                  onClick={() => dinhTuKho(t)}
+                  aria-label={`Đính tệp ${t.ten} từ kho`}
+                  disabled={!t.doc_duoc || !t.chu}
+                  className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-zinc-50 disabled:opacity-45 dark:hover:bg-zinc-800">
+                  <Icon name="folder" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                  <span className="min-w-0">
+                    <span className="text-zinc-800 dark:text-zinc-100">{t.ten}</span>
+                    <span className="ml-1.5 text-[11.5px] text-zinc-400">
+                      {t.doc_duoc && t.chu
+                        ? `${t.chu.length.toLocaleString('vi-VN')} ký tự`
+                        : 'chưa rút được chữ'}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {hienChuan && (
           <div className="mb-2 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
             <p className="text-[12.5px] text-zinc-500 dark:text-zinc-400">
@@ -792,6 +868,14 @@ export function ChatAgentView(
             className="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[12px] font-medium text-zinc-600 transition hover:border-zinc-300 dark:border-zinc-700 dark:text-zinc-300">
             + Tệp
           </button>
+          {phongMa && (
+            <button type="button" onClick={() => void moKho()}
+              aria-expanded={hienKho}
+              title="Chọn tệp đã có trong kho của phòng, khỏi tải lên lại"
+              className="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[12px] font-medium text-zinc-600 transition hover:border-zinc-300 dark:border-zinc-700 dark:text-zinc-300">
+              + Kho tệp
+            </button>
+          )}
           <button type="button" onClick={() => setHienDrive((v) => !v)}
             title="Dán link Google Tài liệu, Trang tính hoặc Trình chiếu đã mở quyền xem"
             className="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[12px] font-medium text-zinc-600 transition hover:border-zinc-300 dark:border-zinc-700 dark:text-zinc-300">
