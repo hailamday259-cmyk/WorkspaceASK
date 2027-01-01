@@ -217,7 +217,7 @@ export function NguoiDungView() {
           {ketQuaMoi && (
             <p
               role="status"
-              className="mt-2.5 rounded-lg bg-leaf-50 px-2.5 py-2 text-[12.5px] text-leaf-700 dark:bg-leaf-500/10 dark:text-leaf-300"
+              className="mt-2.5 rounded-lg bg-aqua-50 px-2.5 py-2 text-[12.5px] text-aqua-700 dark:bg-aqua-500/10 dark:text-aqua-300"
             >
               {ketQuaMoi}
             </p>

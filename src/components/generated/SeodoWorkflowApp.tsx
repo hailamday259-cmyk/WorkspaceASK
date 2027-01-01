@@ -30,6 +30,7 @@ import { ChatAgentView } from "../ChatAgent";
 import { NoiAIView } from "../NoiAIView";
 import { NhatKyView } from "../NhatKyView";
 import { DonViecView } from "../DonViec";
+import { PhongBanView } from "../PhongBanView";
 import { NguoiDungView } from "../NguoiDungView";
 import { GanttView } from "../Gantt";
 import { KaizenAIView } from "../KaizenAI";
@@ -38,6 +39,7 @@ const ICON: Record<string, TenIcon> = {
   ...NAV_ICON,
   "bang-viec": "grid",
   "don-viec": "alert",
+  "phong-ban": "grid",
   "nguoi-dung": "bot",
   "quan-tri-muc-tieu": "chart",
   "chat-495": "chat",
@@ -143,6 +145,7 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
     "du-an": <ProjectListView go={go} />,
     "bang-viec": <PlanView />,
     "don-viec": <DonViecView />,
+    "phong-ban": <PhongBanView />,
     "nguoi-dung": <NguoiDungView />,
     "ke-hoach": <PlanView />,
     "xep-lich": <XepLichView />,

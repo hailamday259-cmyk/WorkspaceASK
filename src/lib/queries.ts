@@ -500,6 +500,68 @@ export async function layPhienKemDem(gioiHan = 30): Promise<PhienCoDem[]> {
    nguoi_tu_sua cho người ta sửa hồ sơ của mình nhưng CHẶN tự nâng vai trò
    và tự nới quỹ giờ — đã dựng lại trên Postgres thật.                     */
 
+// ---------------------------------------------------------------- phòng ban
+//
+// Phòng ban KHÔNG phân quyền. Ai đọc ghi được gì vẫn do vai_tro và RLS quyết
+// định. Phòng chỉ trả lời "việc này thuộc mảng nào", để xếp dashboard và để
+// biết giao cho agent nào — xem đầu migration 0017.
+
+export interface PhongBan {
+  ma: string
+  ten: string
+  mau: string
+  mo_ta: string | null
+  thu_tu: number
+  dang_dung: boolean
+}
+
+export async function layPhongBan(): Promise<PhongBan[]> {
+  const { data, error } = await db().from('phong_ban')
+    .select('ma,ten,mau,mo_ta,thu_tu,dang_dung').order('thu_tu')
+  if (error) throw error
+  return (data ?? []) as PhongBan[]
+}
+
+export async function themPhongBan(p: Omit<PhongBan, 'dang_dung'>): Promise<void> {
+  const { data, error } = await db().from('phong_ban').insert(p).select('ma')
+  if (error) throw error
+  // RLS chặn insert thì PostgREST trả 201 với THÂN RỖNG, không có lỗi nào.
+  if (!data?.length) throw new Error('Không thêm được phòng — chỉ quản trị mới thêm được.')
+}
+
+export async function suaPhongBan(ma: string, thay: Partial<PhongBan>): Promise<void> {
+  const { data, error } = await db().from('phong_ban').update(thay).eq('ma', ma).select('ma')
+  if (error) throw error
+  // RLS chặn update thì KHÔNG báo lỗi, chỉ là 0 dòng. Phải đếm.
+  if (!data?.length) throw new Error('Không sửa được phòng — chỉ quản trị mới sửa được.')
+}
+
+export async function xoaPhongBan(ma: string): Promise<void> {
+  const { data, error } = await db().from('phong_ban').delete().eq('ma', ma).select('ma')
+  if (error) throw error
+  if (!data?.length) throw new Error('Không xoá được phòng — chỉ quản trị mới xoá được.')
+}
+
+/** Đếm agent của từng phòng, để màn quản lý biết phòng nào còn rỗng. */
+export async function demAgentTheoPhong(): Promise<Record<string, number>> {
+  const { data, error } = await db().from('agent')
+    .select('ma,phong_ban_ma').eq('dang_dung', true)
+  if (error) throw error
+  const d: Record<string, number> = {}
+  for (const a of (data ?? []) as { phong_ban_ma: string | null }[]) {
+    if (a.phong_ban_ma) d[a.phong_ban_ma] = (d[a.phong_ban_ma] ?? 0) + 1
+  }
+  return d
+}
+
+/** Chuyển một agent sang phòng khác. null = gỡ khỏi mọi phòng. */
+export async function doiPhongChoAgent(agentMa: string, phongMa: string | null): Promise<void> {
+  const { data, error } = await db().from('agent')
+    .update({ phong_ban_ma: phongMa }).eq('ma', agentMa).select('ma')
+  if (error) throw error
+  if (!data?.length) throw new Error('Không đổi được phòng của agent — cần quyền quản trị.')
+}
+
 export type VaiTro = 'quan_tri' | 'quan_ly' | 'nhan_vien' | 'chi_xem'
 
 export const NHAN_VAI_TRO: Record<VaiTro, string> = {
