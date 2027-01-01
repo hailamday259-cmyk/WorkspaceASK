@@ -216,7 +216,7 @@ export function ChatAgentView(
     const moi: TepDinhKem[] = []
     for (const f of Array.from(ds)) {
       try {
-        moi.push(await docTep(f))
+        moi.push(await docTep(f, Q.rutChuTep))
       } catch (e) {
         loi.push(`${f.name}: không đọc được (${e instanceof Error ? e.message : 'lỗi lạ'})`)
       }

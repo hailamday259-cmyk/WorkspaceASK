@@ -74,3 +74,36 @@ còn tạo sẵn `ngay_nghi_toan_cty_idx` cho trường hợp này nhưng không
 dùng tới. `0004` bỏ khoá chính và thay bằng chỉ mục duy nhất từng phần.
 
 Lỗi này chỉ lộ ra khi chèn thật một ngày lễ, không lộ ra lúc chạy migration.
+
+## Đọc PDF và ảnh (hàm `doc-tep`)
+
+PDF và ảnh không đọc được ở trình duyệt, nên chúng đi qua hàm Edge
+`doc-tep`, ở đó Gemini rút chữ. Gemini đọc PDF bằng **thị giác**, nên PDF
+scan cũng ra chữ — không cần OCR riêng, không cần Document AI.
+
+Cần gì:
+
+```bash
+npx supabase secrets set GEMINI_API_KEY=... --remote=<project>
+npx supabase functions deploy doc-tep --use-api --remote=<project>
+```
+
+Và bật **Generative Language API** trong Google Cloud của dự án ấy. Chưa
+bật thì Gemini trả đúng câu "has not been used in project…", và hàm
+truyền nguyên câu đó cho người dùng thay vì nuốt đi.
+
+Biến tuỳ chọn:
+
+- `GEMINI_MODEL_TEP` — model dùng riêng cho việc rút chữ. Mặc định
+  `gemini-2.5-flash`: đây là việc chép chữ, không phải việc suy luận, nên
+  model rẻ là đủ.
+- `GEMINI_BASE_URL` — trỏ sang cổng trung gian, hoặc sang Gemini giả khi
+  chạy bộ kiểm.
+
+Điều phải biết trước khi bật: **nội dung tệp đi qua máy chủ Google**. Tệp
+txt, csv, xlsx vẫn đọc ngay trong trình duyệt và không đi đâu cả; chỉ PDF
+và ảnh mới gửi lên. Hợp đồng, báo giá, dữ liệu khách hàng nằm trong nhóm
+sau.
+
+Word (.doc, .docx) vẫn chưa đọc được: Gemini không nhận `.docx`, và cách
+đúng là tự giải nén tại chỗ (nó là tệp ZIP chứa XML) chứ không gửi đi đâu.

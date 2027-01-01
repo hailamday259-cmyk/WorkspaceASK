@@ -7,8 +7,9 @@
  * này chạy với mọi bên (Claude, OpenAI, dịch vụ công ty) vì rốt cuộc chỉ là
  * chữ trong câu hỏi.
  *
- * Đổi lại: chỉ đọc được tệp VỐN LÀ CHỮ. PDF, Word, ảnh thì không, và phải nói
- * thẳng ra chứ không nhận bừa rồi gửi lên một mớ ký tự vô nghĩa.
+ * Đổi lại: chỉ đọc được tệp VỐN LÀ CHỮ — trừ PDF và ảnh, từ khi có hàm Edge
+ * doc-tep rút chữ bằng Gemini. Word thì vẫn chưa, và phải nói thẳng ra chứ
+ * không nhận bừa rồi gửi lên một mớ ký tự vô nghĩa.
  */
 
 /** Đuôi tệp đọc được. */
@@ -19,18 +20,38 @@ export const DUOI_DOC_DUOC = [
   // cáo của công ty toàn .xlsx, bắt người ta xuất tay từng sheet sang .csv là
   // đẩy việc sang cho họ — mà .csv cũng chỉ chứa được một sheet.
   'xlsx', 'xls', 'xlsm',
+  // PDF và ảnh KHÔNG đọc trên trình duyệt: chúng đi qua hàm Edge doc-tep,
+  // nơi Gemini rút chữ. Để ở đây vì cổng nhận tệp phải cho chúng qua.
+  'pdf', 'png', 'jpg', 'jpeg', 'webp', 'heic', 'heif',
 ] as const
+
+/** Đuôi phải nhờ máy chủ rút chữ, không đọc thẳng được ở trình duyệt. */
+export const DUOI_QUA_MODEL = [
+  'pdf', 'png', 'jpg', 'jpeg', 'webp', 'heic', 'heif',
+] as const
+
+const LOAI_THEO_DUOI: Record<string, string> = {
+  pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg',
+  jpeg: 'image/jpeg', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif',
+}
+
+export function quaModel(ten: string): boolean {
+  return (DUOI_QUA_MODEL as readonly string[]).includes(duoiTep(ten))
+}
+
+/** Kiểu MIME gửi cho Gemini. Suy từ đuôi, không tin file.type: trình duyệt
+ *  để trống nó với .heic, và một tệp đổi tên thì nói dối. */
+export function loaiGui(ten: string): string {
+  return LOAI_THEO_DUOI[duoiTep(ten)] ?? ''
+}
 
 /** Tệp người ta hay thả vào mà KHÔNG đọc được, kèm lời khuyên cụ thể. */
 const KHONG_DOC_DUOC: Record<string, string> = {
-  pdf: 'PDF chưa đọc được. Mở PDF, bôi đen nội dung rồi dán thẳng vào ô chat.',
   doc: 'Word chưa đọc được. Lưu lại dạng .txt hoặc dán nội dung vào ô chat.',
   docx: 'Word chưa đọc được. Lưu lại dạng .txt hoặc dán nội dung vào ô chat.',
-  png: 'Ảnh chưa đọc được. AI ở đây chỉ nhận chữ.',
-  jpg: 'Ảnh chưa đọc được. AI ở đây chỉ nhận chữ.',
-  jpeg: 'Ảnh chưa đọc được. AI ở đây chỉ nhận chữ.',
-  gif: 'Ảnh chưa đọc được. AI ở đây chỉ nhận chữ.',
-  webp: 'Ảnh chưa đọc được. AI ở đây chỉ nhận chữ.',
+  // GIF ở ngoài danh sách Gemini nhận, nên vẫn chặn — nhận bừa rồi để
+  // Gemini trả lỗi thì người dùng chỉ thấy một câu khó hiểu.
+  gif: 'Ảnh GIF chưa đọc được. Đổi sang .png hoặc .jpg rồi gửi lại.',
   zip: 'Tệp nén chưa đọc được. Giải nén rồi đính kèm từng tệp chữ.',
 }
 
@@ -83,9 +104,43 @@ import { docExcel, laExcel } from './docExcel'
  *
  * Ném lỗi nếu tệp không nhận được hoặc rỗng — người gọi bắt rồi báo lại.
  */
-export async function docTep(f: File): Promise<TepDinhKem> {
+/**
+ * Đổi tệp nhị phân sang base64 để gửi lên hàm Edge.
+ *
+ * Đi từng khúc 8 KB chứ không String.fromCharCode(...mang): trải cả mảng 2 MB
+ * vào đối số hàm là tràn ngăn xếp, và nó tràn ÊM — trình duyệt ném
+ * "Maximum call stack size exceeded" chẳng liên quan gì tới tệp.
+ */
+export function sangB64(bo: ArrayBuffer): string {
+  const b = new Uint8Array(bo)
+  let s = ''
+  for (let i = 0; i < b.length; i += 8192) {
+    s += String.fromCharCode(...b.subarray(i, i + 8192))
+  }
+  return btoa(s)
+}
+
+/**
+ * Đọc một tệp đính kèm.
+ *
+ * quaModel: PDF và ảnh không đọc được ở trình duyệt, phải nhờ hàm Edge
+ * doc-tep rút chữ bằng Gemini. Chỗ gọi truyền rutQuaModel vào — tepDinhKem.ts
+ * cố ý KHÔNG tự gọi mạng, để còn kiểm được bằng hàm thuần.
+ */
+export async function docTep(
+  f: File,
+  rutQuaModel?: (b64: string, loai: string, ten: string) => Promise<string>,
+): Promise<TepDinhKem> {
   const kq = nhanDuoc(f.name, f.size)
   if (!kq.nhan) throw new Error(kq.vi_sao ?? 'Không nhận được tệp này.')
+  if (quaModel(f.name)) {
+    if (!rutQuaModel) {
+      throw new Error('Chỗ này chưa nối được bộ rút chữ cho PDF và ảnh.')
+    }
+    const chu = await rutQuaModel(sangB64(await f.arrayBuffer()), loaiGui(f.name), f.name)
+    if (!chu.trim()) throw new Error('Rút được nhưng không có chữ nào.')
+    return { ten: f.name, chu, soChuGoc: chu.length }
+  }
   // Excel không đọc bằng f.text() được — nó là tệp nén nhị phân. Phải lấy
   // ArrayBuffer rồi đổi từng sheet thành CSV.
   const xl = laExcel(duoiTep(f.name)) ? docExcel(await f.arrayBuffer()) : null

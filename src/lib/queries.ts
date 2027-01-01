@@ -871,6 +871,24 @@ export async function layTinNhanPhien(
     { id: string; vai: string; noi_dung: NoiDungTin; tao_luc: string }[]
 }
 
+/**
+ * Nhờ hàm Edge rút chữ từ PDF hoặc ảnh bằng Gemini.
+ *
+ * Ném lỗi kèm câu của máy chủ chứ không nuốt: người dùng cần biết là chưa
+ * đặt khoá, hay Gemini từ chối, hay tệp quá to — ba thứ sửa khác nhau.
+ */
+export async function rutChuTep(
+  b64: string, loai: string, ten: string,
+): Promise<string> {
+  const { data, error } = await db().functions.invoke('doc-tep', {
+    body: { b64, loai, ten },
+  })
+  if (error) throw error
+  const d = data as { chu?: string; loi?: string }
+  if (d?.loi) throw new Error(d.loi)
+  return d?.chu ?? ''
+}
+
 export type VaiTro = 'quan_tri' | 'quan_ly' | 'nhan_vien' | 'chi_xem'
 
 export const NHAN_VAI_TRO: Record<VaiTro, string> = {

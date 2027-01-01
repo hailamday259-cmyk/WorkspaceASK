@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../lib/auth'
 import { loiDocDuoc } from '../lib/loiHam'
 import * as Q from '../lib/queries'
-import { DUOI_DOC_DUOC, docTep } from '../lib/tepDinhKem'
+import { docTep, quaModel } from '../lib/tepDinhKem'
 import { Card } from './generated/seodoUi'
 import { NhanPhong } from './PhongBanView'
 
@@ -66,15 +66,22 @@ export function KhoTepView() {
 
       // Rút nội dung thành chữ NGAY LÚC TẢI LÊN, không để lúc agent chạy.
       // Agent chạy trên máy chủ, không mở được tệp nhị phân; còn ở đây thì
-      // đã có sẵn bộ đọc .xlsx/.csv của phần chat.
+      // đã có sẵn bộ đọc .xlsx/.csv của phần chat, và PDF/ảnh thì nhờ hàm
+      // Edge doc-tep rút bằng Gemini.
       let chu: string | null = null
-      try { chu = (await docTep(f)).chu } catch { chu = null }
+      let viSao = ''
+      try { chu = (await docTep(f, Q.rutChuTep)).chu } catch (e) {
+        chu = null
+        // Nuốt lý do là tai hại với PDF: người ta sẽ tưởng app không biết
+        // đọc PDF, trong khi thật ra chỉ là chưa đặt khoá Gemini.
+        viSao = quaModel(f.name) ? ` Lý do: ${loiDocDuoc(e, 'rút chữ')}` : ''
+      }
 
       const t = await Q.taiTepLen(f, phong, { chu })
       setBao(t.doc_duoc
         ? `Đã tải "${t.ten}". Agent đọc được nội dung tệp này.`
-        : `Đã tải "${t.ten}". Agent KHÔNG đọc được nội dung (chỉ đọc được `
-          + `${DUOI_DOC_DUOC.slice(0, 6).join(', ')}…), nên chỉ dùng để lưu trữ.`)
+        : `Đã tải "${t.ten}". Agent KHÔNG đọc được nội dung, nên chỉ dùng `
+          + `để lưu trữ.${viSao}`)
       tai()
     } catch (e) { setLoi(loiDocDuoc(e, 'tải tệp lên')) }
     finally { setDangTai(false); if (oTep.current) oTep.current.value = '' }
