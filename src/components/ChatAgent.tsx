@@ -8,7 +8,7 @@
  * thì lịch vẫn phải qua người duyệt.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { quyen, useAuth } from '../lib/auth'
 import {
   chayYDinh, ganVaoLich, hieuCau,
@@ -995,7 +995,18 @@ function TraLoi({
               </h3>
               <ul className="mt-2 space-y-1">
                 {kq.viecMoi.map((v, i) => (
-                  <li key={i} className="flex items-baseline gap-2 text-[12.5px]">
+                  <Fragment key={i}>
+                  {/* Giai đoạn là DÒNG TIÊU ĐỀ riêng, chỉ in khi đổi so với
+                      dòng trên. Để nhãn nằm cùng hàng với việc thì dòng đầu
+                      mỗi cụm thụt khác hẳn các dòng sau, nhìn một kế hoạch 40
+                      việc thành răng cưa. */}
+                  {v.giai_doan && v.giai_doan !== kq.viecMoi[i - 1]?.giai_doan && (
+                    <li className={`text-[11px] font-semibold uppercase tracking-wide
+                      text-zinc-500 dark:text-zinc-400 ${i ? 'pt-2' : ''}`}>
+                      {v.giai_doan}
+                    </li>
+                  )}
+                  <li className="flex flex-wrap items-baseline gap-2 text-[12.5px]">
                     <span>{v.ten}</span>
                     <span className={v.gio_tam_tinh
                       ? 'text-amber-700 dark:text-amber-400'
@@ -1003,10 +1014,25 @@ function TraLoi({
                       {v.gio_uoc}h{v.gio_tam_tinh ? ' tạm tính' : ''}
                     </span>
                     {v.han && <span className="text-zinc-400">hạn {nhanNgay(v.han)}</span>}
+                    {v.trung && (
+                      <span className="text-ember-700 dark:text-ember-400">
+                        đã có việc «{v.trung.ten}»
+                        {v.trung.han ? ` hạn ${nhanNgay(v.trung.han)}` : ''}
+                      </span>
+                    )}
                   </li>
+                  </Fragment>
                 ))}
               </ul>
             </>
+          )}
+
+          {kq.viecMoi.some((v) => v.trung) && (
+            <p className="mt-2 text-[11.5px] text-ember-700 dark:text-ember-400">
+              {kq.viecMoi.filter((v) => v.trung).length} việc trong kế hoạch
+              trùng tên với việc đang mở của dự án. App KHÔNG tự bỏ — trùng tên
+              chưa chắc trùng việc. Xem lại rồi sửa câu nếu không muốn tạo.
+            </p>
           )}
 
           {kq.viecMoi.some((v) => v.gio_tam_tinh) && (

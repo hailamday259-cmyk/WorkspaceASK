@@ -13,12 +13,16 @@ import { viCo } from './viCo'
 import { locTheoTen } from './khopTen'
 import { gomHoiLai, gomTenDuAnMoi, khoaTen, maTuTenDuAn } from './maDuAn'
 import { docKhoangTuan } from './khoangTuan'
-import { kiemYDinh, type KetQuaHieu, type YDinhGiaoAi, type YDinhTaoViec } from './yDinh'
+import {
+  kiemYDinh, type KetQuaHieu, type YDinhGiaoAi, type YDinhSoanKeHoach,
+  type YDinhTaoViec,
+} from './yDinh'
 import { lapLich, taoDeXuatTuLich, type KetQuaLap } from '../lapLich'
 import { xepLich, type ViecCanXep } from '../scheduler'
 import type { Ngay } from '../ngay'
 import { traiViec } from './traiNgay'
 import { layNguCanh } from './layNguCanh'
+import { timTrung, type CoTrung, type ViecDaCo } from './trungViec'
 
 const homNay = (): Ngay => new Date().toISOString().slice(0, 10)
 
@@ -255,6 +259,10 @@ export interface ViecMoiTuChat {
    * từng việc thuộc nhóm nào.
    */
   dinh_muc_id?: string | null
+  /** Nhãn giai đoạn, chỉ với việc đến từ một kế hoạch. */
+  giai_doan?: string | null
+  /** Việc đang có mà việc này trùng tên. Cảnh báo, KHÔNG tự bỏ. */
+  trung?: CoTrung | null
 }
 
 export interface KetQuaChay {
@@ -324,7 +332,13 @@ export async function chayYDinh(
   const khongHieu = hieu.yDinh.filter((y) => y.loai === 'khong_hieu')
   for (const y of khongHieu) kq.hoiLai.push(y.ly_do)
 
-  const taoViec = hieu.yDinh.filter((y): y is YDinhTaoViec => y.loai === 'tao_viec')
+  // Kế hoạch đi CHUNG đường dựng việc với tao_viec: cùng tra dự án, cùng tra
+  // định mức, cùng trải ngày. Chỉ khác ở ba chỗ xử lý riêng bên dưới (bắt
+  // buộc có dự án, giữ nhãn giai đoạn, dò trùng Bảng việc).
+  const taoViec = hieu.yDinh.filter(
+    (y): y is YDinhTaoViec | YDinhSoanKeHoach =>
+      y.loai === 'tao_viec' || y.loai === 'soan_ke_hoach')
+  const coKeHoach = taoViec.some((y) => y.loai === 'soan_ke_hoach')
   const coXepLai = hieu.yDinh.some((y) => y.loai === 'xep_lai_lich')
   const nghi = hieu.yDinh.filter((y) => y.loai === 'bao_nghi')
   const giao = hieu.yDinh.filter((y): y is YDinhGiaoAi => y.loai === 'giao_ai')
@@ -355,6 +369,23 @@ export async function chayYDinh(
   const dsDuAn = (rDuAn.data ?? []) as DuAn[]
   const dsDinhMuc = rDinhMuc.data ?? []
 
+  // Việc đang mở của từng dự án, để dò trùng. Chỉ đọc khi thật sự có kế
+  // hoạch: một câu "tạo 2 việc" không cần quét cả Bảng việc.
+  const viecDaCo = new Map<string, ViecDaCo[]>()
+  if (coKeHoach) {
+    const r = await s.from('viec')
+      .select('ten,trang_thai,han,du_an_id')
+      .in('trang_thai', ['chua_lam', 'dang_lam', 'ai_dang_chay', 'cho_nguoi', 'dang_dung'])
+      .limit(2000)
+    for (const v of (r.data ?? []) as
+         { ten: string; trang_thai: string; han: string | null; du_an_id: string | null }[]) {
+      if (!v.du_an_id) continue
+      const d = viecDaCo.get(v.du_an_id) ?? []
+      d.push({ ten: v.ten, trang_thai: v.trang_thai, han: v.han })
+      viecDaCo.set(v.du_an_id, d)
+    }
+  }
+
   const canTaoDuAn: string[] = []
   /** khoảng "tu|den" → chỉ số các việc trong kq.viecMoi thuộc khoảng đó. */
   const choTrai = new Map<string, number[]>()
@@ -365,6 +396,15 @@ export async function chayYDinh(
     // dòng "Không tìm thấy dự án" cho MỖI việc, nên hỏi một câu bốn dự án là
     // màn hình đầy mười mấy dòng y hệt nhau mà chẳng làm được gì.
     // Vẫn KHÔNG tự ghi: dự án mới nằm trong khối chờ người dùng xác nhận.
+    // Kế hoạch KHÔNG có dự án thì dừng việc ấy lại, không tạo lửng lơ. Một
+    // kế hoạch không gắn dự án thì không đối chiếu được với Bảng việc, không
+    // gắn được mục tiêu, và người duyệt không biết nó thuộc về đâu.
+    if (y.loai === 'soan_ke_hoach' && !y.du_an) {
+      kq.hoiLai.push('Kế hoạch này chưa rõ thuộc dự án nào. Nhắc tên dự án '
+        + 'trong câu, ví dụ «soạn kế hoạch cho dự án A theo tệp đính kèm».')
+      continue
+    }
+
     let tenDuAnMoi: string | null = null
     if (y.du_an && !duAn) {
       tenDuAnMoi = y.du_an.trim()
@@ -421,6 +461,12 @@ export async function chayYDinh(
         dinh_muc_id: dm?.id ?? null,
         han: han[i] ?? null,
         uu_tien: y.uu_tien ?? 3,
+        giai_doan: y.loai === 'soan_ke_hoach' ? (y.giai_doan ?? null) : null,
+        // Chỉ dò trùng trong ĐÚNG dự án ấy: cùng một tên việc ở hai dự án
+        // khác nhau là hai việc thật, cảnh báo ở đó là cảnh báo sai.
+        trung: y.loai === 'soan_ke_hoach' && duAn
+          ? timTrung(y.ten, viecDaCo.get(duAn.id) ?? [])
+          : null,
       })
       if (khoang) {
         const d = choTrai.get(khoang) ?? []

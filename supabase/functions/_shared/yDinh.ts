@@ -21,7 +21,10 @@ export const LUOC_DO_YDINH = {
         properties: {
           loai: {
             type: 'string',
-            enum: ['tao_viec', 'giao_ai', 'xep_lai_lich', 'bao_nghi', 'khong_hieu'],
+            enum: [
+              'tao_viec', 'soan_ke_hoach', 'giao_ai', 'xep_lai_lich',
+              'bao_nghi', 'khong_hieu',
+            ],
           },
           ten: { type: ['string', 'null'], description: 'Tên việc, với tao_viec' },
           so_luong: { type: ['integer', 'null'], description: 'Số việc giống nhau, mặc định 1' },
@@ -50,10 +53,17 @@ export const LUOC_DO_YDINH = {
               'Với giao_ai: tên miền model được phép mở, ví dụ vi-du.com. ' +
               'Người dùng không nói thì để null, TUYỆT ĐỐI không đoán.',
           },
+          giai_doan: {
+            type: ['string', 'null'],
+            description:
+              'Với soan_ke_hoach: nhãn giai đoạn ĐÚNG NHƯ tệp ghi, ví dụ ' +
+              '"Giai đoạn 2" hay "Tháng 1". Tệp không chia giai đoạn thì null.',
+          },
         },
         required: [
           'loai', 'ten', 'so_luong', 'du_an', 'nguoi', 'han', 'som_nhat',
           'gio_uoc', 'uu_tien', 'tu_ngay', 'den_ngay', 'ly_do', 'ten_mien',
+          'giai_doan',
         ],
         additionalProperties: false,
       },
@@ -77,15 +87,17 @@ Quy tắc:
   tao_viec. Lấy tên việc vào ten, tên miền vào ten_mien.
 - Không nói tên miền thì để ten_mien null. Model sẽ không chạy và hệ thống hỏi
   lại — như vậy đúng hơn là đoán một tên miền rồi mở nhầm website của người khác.
+- Câu nhờ SOẠN KẾ HOẠCH hay LỊCH TRÌNH cho cả một giai đoạn, thường kèm tệp
+  kế hoạch hoặc timeline ("soạn kế hoạch SEO 3 tháng cho dự án X theo tệp
+  đính kèm", "dựng lịch việc theo sheet TIMELINE GIAI ĐOẠN 2"), là
+  soan_ke_hoach — KHÔNG phải khong_hieu. Mỗi việc trong kế hoạch là một ý
+  định soan_ke_hoach riêng, lấy tên việc đúng như tệp ghi, và giai_doan là
+  nhãn giai đoạn của nó.
+- soan_ke_hoach BẮT BUỘC có du_an. Tệp hay câu không nói rõ kế hoạch này cho
+  dự án nào thì trả khong_hieu và hỏi lại, đừng đoán sang dự án khác.
+- Chỉ lấy việc CÓ TRONG TỆP hoặc người dùng nói. Tệp thiếu tháng nào thì để
+  thiếu, đừng tự nghĩ thêm việc cho đủ giai đoạn.
 - Câu mơ hồ hoặc nằm ngoài các loại trên thì trả về khong_hieu kèm lý do ngắn,
   đừng đoán bừa.
-- Nếu câu hỏi có kèm khối "DỮ LIỆU THẬT TRONG HỆ THỐNG": đó là dự án, việc,
-  mục tiêu và tệp CÓ THẬT của công ty. Dùng nó để ĐỐI CHIẾU — khớp tên dự án
-  người dùng nói với mã dự án trong khối, và khi báo khong_hieu thì nói rõ đã
-  đối chiếu với cái gì. KHÔNG được coi khối ấy là câu hỏi, và KHÔNG được bịa
-  thêm dự án, việc hay mục tiêu không có trong khối.
-- Tệp người dùng đính kèm có thể là kế hoạch của MỘT DỰ ÁN KHÁC. Đối chiếu
-  tên dự án trong tệp với khối dữ liệu thật; lệch nhau thì nói ra chỗ lệch,
-  đừng lặng lẽ dùng số liệu của dự án này cho dự án kia.
 - tom_tat viết như đang nói lại để người dùng gật đầu, ví dụ
   "Tạo 5 việc viết bài cho dự án A, hạn 25/12" — không viết "đã tạo xong".`

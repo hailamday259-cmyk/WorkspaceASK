@@ -12,7 +12,8 @@
 import type { Ngay } from '../ngay'
 
 export type LoaiYDinh =
-  | 'tao_viec' | 'giao_ai' | 'xep_lai_lich' | 'bao_nghi' | 'khong_hieu'
+  | 'tao_viec' | 'soan_ke_hoach' | 'giao_ai' | 'xep_lai_lich' | 'bao_nghi'
+  | 'khong_hieu'
 
 export interface YDinhTaoViec {
   loai: 'tao_viec'
@@ -35,6 +36,32 @@ export interface YDinhTaoViec {
   /** Giờ cho MỘT việc. null = tra định mức, không có thì báo thiếu. */
   gio_uoc?: number | null
   uu_tien?: number | null
+}
+
+/**
+ * Một việc thuộc một KẾ HOẠCH: người dùng đưa tệp kế hoạch hoặc timeline và
+ * nhờ soạn ra lịch việc cho cả giai đoạn.
+ *
+ * VÌ SAO TÁCH KHỎI tao_viec, dù hai thứ cùng đẻ ra việc:
+ *
+ * 1. Kế hoạch BẮT BUỘC có dự án. "Tạo cho tôi 3 việc viết bài" thì không có
+ *    dự án vẫn làm được; còn một kế hoạch 3 tháng không gắn dự án nào thì
+ *    không đối chiếu được với việc đang có, không gắn được mục tiêu, và
+ *    người duyệt không biết nó thuộc về đâu. Thiếu dự án thì HỎI LẠI.
+ * 2. Kế hoạch phải ĐỐI CHIẾU với Bảng việc. Tệp kế hoạch hay trùng việc đã
+ *    giao rồi; duyệt thẳng là nhân đôi Bảng việc. Nên mỗi việc được dò trùng
+ *    với việc đang mở của đúng dự án ấy và gắn cờ cảnh báo.
+ * 3. Kế hoạch có GIAI ĐOẠN. Tệp timeline chia theo tháng hay theo pha; giữ
+ *    nhãn ấy thì khối xác nhận đọc được thành từng cụm, thay vì một danh
+ *    sách phẳng 40 dòng mà người duyệt không biết dòng nào thuộc tháng nào.
+ *
+ * Hình dạng còn lại giống hệt tao_viec, nên phần sau dùng chung đường dựng
+ * việc — không có nhánh thứ hai chạy song song để rồi trôi xa nhau.
+ */
+export interface YDinhSoanKeHoach extends Omit<YDinhTaoViec, 'loai'> {
+  loai: 'soan_ke_hoach'
+  /** Nhãn giai đoạn đúng như tệp ghi: "Giai đoạn 2", "Tháng 1". */
+  giai_doan?: string | null
 }
 
 /**
@@ -72,7 +99,8 @@ export interface YDinhKhongHieu {
 }
 
 export type YDinh =
-  | YDinhTaoViec | YDinhGiaoAi | YDinhXepLai | YDinhBaoNghi | YDinhKhongHieu
+  | YDinhTaoViec | YDinhSoanKeHoach | YDinhGiaoAi | YDinhXepLai | YDinhBaoNghi
+  | YDinhKhongHieu
 
 export interface KetQuaHieu {
   yDinh: YDinh[]
@@ -122,7 +150,10 @@ export const LUOC_DO_YDINH = {
         properties: {
           loai: {
             type: 'string',
-            enum: ['tao_viec', 'giao_ai', 'xep_lai_lich', 'bao_nghi', 'khong_hieu'],
+            enum: [
+              'tao_viec', 'soan_ke_hoach', 'giao_ai', 'xep_lai_lich',
+              'bao_nghi', 'khong_hieu',
+            ],
           },
           ten: { type: ['string', 'null'], description: 'Tên việc, với tao_viec' },
           so_luong: { type: ['integer', 'null'], description: 'Số việc giống nhau, mặc định 1' },
@@ -151,10 +182,17 @@ export const LUOC_DO_YDINH = {
               'Với giao_ai: tên miền model được phép mở, ví dụ vi-du.com. ' +
               'Người dùng không nói thì để null, TUYỆT ĐỐI không đoán.',
           },
+          giai_doan: {
+            type: ['string', 'null'],
+            description:
+              'Với soan_ke_hoach: nhãn giai đoạn ĐÚNG NHƯ tệp ghi, ví dụ ' +
+              '"Giai đoạn 2" hay "Tháng 1". Tệp không chia giai đoạn thì null.',
+          },
         },
         required: [
           'loai', 'ten', 'so_luong', 'du_an', 'nguoi', 'han', 'som_nhat',
           'gio_uoc', 'uu_tien', 'tu_ngay', 'den_ngay', 'ly_do', 'ten_mien',
+          'giai_doan',
         ],
         additionalProperties: false,
       },
@@ -178,6 +216,16 @@ Quy tắc:
   tao_viec. Lấy tên việc vào ten, tên miền vào ten_mien.
 - Không nói tên miền thì để ten_mien null. Model sẽ không chạy và hệ thống hỏi
   lại — như vậy đúng hơn là đoán một tên miền rồi mở nhầm website của người khác.
+- Câu nhờ SOẠN KẾ HOẠCH hay LỊCH TRÌNH cho cả một giai đoạn, thường kèm tệp
+  kế hoạch hoặc timeline ("soạn kế hoạch SEO 3 tháng cho dự án X theo tệp
+  đính kèm", "dựng lịch việc theo sheet TIMELINE GIAI ĐOẠN 2"), là
+  soan_ke_hoach — KHÔNG phải khong_hieu. Mỗi việc trong kế hoạch là một ý
+  định soan_ke_hoach riêng, lấy tên việc đúng như tệp ghi, và giai_doan là
+  nhãn giai đoạn của nó.
+- soan_ke_hoach BẮT BUỘC có du_an. Tệp hay câu không nói rõ kế hoạch này cho
+  dự án nào thì trả khong_hieu và hỏi lại, đừng đoán sang dự án khác.
+- Chỉ lấy việc CÓ TRONG TỆP hoặc người dùng nói. Tệp thiếu tháng nào thì để
+  thiếu, đừng tự nghĩ thêm việc cho đủ giai đoạn.
 - Câu mơ hồ hoặc nằm ngoài các loại trên thì trả về khong_hieu kèm lý do ngắn,
   đừng đoán bừa.
 - tom_tat viết như đang nói lại để người dùng gật đầu, ví dụ
@@ -200,6 +248,7 @@ interface YDinhTho {
   den_ngay?: unknown
   ly_do?: unknown
   ten_mien?: unknown
+  giai_doan?: unknown
 }
 
 /**
@@ -240,17 +289,28 @@ export function kiemYDinh(tho: unknown): YDinh[] {
   for (const o of tho as YDinhTho[]) {
     if (!o || typeof o !== 'object') continue
     switch (o.loai) {
-      case 'tao_viec': {
+      // Hai loại này dùng CHUNG một khối làm sạch, vì hình dạng giống hệt
+      // nhau. Chép thành hai khối thì sớm muộn một bên được vá còn bên kia
+      // không, và lỗi ấy chỉ lộ ra ở một trong hai đường.
+      case 'tao_viec':
+      case 'soan_ke_hoach': {
+        const keHoach = o.loai === 'soan_ke_hoach'
         const ten = chuoi(o.ten)
         if (!ten) {
-          ra.push({ loai: 'khong_hieu', ly_do: 'Có việc cần tạo nhưng không rõ tên việc.' })
+          ra.push({
+            loai: 'khong_hieu',
+            ly_do: keHoach
+              ? 'Có việc trong kế hoạch nhưng không rõ tên việc.'
+              : 'Có việc cần tạo nhưng không rõ tên việc.',
+          })
           break
         }
         const sl = so(o.so_luong)
         const g = so(o.gio_uoc)
         const ut = so(o.uu_tien)
         ra.push({
-          loai: 'tao_viec',
+          ...(keHoach ? { loai: 'soan_ke_hoach' as const, giai_doan: chuoi(o.giai_doan) }
+                      : { loai: 'tao_viec' as const }),
           ten,
           // Số lượng vô lý thì về 1, và chặn trần để một câu không đẻ ra 500 việc.
           so_luong: sl && sl >= 1 ? Math.min(Math.floor(sl), 50) : 1,

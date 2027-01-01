@@ -38,8 +38,12 @@ Deno.test('trường bắt buộc không bị gắn nullable oan', () => {
 })
 
 Deno.test('giữ nguyên enum, required, description', () => {
-  assertEquals(g.properties.y_dinh.items.properties.loai.enum.length, 5)
-  assertEquals(g.properties.y_dinh.items.required.length, 13)
+  // 6 loại ý định: tao_viec, soan_ke_hoach, giao_ai, xep_lai_lich, bao_nghi,
+  // khong_hieu. 14 trường bắt buộc: 13 trường cũ + giai_doan. Hai con số này
+  // chỉ cốt bắt chuyện lược đồ bị rơi mất trường khi chuyển sang dạng Gemini,
+  // nên thêm ý định thật thì sửa số ở đây là đúng.
+  assertEquals(g.properties.y_dinh.items.properties.loai.enum.length, 6)
+  assertEquals(g.properties.y_dinh.items.required.length, 14)
   assertEquals(typeof g.properties.y_dinh.items.properties.ten_mien.description, 'string')
 })
 
