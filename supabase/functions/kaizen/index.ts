@@ -94,7 +94,55 @@ Quy tắc:
   ít nhất một từ khoá LSI trong bộ đã giao."
 - Nếu bài đã đạt chuẩn, cứ nói đạt. Đừng bới lỗi cho có.`
 
-async function hoiClaude(khoa: string, nhacNho: string) {
+/**
+ * Lượt hỏi THỨ HAI, tách hẳn khỏi lượt chấm bài.
+ *
+ * Gộp vào lượt chấm thì rẻ hơn một lần gọi, nhưng hai việc này cần hai thứ
+ * khác nhau trong cửa sổ ngữ cảnh: chấm bài cần sản phẩm, viết lại chuẩn cần
+ * toàn văn bước chuẩn và toàn bộ bài học. Nhét cả hai vào một lượt thì cái
+ * nào cũng bị cắt.
+ */
+export const LUOC_DO_DE_XUAT = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['nen_sua', 'van_moi', 'ly_do'],
+  properties: {
+    nen_sua: {
+      type: 'boolean',
+      description: 'false nếu bước chuẩn đã ổn, bài học chỉ là chuyện lặt vặt.',
+    },
+    van_moi: {
+      type: 'string',
+      description: 'TOÀN VĂN bước chuẩn sau khi sửa, không phải phần khác biệt. '
+        + 'Để chuỗi rỗng khi nen_sua là false.',
+    },
+    ly_do: {
+      type: 'string',
+      description: 'Vì sao sửa, nói theo đúng các bài học đã đưa.',
+    },
+  },
+} as const
+
+export const LOI_HE_THONG_DE_XUAT = `Bạn sửa lại VĂN của một bước chuẩn nghề, dựa trên những bài học đã rút ra từ
+các lần chạy trước.
+
+Quy tắc:
+- Trả về TOÀN VĂN bước chuẩn sau khi sửa, giữ nguyên bố cục và giọng của bản
+  cũ. Đây là văn bản người ta sẽ đọc và sửa tiếp, không phải bản vá.
+- Chỉ sửa những chỗ mà BÀI HỌC ĐÃ ĐƯA chỉ ra. Không nhân tiện viết lại cho
+  hay hơn: người duyệt sẽ phải dò từng dòng xem bạn đổi gì, và một bản viết
+  lại toàn bộ là một bản không ai duyệt nổi.
+- Giữ nguyên mọi luật cứng về an toàn và sự thật trong bản cũ. Không được nới
+  lỏng, không được bỏ đi, kể cả khi bài học nói ngược lại.
+- Nếu các bài học chỉ là chuyện lặt vặt, hoặc đã nằm sẵn trong văn cũ, thì đặt
+  nen_sua = false. Không sửa cho có.
+- Nếu trước đây có đề xuất đã bị TỪ CHỐI, đọc lý do rồi ĐỪNG đề xuất lại thứ
+  tương tự.`
+
+async function hoiClaude(
+  khoa: string, nhacNho: string,
+  luocDo: unknown = LUOC_DO, heThong: string = LOI_HE_THONG,
+) {
   const moHinh = Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-opus-5-6'
   const diaChi = Deno.env.get('ANTHROPIC_BASE_URL') ?? 'https://api.anthropic.com'
   const r = await fetch(`${diaChi}/v1/messages`, {
@@ -108,8 +156,8 @@ async function hoiClaude(khoa: string, nhacNho: string) {
       model: moHinh,
       max_tokens: 8000,
       // Soi bài theo chuẩn là việc phải đọc kỹ, nên high chứ không medium.
-      output_config: { effort: 'high', format: { type: 'json_schema', schema: LUOC_DO } },
-      system: [{ type: 'text', text: LOI_HE_THONG, cache_control: { type: 'ephemeral' } }],
+      output_config: { effort: 'high', format: { type: 'json_schema', schema: luocDo } },
+      system: [{ type: 'text', text: heThong, cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: nhacNho }],
     }),
   })
@@ -124,7 +172,10 @@ async function hoiClaude(khoa: string, nhacNho: string) {
   }
 }
 
-interface CaiDat { cho_phep_train: boolean; tu_duyet_bai_hoc: boolean; so_bai_moi_lan: number }
+interface CaiDat {
+  cho_phep_train: boolean; tu_duyet_bai_hoc: boolean; so_bai_moi_lan: number
+  de_xuat_sua_skill: boolean; nguong_de_xuat: number
+}
 interface KetQua {
   id: string; chuan_ma: string | null; ben: string
   mo_hinh: string | null; dau_vao: string | null; dau_ra: string
@@ -137,6 +188,84 @@ interface BaiHoc { id: string; noi_dung: string; so_lan_gap: number; trang_thai:
  *  mỗi lần như thế lại đẻ một dòng mới thì hàng chờ duyệt sẽ ngập sau một tuần. */
 const chuanHoa = (s: string) =>
   s.toLowerCase().normalize('NFC').replace(/[.,;:!?"'«»“”‘’]/g, '').replace(/\s+/g, ' ').trim()
+
+
+/**
+ * Đề xuất sửa văn một bước chuẩn, dựa trên bài học đã tích lại.
+ *
+ * GHI VÀO de_xuat_skill, KHÔNG GHI VÀO chuan_skill. Đó là điểm cốt tử của cả
+ * phần này: AI sửa văn skill của chính nó là vòng lặp không ai đứng ngoài.
+ * Cùng một nếp với soan-lich (không ghi thẳng vào viec).
+ *
+ * Trả về 1 nếu có ghi một đề xuất, 0 nếu không. Không ném lỗi: một lượt đề
+ * xuất hỏng thì không được làm hỏng cả lượt quét — chấm bài và bài học là
+ * phần chính, đề xuất là phần thêm.
+ */
+async function deXuatSuaVan(
+  khoa: string, cd: CaiDat, chuan: Chuan,
+  baiHoc: BaiHoc[], lanQuetId: string, ton: { vao: number; ra: number },
+): Promise<number> {
+  if (!cd.de_xuat_sua_skill) return 0
+
+  const dangDung = baiHoc.filter((b) => b.trang_thai === 'dang_dung')
+  if (dangDung.length < cd.nguong_de_xuat) return 0
+
+  // Đã có một đề xuất đang chờ cho bước này thì thôi. Không chồng thêm: hàng
+  // chờ duyệt mà có ba bản viết lại cùng một bước thì không ai duyệt nổi, và
+  // áp bản nào cũng làm hai bản kia thành rác.
+  const dangCho = await doc<{ id: string }>(
+    `de_xuat_skill?chuan_ma=eq.${chuan.ma}&trang_thai=eq.cho_duyet&select=id&limit=1`)
+  if (dangCho.length > 0) return 0
+
+  // Lý do từ chối của những lần trước, để không đề xuất lại thứ vừa bị bác.
+  const daBac = await doc<{ ly_do_tu_choi: string | null }>(
+    `de_xuat_skill?chuan_ma=eq.${chuan.ma}&trang_thai=eq.tu_choi` +
+    `&select=ly_do_tu_choi&order=duyet_luc.desc&limit=5`)
+
+  const nhacNho = [
+    `# Bước chuẩn hiện tại: ${chuan.ten} (${chuan.ma})`,
+    '',
+    chuan.noi_dung,
+    '',
+    '# Bài học đã rút ra từ các lần chạy',
+    ...dangDung.map((b, i) => `${i + 1}. ${b.noi_dung} (gặp ${b.so_lan_gap} lần)`),
+    daBac.length > 0
+      ? '\n# Đề xuất trước đây đã BỊ TỪ CHỐI, đừng lặp lại\n'
+        + daBac.map((d) => `- ${d.ly_do_tu_choi ?? 'không ghi lý do'}`).join('\n')
+      : '',
+  ].filter(Boolean).join('\n')
+
+  try {
+    const { kq, ton: t } = await hoiClaude(
+      khoa, nhacNho, LUOC_DO_DE_XUAT, LOI_HE_THONG_DE_XUAT)
+    ton.vao += t.vao
+    ton.ra += t.ra
+
+    if (!kq.nen_sua) return 0
+    const vanMoi = String(kq.van_moi ?? '').trim()
+    if (!vanMoi) return 0
+    // Trả về y nguyên văn cũ thì không phải đề xuất.
+    if (vanMoi === chuan.noi_dung.trim()) return 0
+    // Văn mới ngắn hơn một nửa văn cũ gần như luôn là Claude trả về bản tóm
+    // tắt thay vì toàn văn. Áp nhầm bản đó là mất trắng nửa bước chuẩn, nên
+    // bỏ qua chứ không đưa ra cho người ta duyệt.
+    if (vanMoi.length < chuan.noi_dung.trim().length / 2) return 0
+
+    await them('de_xuat_skill', {
+      chuan_ma: chuan.ma,
+      van_cu: chuan.noi_dung,
+      van_moi: vanMoi,
+      ly_do: String(kq.ly_do ?? '').slice(0, 2000),
+      bai_hoc_ids: dangDung.map((b) => b.id),
+      lan_quet_id: lanQuetId,
+      trang_thai: 'cho_duyet',
+    })
+    return 1
+  } catch {
+    // Nuốt lỗi CÓ CHỦ Ý, xem mô tả hàm. Lượt quét vẫn phải xong.
+    return 0
+  }
+}
 
 export async function chayQuet(khoaClaude: string) {
   const [cd] = await doc<CaiDat>('cai_dat?select=*&limit=1')
@@ -175,7 +304,7 @@ export async function chayQuet(khoaClaude: string) {
       nhom.get(m)!.push(k)
     }
 
-    let soDat = 0, soBaiHocMoi = 0
+    let soDat = 0, soBaiHocMoi = 0, soDeXuat = 0
     const ton = { vao: 0, ra: 0 }
 
     for (const [chuanMa, bai] of nhom) {
@@ -263,6 +392,9 @@ export async function chayQuet(khoaClaude: string) {
       }
 
       await sua(`ket_qua_model?id=in.(${bai.map((b) => b.id).join(',')})`, { da_soi: true })
+
+      soDeXuat += await deXuatSuaVan(
+        khoaClaude, cd, chuan, moiBaiHoc, quet.id, ton)
     }
 
     await sua(`lan_quet?id=eq.${quet.id}`, {
@@ -273,7 +405,10 @@ export async function chayQuet(khoaClaude: string) {
       so_bai_hoc_moi: soBaiHocMoi,
       ton,
     })
-    return { so_ket_qua: ds.length, so_dat: soDat, so_bai_hoc_moi: soBaiHocMoi, ton }
+    return {
+      so_ket_qua: ds.length, so_dat: soDat, so_bai_hoc_moi: soBaiHocMoi,
+      so_de_xuat: soDeXuat, ton,
+    }
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e)
     await sua(`lan_quet?id=eq.${quet.id}`, {

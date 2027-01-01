@@ -12,6 +12,7 @@ import { useAuth, quyen } from '../lib/auth'
 import { useQuery } from '../hooks/useQuery'
 import * as Q from '../lib/queries'
 import type { BaiHoc } from '../lib/database.types'
+import { DeXuatSkillKhoi } from './DeXuatSkillKhoi'
 import { DangTai, Loi } from './TrangThai'
 
 const NHAN_QUET: Record<string, string> = {
@@ -205,6 +206,8 @@ export function KaizenAIView() {
           ))}
         </Khoi>
       )}
+
+      <DeXuatSkillKhoi demo={demo} />
 
       <div className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
         <h3 className="text-[13.5px] font-semibold">Các lần quét gần đây</h3>

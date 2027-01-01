@@ -774,6 +774,62 @@ export async function xepPhongChoNguoi(nguoiId: string, phongMa: string | null):
   if (!data?.length) throw new Error('Không xếp được phòng — chỉ quản trị mới làm được.')
 }
 
+// ------------------------------------------------ đề xuất sửa văn skill
+
+export interface DeXuatSkill {
+  id: string
+  chuan_ma: string
+  van_cu: string
+  van_moi: string
+  ly_do: string
+  bai_hoc_ids: string[]
+  trang_thai: 'cho_duyet' | 'da_ap' | 'tu_choi'
+  ly_do_tu_choi: string | null
+  nguoi_duyet_id: string | null
+  duyet_luc: string | null
+  tao_luc: string
+  chuan: { ten: string } | null
+}
+
+export async function layDeXuatSkill(): Promise<DeXuatSkill[]> {
+  const { data, error } = await db().from('de_xuat_skill')
+    .select('id,chuan_ma,van_cu,van_moi,ly_do,bai_hoc_ids,trang_thai,'
+      + 'ly_do_tu_choi,nguoi_duyet_id,duyet_luc,tao_luc,chuan:chuan_ma(ten)')
+    .order('tao_luc', { ascending: false }).limit(100)
+  if (error) throw error
+  return (data ?? []) as unknown as DeXuatSkill[]
+}
+
+/**
+ * Áp đề xuất. Gọi hàm CSDL chứ không ghi hai lượt từ đây: hai lượt thì có thể
+ * lượt đầu xong lượt sau hỏng, văn skill đã đổi mà đề xuất vẫn "chờ duyệt".
+ */
+export async function apDeXuatSkill(id: string): Promise<number> {
+  const { data, error } = await db().rpc('ap_de_xuat_skill', { p_id: id })
+  if (error) throw error
+  return data as number
+}
+
+/** Từ chối. Lý do được giữ lại và nhét vào lời nhắc lượt sau. */
+export async function tuChoiDeXuatSkill(id: string, lyDo: string): Promise<void> {
+  const { data, error } = await db().from('de_xuat_skill')
+    .update({ trang_thai: 'tu_choi', ly_do_tu_choi: lyDo, duyet_luc: new Date().toISOString() })
+    .eq('id', id).eq('trang_thai', 'cho_duyet').select('id')
+  if (error) throw error
+  // RLS chặn update thì KHÔNG báo lỗi, chỉ 0 dòng.
+  if (!data?.length) throw new Error('Không từ chối được — chỉ quản trị mới '
+    + 'duyệt được, hoặc đề xuất này đã xử lý rồi.')
+}
+
+/** Bài học dẫn tới một đề xuất, để người duyệt biết vì sao AI muốn sửa. */
+export async function layBaiHocTheoId(ids: string[]): Promise<{ id: string; noi_dung: string }[]> {
+  if (ids.length === 0) return []
+  const { data, error } = await db().from('bai_hoc')
+    .select('id,noi_dung').in('id', ids)
+  if (error) throw error
+  return (data ?? []) as { id: string; noi_dung: string }[]
+}
+
 export type VaiTro = 'quan_tri' | 'quan_ly' | 'nhan_vien' | 'chi_xem'
 
 export const NHAN_VAI_TRO: Record<VaiTro, string> = {
