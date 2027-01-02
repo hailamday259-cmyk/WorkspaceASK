@@ -7,3 +7,6 @@ dist
 
 # Supabase CLI: thư mục tạm, sinh ra khi chạy `npx supabase ...`
 supabase/.temp/
+
+# Kết quả đo lường: số liệu của từng lượt chạy, không phải mã nguồn.
+danh-gia/ket-qua/

@@ -1006,7 +1006,12 @@ function TraLoi({
                       {v.giai_doan}
                     </li>
                   )}
-                  <li className="flex flex-wrap items-baseline gap-2 text-[12.5px]">
+                  {/* data-o: mốc cho kit đo lường đếm đúng số việc app dựng
+                      ra. Đếm bằng chữ trên màn thì việc không có hạn sẽ bị bỏ
+                      sót, và kết quả của lượt chat trước còn trên màn cũng bị
+                      đếm lẫn vào. */}
+                  <li data-o="viec-moi"
+                      className="flex flex-wrap items-baseline gap-2 text-[12.5px]">
                     <span>{v.ten}</span>
                     <span className={v.gio_tam_tinh
                       ? 'text-amber-700 dark:text-amber-400'

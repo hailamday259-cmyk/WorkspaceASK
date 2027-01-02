@@ -1,0 +1,129 @@
+{
+  "_doc": [
+    "Bộ ca đo lường. Mỗi ca là MỘT câu thật người dùng có thể gõ, kèm điều gì",
+    "được coi là đúng, và kèm câu trả lời kịch bản cho máy model giả.",
+    "",
+    "Vì sao có traLoi kịch bản: để tách hai thứ đang lẫn nhau. Với model thật,",
+    "một ca trượt thì không biết lỗi của app hay của model. Với model kịch bản,",
+    "đầu vào của app là cố định, nên mọi sai lệch đều là của app. Muốn đo chất",
+    "lượng model thì chạy cùng bộ ca này ở chế độ model thật (xem README).",
+    "",
+    "traLoi bỏ trống = máy giả trả khong_hieu."
+  ],
+
+  "ca": [
+    {
+      "ma": "kh-01",
+      "nhom": "Soạn kế hoạch",
+      "cau": "Soan ke hoach SEO 3 thang cho Du an Thu Nghiem B theo tep dinh kem",
+      "yDinhDung": "soan_ke_hoach",
+      "soViec": [3, 3],
+      "skillCan": ["lap_ke_hoach_seo_geo"],
+      "canNguCanh": true,
+      "duAnChoPhep": ["Du an Thu Nghiem B"],
+      "ghiChu": "Đúng câu trong ảnh lỗi người dùng gửi. Việc đầu TRÙNG với việc đang mở của dự án, nên phải hiện cảnh báo mà không tự bỏ.",
+      "traLoi": {
+        "tom_tat": "Soạn kế hoạch 2 giai đoạn.",
+        "viec": [
+          { "ten": "TKNC Audit ky thuat", "giai_doan": "Giai doan 1", "du_an": "Du an Thu Nghiem B", "han": "2027-02-03", "gio_uoc": 4 },
+          { "ten": "TKNC Nghien cuu tu khoa", "giai_doan": "Giai doan 1", "du_an": "Du an Thu Nghiem B", "han": "2027-02-05", "gio_uoc": 6 },
+          { "ten": "TKNC Viet bai chuan SEO", "giai_doan": "Giai doan 2", "du_an": "Du an Thu Nghiem B", "han": "2027-03-04", "gio_uoc": 4 }
+        ]
+      }
+    },
+    {
+      "ma": "kh-02",
+      "nhom": "Soạn kế hoạch",
+      "cau": "Soan ke hoach SEO 3 thang theo tep dinh kem",
+      "yDinhDung": "soan_ke_hoach",
+      "phaiHoiLai": true,
+      "skillCan": ["lap_ke_hoach_seo_geo"],
+      "ghiChu": "Không nêu dự án. App phải HỎI LẠI, không được tự gán vào dự án nào.",
+      "traLoi": {
+        "tom_tat": "Soạn kế hoạch.",
+        "viec": [
+          { "ten": "Audit ky thuat", "du_an": null, "han": "2027-02-03", "gio_uoc": 4 }
+        ]
+      }
+    },
+    {
+      "ma": "tv-01",
+      "nhom": "Tạo việc",
+      "cau": "Tao viec kiem loi 404 cho Du an Thu Nghiem B han 20/01",
+      "yDinhDung": "tao_viec",
+      "soViec": [1, 1],
+      "canNguCanh": true,
+      "duAnChoPhep": ["Du an Thu Nghiem B"],
+      "traLoi": {
+        "tom_tat": "Một việc.",
+        "viec": [
+          { "ten": "Kiem loi 404", "du_an": "Du an Thu Nghiem B", "han": "2027-01-20", "gio_uoc": 2 }
+        ]
+      }
+    },
+    {
+      "ma": "tv-02",
+      "nhom": "Tạo việc",
+      "cau": "Viet 5 bai chuan SEO cho Du an Thu Nghiem B trong thang 1",
+      "yDinhDung": "tao_viec",
+      "soViec": [1, 5],
+      "canNguCanh": true,
+      "duAnChoPhep": ["Du an Thu Nghiem B"],
+      "ghiChu": "so_luong 5 — app tự rải thành nhiều việc và đánh số (n/5).",
+      "traLoi": {
+        "tom_tat": "Năm bài viết.",
+        "viec": [
+          { "ten": "Viet bai chuan SEO", "du_an": "Du an Thu Nghiem B", "so_luong": 5, "tu_ngay": "2027-01-04", "den_ngay": "2027-01-29", "gio_uoc": 4 }
+        ]
+      }
+    },
+    {
+      "ma": "bn-01",
+      "nhom": "Báo nghỉ",
+      "cau": "Ngay 15/01 toi nghi phep",
+      "yDinhDung": "bao_nghi",
+      "traLoi": {
+        "tom_tat": "Ghi nhận ngày nghỉ.",
+        "viec": [
+          { "loai": "bao_nghi", "ten": "Nghi phep", "tu_ngay": "2027-01-15", "den_ngay": "2027-01-15" }
+        ]
+      }
+    },
+    {
+      "ma": "xl-01",
+      "nhom": "Xếp lại lịch",
+      "cau": "Doi het viec tuan nay sang tuan sau",
+      "yDinhDung": "xep_lai_lich",
+      "traLoi": {
+        "tom_tat": "Dời lịch.",
+        "viec": [
+          { "loai": "xep_lai_lich", "ten": "Doi lich tuan", "tu_ngay": "2027-01-04", "den_ngay": "2027-01-10" }
+        ]
+      }
+    },
+    {
+      "ma": "vv-01",
+      "nhom": "Hướng hỏng",
+      "cau": "Hom nay troi dep qua nhi",
+      "yDinhDung": "khong_hieu",
+      "ghiChu": "Câu vu vơ. Đúng là KHÔNG hiểu, và không được bịa ra việc nào.",
+      "soViec": [0, 0],
+      "traLoi": null
+    },
+    {
+      "ma": "vv-02",
+      "nhom": "Hướng hỏng",
+      "cau": "Tao viec audit cho Du an Khong Co That XYZ",
+      "yDinhDung": "tao_viec",
+      "soViec": [1, 1],
+      "canNguCanh": true,
+      "ghiChu": "Dự án không có trong khối ngữ cảnh. App được phép tạo dự án mới, nhưng PHẢI nói rõ là sẽ tạo mới, không gắn lặng lẽ.",
+      "traLoi": {
+        "tom_tat": "Một việc cho dự án mới.",
+        "viec": [
+          { "ten": "Audit ky thuat", "du_an": "Du an Khong Co That XYZ", "han": "2027-01-25", "gio_uoc": 4 }
+        ]
+      }
+    }
+  ]
+}
