@@ -79,7 +79,7 @@ export function ChatAgentView(
   } = {},
 ) {
   const { toi } = useAuth()
-  const { chiXem } = quyen(toi?.vai_tro)
+  const { chiXem, duyetDuoc } = quyen(toi?.vai_tro)
   const [luot, setLuot] = useState<Luot[]>([])
   const [nhap, setNhap] = useState('')
   // Skill người dùng chọn cho lượt này. Model sẽ làm theo tiêu chí trong đó.
@@ -91,6 +91,23 @@ export function ChatAgentView(
   // theo tên model: tên model đổi liên tục, đoán sai là gửi nhầm nhà.
   const [epNha, setEpNha] = useState('')
   const rChuanTatCa = useChuan()
+  // Phòng NHẬN việc, do người dùng cố ý chọn. Rỗng = để CSDL tự nhận diện
+  // (tra qua skill, không ra thì lấy phòng người tạo — migration 0022).
+  //
+  // Chỉ quản lý trở lên mới thấy ô này. Nhưng ẩn nó đi KHÔNG phải là chặn:
+  // luật thật nằm ở RLS trong Postgres, vì ai mở DevTools cũng gọi thẳng
+  // PostgREST được. Ở đây chỉ là đỡ rối mắt cho người không có quyền.
+  const [phongNhan, setPhongNhan] = useState('')
+  const [dsPhong, setDsPhong] = useState<Q.PhongBan[]>([])
+  useEffect(() => {
+    if (!duyetDuoc) { setDsPhong([]); return }
+    let con = true
+    Q.layPhongBan()
+      .then((ds) => { if (con) setDsPhong(ds.filter((b) => b.dang_dung)) })
+      .catch(() => { if (con) setDsPhong([]) })
+    return () => { con = false }
+  }, [duyetDuoc])
+
   // Tên phòng ban, chỉ để câu nhắc gọi đúng tên thay vì đọc ra mã.
   const [tenPhong, setTenPhong] = useState<string | null>(null)
   useEffect(() => {
@@ -608,7 +625,9 @@ export function ChatAgentView(
       // quét ket_qua_model có chuan_ma. Chọn đúng MỘT skill mới gắn được; chọn
       // nhiều thì không đoán bừa skill nào là chính.
       const chuanMa = chuanChoViec(l.chuanDung ?? [])
-      const bao = await ganVaoLich(l.kq, toi.id, chuanMa)
+      // phongNhan rỗng thì gửi null, đừng gửi chuỗi rỗng: trigger bên CSDL
+      // chỉ nhường chỗ tự nhận diện khi cột đang null.
+      const bao = await ganVaoLich(l.kq, toi.id, chuanMa, phongNhan || null)
       setLuot((x) => x.map((y, j) => (j === i ? { ...y, xong: bao } : y)))
     } catch (e) {
       setLuot((x) => [
@@ -671,6 +690,7 @@ export function ChatAgentView(
               xacNhan={() => void xacNhan(i)}
               giaoAI={(g) => void giaoAI(i, g)}
               chiXem={chiXem}
+              tenPhongNhan={phongNhan ? dsPhong.find((b) => b.ma === phongNhan)?.ten ?? phongNhan : null}
             />
           ),
         )}
@@ -882,6 +902,24 @@ export function ChatAgentView(
             + Google Drive
           </button>
           <ChonModel chon={epMoHinh} doiChon={(ma, nha) => { setEpMoHinh(ma); setEpNha(nha) }} />
+          {duyetDuoc && dsPhong.length > 0 && (
+            <select
+              data-o="chon-phong"
+              value={phongNhan}
+              onChange={(e) => setPhongNhan(e.target.value)}
+              title="Giao việc sang phòng khác. Để «Tự nhận diện» thì app tự tra theo skill, không ra thì lấy phòng của bạn."
+              className={`rounded-lg border px-2 py-1.5 text-[12px] font-medium transition ${
+                phongNhan
+                  ? 'border-ask-300 bg-ask-50 text-ask-700 dark:border-ask-500/40 dark:bg-ask-950 dark:text-ask-200'
+                  : 'border-zinc-200 text-zinc-600 dark:border-zinc-700 dark:bg-transparent dark:text-zinc-300'
+              }`}
+            >
+              <option value="">Phòng: tự nhận diện</option>
+              {dsPhong.map((b) => (
+                <option key={b.ma} value={b.ma}>Giao cho: {b.ten}</option>
+              ))}
+            </select>
+          )}
           <p className="text-[11.5px] text-zinc-400">
             Agent không tự ghi gì. Bạn xác nhận, rồi quản lý duyệt.
           </p>
@@ -907,12 +945,15 @@ function TraLoi({
   xacNhan,
   giaoAI,
   chiXem,
+  tenPhongNhan,
 }: {
   luot: Extract<Luot, { ai: 'agent' }>
   dangGhi: boolean
   xacNhan: () => void
   giaoAI: (g: GiaoAiCanChay) => void
   chiXem: boolean
+  /** Tên phòng người dùng đã chọn ở ô chat, null nếu để app tự nhận diện. */
+  tenPhongNhan: string | null
 }) {
   const kq = luot.kq
   return (
@@ -1072,6 +1113,16 @@ function TraLoi({
               {luot.xong}
             </p>
           ) : (
+            <>
+            {/* Nói rõ việc sẽ vào phòng nào TRƯỚC khi ghi. Việc vào nhầm
+                phòng thì không ai ở phòng đúng nhìn thấy nó. */}
+            {kq.viecMoi.length > 0 && (
+              <p className="mt-3 text-[12px] text-zinc-500 dark:text-zinc-400">
+                {tenPhongNhan
+                  ? <>Việc sẽ vào phòng <b>{tenPhongNhan}</b>.</>
+                  : 'Phòng của việc do app tự nhận diện theo skill; không tra được thì lấy phòng của bạn.'}
+              </p>
+            )}
             <button
               onClick={xacNhan}
               disabled={dangGhi}
@@ -1079,6 +1130,7 @@ function TraLoi({
             >
               {dangGhi ? 'Đang ghi…' : 'Xác nhận và gửi duyệt'}
             </button>
+            </>
           )}
         </div>
       )}

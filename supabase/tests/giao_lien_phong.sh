@@ -100,7 +100,13 @@ SQL
 )
 la "một người không làm trưởng hai phòng" "$MOT" 1
 
-$P >/dev/null -c "delete from phong_ban where ma in ('kiem_a','kiem_b')" 2>/dev/null
+# Dọn sạch. Phải gỡ nguoi.phong_ban_ma TRƯỚC: cảnh dựng ở đầu bộ kiểm không
+# nằm trong transaction nào, nên khoá ngoại từ nguoi chặn delete, và delete bị
+# chặn thì không kêu — để lại phòng rác cho lần chạy sau.
+$P >/dev/null <<'SQL' 2>/dev/null
+update nguoi set phong_ban_ma = null where phong_ban_ma in ('kiem_a','kiem_b');
+delete from phong_ban where ma in ('kiem_a','kiem_b');
+SQL
 echo
 [ "$hong" = 0 ] && echo "giao liên phòng: tất cả đậu" || echo "giao liên phòng: $hong phép HỎNG"
 exit $([ "$hong" = 0 ] && echo 0 || echo 1)

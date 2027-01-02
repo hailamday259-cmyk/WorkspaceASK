@@ -556,9 +556,18 @@ export async function chayYDinh(
  * chuanMa: mã skill người dùng chọn cho lượt chat đó. Gắn vào từng việc, vì
  * việc KHÔNG có chuan_ma thì nút "giao cho AI" bị khoá (không có tiêu chí để
  * model làm theo), và Kaizen cũng bỏ qua kết quả của nó.
+ *
+ * phongNhan: phòng người dùng chọn ở ô chat, khi họ cố ý giao sang phòng
+ * khác. Để null thì CSDL tự điền — tra qua bước chuẩn, không ra thì lấy
+ * phòng người tạo (migration 0022). Gửi null chứ đừng gửi chuỗi rỗng: trigger
+ * chỉ nhường chỗ khi cột đang null.
+ *
+ * Quyền giao sang phòng khác do RLS quyết, không do chỗ này. Giao diện chỉ ẩn
+ * cái dropdown đi; ai gọi thẳng API với phòng khác vẫn bị Postgres chặn.
  */
 export async function ganVaoLich(
   kq: KetQuaChay, toiId: string, chuanMa: string | null = null,
+  phongNhan: string | null = null,
 ): Promise<string> {
   const s = db()
   const bao: string[] = []
@@ -621,6 +630,7 @@ export async function ganVaoLich(
         han: v.han,
         uu_tien: v.uu_tien,
         chuan_ma: chuanMa,
+        phong_ban_ma: phongNhan,
         tu_agent: true,
       })),
     ).select()
