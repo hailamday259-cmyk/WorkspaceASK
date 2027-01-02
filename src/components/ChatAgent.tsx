@@ -99,6 +99,35 @@ export function ChatAgentView(
   // PostgREST được. Ở đây chỉ là đỡ rối mắt cho người không có quyền.
   const [phongNhan, setPhongNhan] = useState('')
   const [dsPhong, setDsPhong] = useState<Q.PhongBan[]>([])
+  // Trưởng phòng cho lệnh @. Ai cũng gõ @ được, kể cả nhân viên: biết ai phụ
+  // trách phòng nào là thông tin chung, không phải quyền.
+  const [dsTruong, setDsTruong] = useState<Q.TruongPhong[]>([])
+  const [hienAt, setHienAt] = useState(false)
+  useEffect(() => {
+    let con = true
+    Q.layTruongPhong()
+      .then((ds) => { if (con) setDsTruong(ds) })
+      .catch(() => { if (con) setDsTruong([]) })
+    return () => { con = false }
+  }, [])
+
+  /**
+   * Chọn một trưởng phòng từ bảng @.
+   *
+   * Chèn tên vào câu VÀ đặt luôn phòng nhận. Gọi tên trưởng phòng SEO thì ý
+   * là giao cho phòng SEO — bắt người dùng nói lại điều đó lần nữa ở ô chọn
+   * phòng là thừa. Nhưng chỉ đặt khi họ có quyền giao liên phòng, vì nhân
+   * viên gửi phòng khác lên thì RLS chặn, mà chặn ở bước ghi thì người dùng
+   * đã gõ xong cả câu rồi mới biết.
+   */
+  function chonTruong(t: Q.TruongPhong) {
+    setNhap((v) => {
+      const c = v.replace(/@[^\s@]*$/, '')
+      return `${c}@${t.ho_ten} `
+    })
+    if (duyetDuoc) setPhongNhan(t.phong_ma)
+    setHienAt(false)
+  }
   useEffect(() => {
     if (!duyetDuoc) { setDsPhong([]); return }
     let con = true
@@ -700,19 +729,55 @@ export function ChatAgentView(
       </div>
 
       <footer className="border-t border-zinc-200 pt-3 dark:border-zinc-800">
-        <textarea
-          value={nhap}
-          onChange={(e) => setNhap(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault()
-              void gui()
-            }
-          }}
-          rows={2}
-          placeholder="Ví dụ: viết 3 bài cho dự án A trước thứ 6"
-          className="w-full resize-none rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-[13.5px] outline-none transition focus:border-ask-400 focus:ring-2 focus:ring-ask-100 dark:border-zinc-700 dark:bg-zinc-900"
-        />
+        <div className="relative">
+          <textarea
+            value={nhap}
+            onChange={(e) => {
+              setNhap(e.target.value)
+              // Mở bảng @ khi con trỏ đang ở ngay sau một @ chưa đóng. Bắt
+              // cả chuỗi đang gõ dở để lọc dần, chứ không chỉ mỗi ký tự @.
+              setHienAt(dsTruong.length > 0 && /@[^\s@]*$/.test(e.target.value))
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && hienAt) { e.preventDefault(); setHienAt(false); return }
+              // Enter khi bảng @ đang mở là chọn người, không phải gửi câu.
+              // Thiếu nhánh này thì gõ @ rồi Enter là gửi nửa câu đi.
+              if (e.key === 'Enter' && !e.shiftKey) {
+                if (hienAt) { e.preventDefault(); return }
+                e.preventDefault()
+                void gui()
+              }
+            }}
+            rows={2}
+            placeholder="Ví dụ: viết 3 bài cho dự án A trước thứ 6 — gõ @ để gọi trưởng phòng"
+            className="w-full resize-none rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-[13.5px] outline-none transition focus:border-ask-400 focus:ring-2 focus:ring-ask-100 dark:border-zinc-700 dark:bg-zinc-900"
+          />
+          {hienAt && (() => {
+            const go = nhap.match(/@([^\s@]*)$/)?.[1]?.toLowerCase() ?? ''
+            const loc = dsTruong.filter(
+              (t) => !go || t.ho_ten.toLowerCase().includes(go) || t.phong_ten.toLowerCase().includes(go))
+            if (!loc.length) return null
+            return (
+              <ul
+                data-o="bang-at"
+                className="absolute bottom-full z-20 mb-1 max-h-56 w-72 overflow-auto rounded-xl border border-zinc-200 bg-white py-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
+              >
+                {loc.map((t) => (
+                  <li key={t.nguoi_id}>
+                    <button
+                      type="button"
+                      onClick={() => chonTruong(t)}
+                      className="block w-full px-3 py-1.5 text-left text-[13px] hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                    >
+                      <span className="font-medium">{t.ho_ten}</span>
+                      <span className="ml-1.5 text-[11.5px] text-zinc-500">trưởng phòng {t.phong_ten}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )
+          })()}
+        </div>
         {(tep.length > 0 || loiTep.length > 0) && (
           <div className="mt-2 space-y-1.5">
             {tep.map((t) => (

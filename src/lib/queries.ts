@@ -514,11 +514,55 @@ export interface PhongBan {
   mo_ta: string | null
   thu_tu: number
   dang_dung: boolean
+  truong_phong_id?: string | null
+}
+
+/** Trưởng phòng, cho lệnh @ trong ô chat và cho biết việc kẹt thì báo ai. */
+export interface TruongPhong {
+  nguoi_id: string
+  ho_ten: string
+  phong_ma: string
+  phong_ten: string
+}
+
+/**
+ * Danh sách trưởng phòng các phòng đang dùng.
+ *
+ * Đọc từ phong_ban chứ không quét bảng nguoi: mọi người đăng nhập đều đọc
+ * được cả bảng nguoi (chính sách nguoi_doc là auth.uid() IS NOT NULL), nên
+ * quét nó là lôi về cả danh bạ công ty để lấy vài cái tên.
+ *
+ * Phòng chưa gán trưởng thì không có trong danh sách — thà thiếu còn hơn
+ * hiện một dòng rỗng mà người dùng tưởng là bấm được.
+ */
+export async function layTruongPhong(): Promise<TruongPhong[]> {
+  const { data, error } = await db().from('phong_ban')
+    .select('ma,ten,thu_tu,dang_dung,truong_phong_id,nguoi:truong_phong_id(id,ho_ten)')
+    .not('truong_phong_id', 'is', null)
+    .eq('dang_dung', true)
+    .order('thu_tu')
+  if (error) throw error
+  type Dong = { ma: string; ten: string; nguoi: { id: string; ho_ten: string } | null }
+  return ((data ?? []) as unknown as Dong[])
+    .filter((d) => d.nguoi)
+    .map((d) => ({
+      nguoi_id: d.nguoi!.id, ho_ten: d.nguoi!.ho_ten,
+      phong_ma: d.ma, phong_ten: d.ten,
+    }))
+}
+
+/** Gán hoặc gỡ trưởng phòng. Chỉ quản trị ghi được phong_ban (RLS 0017). */
+export async function datTruongPhong(ma: string, nguoiId: string | null): Promise<void> {
+  const { data, error } = await db().from('phong_ban')
+    .update({ truong_phong_id: nguoiId }).eq('ma', ma).select('ma')
+  if (error) throw error
+  // RLS chặn UPDATE thì KHÔNG báo lỗi, chỉ 0 dòng. Phải đếm.
+  if (!data?.length) throw new Error('Không đổi được trưởng phòng — chỉ quản trị mới làm được.')
 }
 
 export async function layPhongBan(): Promise<PhongBan[]> {
   const { data, error } = await db().from('phong_ban')
-    .select('ma,ten,mau,mo_ta,thu_tu,dang_dung').order('thu_tu')
+    .select('ma,ten,mau,mo_ta,thu_tu,dang_dung,truong_phong_id').order('thu_tu')
   if (error) throw error
   return (data ?? []) as PhongBan[]
 }

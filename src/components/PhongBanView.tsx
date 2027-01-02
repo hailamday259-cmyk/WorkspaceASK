@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react'
 import { quyen, useAuth } from '../lib/auth'
 import { loiDocDuoc } from '../lib/loiHam'
 import * as Q from '../lib/queries'
+import type { Nguoi } from '../lib/database.types'
 import { Card, Icon } from './generated/seodoUi'
 import { HopXoa, type DongHauQua } from './HopXoa'
 
@@ -56,6 +57,9 @@ export function PhongBanView() {
 
   const [ds, setDs] = useState<Q.PhongBan[] | null>(null)
   const [demAgent, setDemAgent] = useState<Record<string, number>>({})
+  // Danh sách người để chọn trưởng phòng. Chỉ quản trị mới thấy ô chọn, nên
+  // chỉ quản trị mới tải: người thường không cần cả danh bạ công ty về máy.
+  const [dsNguoi, setDsNguoi] = useState<Nguoi[]>([])
   const [loi, setLoi] = useState('')
   const [dangLuu, setDangLuu] = useState('')
 
@@ -67,9 +71,27 @@ export function PhongBanView() {
   const [hoiXoa, setHoiXoa] = useState<{ ma: string; ten: string; hauQua: DongHauQua[] } | null>(null)
   const [dangXoa, setDangXoa] = useState(false)
 
+  /**
+   * Gán trưởng phòng. Một người chỉ làm trưởng MỘT phòng — chỉ mục duy nhất
+   * ở migration 0022 chặn, và nó báo lỗi khoá trùng chứ không nói tiếng
+   * người, nên dịch lại ở đây.
+   */
+  async function datTruong(ma: string, nguoiId: string | null) {
+    setDangLuu(ma); setLoi('')
+    try { await Q.datTruongPhong(ma, nguoiId); tai() }
+    catch (e) {
+      const t = e instanceof Error ? e.message : ''
+      setLoi(/duplicate key|phong_ban_mot_truong/i.test(t)
+        ? 'Người này đang là trưởng của một phòng khác. Gỡ ở phòng đó trước.'
+        : loiDocDuoc(e, 'đổi trưởng phòng'))
+    }
+    finally { setDangLuu('') }
+  }
+
   const tai = () => {
     Q.layPhongBan().then(setDs).catch((e) => setLoi(loiDocDuoc(e, 'đọc danh sách phòng ban')))
     Q.demAgentTheoPhong().then(setDemAgent).catch(() => { /* đếm hỏng thì hiện 0, không chặn màn */ })
+    if (q.laQuanTri) Q.layNguoi().then(setDsNguoi).catch(() => setDsNguoi([]))
   }
 
   useEffect(() => { if (!demo) tai() }, [demo])
@@ -207,6 +229,7 @@ export function PhongBanView() {
           <thead className="border-b border-zinc-200 text-[12px] text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
             <tr>
               <th className="px-3.5 py-2.5 font-medium">Phòng</th>
+              <th className="px-3.5 py-2.5 font-medium">Trưởng phòng</th>
               <th className="px-3.5 py-2.5 font-medium">Agent</th>
               <th className="px-3.5 py-2.5 font-medium">Đang dùng</th>
               <th className="px-3.5 py-2.5 font-medium" />
@@ -224,6 +247,26 @@ export function PhongBanView() {
                     </div>
                     {p.mo_ta && (
                       <div className="mt-0.5 text-[12px] text-zinc-500 dark:text-zinc-400">{p.mo_ta}</div>
+                    )}
+                  </td>
+                  <td className="px-3.5 py-2.5">
+                    {q.laQuanTri ? (
+                      <select
+                        data-o="chon-truong"
+                        value={p.truong_phong_id ?? ''}
+                        disabled={dangLuu === p.ma}
+                        onChange={(e) => void datTruong(p.ma, e.target.value || null)}
+                        className="rounded-lg border border-zinc-200 bg-transparent px-2 py-1 text-[12.5px] dark:border-zinc-700"
+                      >
+                        <option value="">— chưa gán —</option>
+                        {dsNguoi.map((n) => (
+                          <option key={n.id} value={n.id}>{n.ho_ten}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="text-[12.5px] text-zinc-500">
+                        {dsNguoi.find((n) => n.id === p.truong_phong_id)?.ho_ten ?? '—'}
+                      </span>
                     )}
                   </td>
                   <td className="px-3.5 py-2.5 text-zinc-600 dark:text-zinc-300">
@@ -266,7 +309,7 @@ export function PhongBanView() {
               )
             })}
             {ds?.length === 0 && (
-              <tr><td colSpan={4} className="px-3.5 py-6 text-center text-[13px] text-zinc-500">
+              <tr><td colSpan={5} className="px-3.5 py-6 text-center text-[13px] text-zinc-500">
                 Chưa có phòng nào.
               </td></tr>
             )}

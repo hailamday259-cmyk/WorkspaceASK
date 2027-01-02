@@ -35,6 +35,7 @@ import { ChonPhongView, PhongDashboard } from "../PhongDashboard";
 import { HangDoiView } from "../HangDoiView";
 import { KhoTepView } from "../KhoTepView";
 import { NguoiDungView } from "../NguoiDungView";
+import { HoSoToiView } from '../HoSoToiView';
 import { GanttView } from "../Gantt";
 import { KaizenAIView } from "../KaizenAI";
 
@@ -47,6 +48,7 @@ const ICON: Record<string, TenIcon> = {
   "hang-doi": "bot",
   "kho-tep": "folder",
   "nguoi-dung": "bot",
+  "ho-so-toi": "users",
   "quan-tri-muc-tieu": "chart",
   "chat-495": "chat",
   "chat-298": "chat",
@@ -156,6 +158,7 @@ export function SeodoWorkflowApp({ initialView = "trang-chu" }: SeodoWorkflowApp
     "hang-doi": <HangDoiView />,
     "kho-tep": <KhoTepView />,
     "nguoi-dung": <NguoiDungView />,
+    "ho-so-toi": <HoSoToiView />,
     "ke-hoach": <PlanView />,
     "xep-lich": <XepLichView />,
     "gantt": <GanttView />,
